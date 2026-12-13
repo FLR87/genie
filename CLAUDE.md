@@ -1,0 +1,43 @@
+# CLAUDE.md — Genie
+
+Read this, then `STATUS.md`, then only the sections of `docs/TZ.md` your task touches (`grep -n '^## ' docs/TZ.md`).
+
+## What it is
+Genie is a one-page AI companion chat (like Kindroid, without any game): one warm, wise woman character (default name **Jin**, the name is editable), memory, four modes (Talk / Companion / Roleplay / Story), an 18+ switch, and pictures (her avatar, faces, a photo of the moment, auto-selfies, showing her a picture). It runs in the phone browser from GitHub Pages (https://flr87.github.io/genie/). The AI is the owner's own: OpenRouter key, or a model on his PC (KoboldCpp / LM Studio / Ollama), or a free test stub. Pictures: OpenRouter, KoboldCpp or ComfyUI on his PC.
+
+Most of the code is **ported from SpaceDream** (public repo `FLR87/flr87.github.io`, files `src/companion.js`, `src/ui-companion.js`). Port, do not reinvent. See TZ «Port map».
+
+## Core rules (check every change)
+- **Safety filter is code, not just prompt:** every character is an adult (18+); hard bans in every mode, 18+ on or off: minors, bestiality, incest, non-consent, real people. Ported from SpaceDream `checkText` / `MINOR_*` / `HARD`. Never weaken it.
+- 18+ is off by default. Explicit pictures only with 18+ on **and** a local picture provider (KoboldCpp / ComfyUI), as in SpaceDream.
+- API keys and tokens live only in localStorage, never in an export file, never in the repo.
+- The repo is public: never commit chats, memories, pictures of the owner, keys, or anything personal. Default key memories stay generic.
+- Rules and prompts live in `src/core.js` (no DOM, Node-testable). The UI only shows state and calls core.
+- Storage keys start with `genie.` and the IndexedDB is `genie-pictures` (same origin as SpaceDream: never touch `spacedream.*` keys except reading `spacedream.apikey` / `spacedream.localtoken` as a fallback when the owner taps «Use SpaceDream's key»).
+- The prompt opening (rules, character, key memories) is byte-identical between calls so the provider's prompt cache works; changing state goes at the end.
+
+## Spending the AI budget (owner is on a limited Claude plan)
+Save usage by reading and running less, **never by checking less**.
+- **Port by grep, never by reading whole files.** Clone SpaceDream shallow into `/tmp/sd` (`git clone --depth 1 https://github.com/FLR87/flr87.github.io /tmp/sd`), find a function with `grep -n 'function name' /tmp/sd/src/companion.js`, read only its range with `sed -n 'a,bp'`. Never open `/tmp/sd/dist`, `site`, `stable`, `docs/*.txt`, `src/avatar-*.js`, `src/logic.js`, `docs/TZ.md` (huge, not needed).
+- Never read `assets/*` or any data URL. Pictures are inlined by `build.js`.
+- Keep every source file under ~900 lines; split when it grows. Don't re-read a file (range) you already read this session unless it changed.
+- New tests go at the end of the right test file; don't read a test file whole to add one.
+- Run what the change needs: `node tests/core.test.js` always before a push; browser tests (`tests/ui.*.js`) only when the UI changed, only the matching one; `node build.js` only when a build is part of the result.
+- **One stage step = one session = one push.** Short reports to the owner in Ukrainian: what was done, what came out, what's next. No code retelling.
+- Ask only when it's really unclear and a wrong guess means a big redo; otherwise take the sensible reading, say which, go (the owner works from his phone).
+- New UI screens: show a quick preview (static HTML or a screenshot) for approval before building the real thing only when the layout is new and big.
+
+## Files
+- `src/core.js` — character, prompts, modes, memory, safety, AI providers, picture providers. No DOM. `module.exports` for tests. **Version: `const BUILD = 'x.y.z'`** (only place to change it).
+- `src/ui.js` — chat, character editor, memory screen, settings, pictures UI.
+- `src/index.html` — page shell + CSS, placeholders `/*CORE*/`, `/*UI*/`, `/*AVATAR*/` filled by `build.js`.
+- `assets/jin-ref.jpg` (full-length reference, the base for every later picture of her), `assets/jin-face.jpg` (square portrait for the bubble) — inlined by `build.js` as `AVATAR_JIN = { ref, face }`.
+- `build.js` — builds `site/` (Pages) and `dist/genie-v<x.y.z>.html` (one self-contained file); bumps `build-number.txt` (version `x.y.z.b`).
+- `tests/core.test.js` — Node tests, no dependencies. `tests/ui.*.js` — optional Playwright tests on `dist/genie.html` with mocked endpoints.
+- `docs/TZ.md` — the spec. `STATUS.md` — current state only (short). `docs/HISTORY.md` — per-version notes, newest first (grep, don't read through). `docs/IDEAS.md` — owner's ideas bank: not requirements, never implement without his approval.
+- `.github/workflows/pages.yml` — tests → build → deploy `site/` to Pages.
+
+## Working with the owner
+- Reply in **Ukrainian**. Code, comments, commits and repo docs in **English**.
+- Before every push: `node tests/core.test.js` must pass (a push to main publishes).
+- After every finished change: update `STATUS.md` (build, done, next) and add a note at the top of `docs/HISTORY.md`. Keep this file short: rules and the file map only.
