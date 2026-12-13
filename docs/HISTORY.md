@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.5 — English clothes for the picture model
+Old slots with a Ukrainian description still drew boots. Slot / typed descriptions are translated before drawing.
+
 ## 0.9.4 — Pieces: Ukrainian words, barefoot, English list
 A Ukrainian «босоніж» piece did not remove the boots and the picture model kept the reference's boots.
 

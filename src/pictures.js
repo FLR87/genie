@@ -109,7 +109,7 @@ const Pictures = (function () {
     const nud = nudity(what), ex = !!o.explicit;
     if ((nud || SHEER.test(what)) && !ex) return { ok: false, why: nud ? 'Nude pictures need 18+ on and a picture model on your PC (ComfyUI / KoboldCpp).' : 'Outfit pictures show ordinary clothing only.' };
     const age = Math.max(18, Math.floor(Number(c && c.age) || 18));
-    return { ok: true, nude: ex && !!nud, prompt: `The same adult woman (${age} years old) as in the reference image: keep exactly her face, hair, skin, body and proportions. ${nud === 'naked' ? 'Now she is completely naked, no clothes at all.' : 'Now she wears: ' + what + (nud ? ' (' + nud + ')' : '') + (/barefoot/i.test(what) ? ' She is barefoot: bare feet, no shoes, no socks, even if the reference shows shoes.' : ' Shoes that suit the clothes.')} ` +
+    return { ok: true, nude: ex && !!nud, prompt: `The same adult woman (${age} years old) as in the reference image: keep exactly her face, hair, skin, body and proportions. ${nud === 'naked' ? 'Now she is completely naked, no clothes at all.' : 'Now she wears: ' + what + (nud ? ' (' + nud + ')' : '') + (/barefoot|босоніж|босиком|без взутт/iu.test(what) ? ' She is barefoot: bare feet, no shoes, no socks, even if the reference shows shoes.' : ' Shoes that suit the clothes.')} ` +
       'The same pose, stance and camera angle as in the reference, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
   // the same look twice costs nothing: a stable key from the face and the words

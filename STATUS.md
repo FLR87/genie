@@ -1,6 +1,6 @@
 # STATUS — Genie
 
-Build: **0.9.4** (explicit pictures on top of the finished spec 0.1–0.5).
+Build: **0.9.5** (explicit pictures on top of the finished spec 0.1–0.5).
 
 ## Done
 - Repo skeleton: `build.js` (dist/genie.html + site/), CI as before, tests.
@@ -35,6 +35,8 @@ Build: **0.9.4** (explicit pictures on top of the finished spec 0.1–0.5).
 - 0.9.3 clothes safety net: when a reply talks about clothes (`Core.clothesChange`, UK / RU / EN words such as «босоніж», «зняла», «takes off») but has no `[wear/off/on]` tag, one short call (`clothesCheckAsk` / `parseClothesCheck`, temperature 0, cost counted as «other») reads the real change out of the text and feeds the same flow (pieces, ask / auto drawing).
 
 - 0.9.4 pieces fixes (owner's play): garment classes in English / Ukrainian / Russian (`CLS` in `pictures.js`) so «чоботи» matches boots and nudity is read from Cyrillic pieces too; «barefoot» is a real piece (taking the last shoes off leaves her barefoot; the picture prompt says «bare feet, no shoes, no socks, even if the reference shows shoes»); Cyrillic pieces are translated to English once by one short call (`translateAsk`) before they are stored or drawn; opening the wardrobe repairs an old Cyrillic list. Slots drawn before this (e.g. with «босоніж») can be redrawn with «Draw again».
+
+- 0.9.5 every clothes text sent to the picture model is English: `U.english` translates a Cyrillic description (wardrobe «Draw again», picture view) first and the slot keeps the English text; the prompt also reads a raw «босоніж / босиком / без взуття» as bare feet.
 
 ## Next
 Nothing planned. First thing: play with a real OpenRouter key and a real ComfyUI and fix what shows up («small fixes from the owner's play»). Ideas that need approval: voice, interface languages (see `docs/IDEAS.md`).

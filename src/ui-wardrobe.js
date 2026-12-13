@@ -49,6 +49,10 @@
   async function draw(o) {
     const c = U.card(), s = st(), why = PS().check(true); if (why) return say(why, true);
     const ref = PS().refOf(c); if (!ref) return say('Make her face first (Faces and looks).', true);
+    const pre = Pictures.outfitDraft(c, o.desc, { explicit: Pictures.explicitOk(s) }); if (!pre.ok) return say(pre.why, true);
+    say('Reading the description…');
+    const en = await U.english(o.desc);
+    if (en !== o.desc) { const w0 = load(), r0 = w0.outfits.find(x => x.id === o.id); if (r0) { r0.desc = en; save(w0); } o = Object.assign({}, o, { desc: en }); }
     const d = Pictures.outfitDraft(c, o.desc, { explicit: Pictures.explicitOk(s) }); if (!d.ok) return say(d.why, true);
     const w = load(), items = (o.items || []).map(id => w.items.find(i => i.id === id)).filter(i => i && i.pic).slice(0, 2);
     const prompt = d.prompt + (items.length ? ' Also wear the garments shown in the additional reference pictures (image 2' + (items.length > 1 ? ', image 3' : '') + ').' : '');

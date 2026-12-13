@@ -532,6 +532,7 @@ test('clothes safety net: prose about clothes is detected, the answer is parsed 
   assert.strictEqual(P.parseClothesCheck('{"off":[],"on":[],"wear":null}'), null); assert.deepStrictEqual(P.parseClothesCheck('{"off":["a girl, 13 years old"],"on":[],"wear":null}'), null);
 });
 
+test('worn pieces: a raw Ukrainian «босоніж» still gives bare feet in the prompt', () => { assert(/bare feet, no shoes/.test(P.outfitDraft(jin, 'біла сорочка, джинси, босоніж').prompt)); });
 test('worn pieces: Ukrainian words match, barefoot is a piece the picture prompt understands', () => {
   const u = P.parsePieces('біла сорочка, темно-сині джинси та коричневі чоботи'); assert.strictEqual(u.length, 3);
   assert.deepStrictEqual(P.applyTags(u, { off: ['чоботи'] }), ['біла сорочка', 'темно-сині джинси', 'barefoot']); assert.deepStrictEqual(P.applyTags(u, { off: ['сорочка'] }).length, 2);

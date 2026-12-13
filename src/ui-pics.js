@@ -131,6 +131,12 @@
     }
     ls.setItem(U.wearKey(), Pictures.piecesText(pcs)); ls.setItem(piecesKey(), JSON.stringify(pcs)); wearChanged();
   }
+  // any clothes text that goes to the picture model is English: a Cyrillic one is translated first (one short call)
+  U.english = async text => {
+    if (!Pictures.hasCyr(text)) return text;
+    const pcs = Pictures.parsePieces(text), s = U.st; if (!pcs.length || (s.provider === 'openrouter' && !Core.canSpend(ls, s))) return text;
+    try { const r = await U.llm().complete(Pictures.translateAsk(pcs), { maxTokens: 300, temperature: 0 }); Core.addSpend(ls, r.cost, 'other'); const en = Pictures.parseTranslation(r.text, pcs.length); return en ? Pictures.piecesText(en) : text; } catch (e) { return text; }
+  };
   U.translateWorn = async () => { const p = pieces(); if (p.some(Pictures.hasCyr)) await finishWear(p, true); };
   U.worn = pieces;
   // she wrote a change of clothes but no hidden tag: one short call reads the change out of the reply
@@ -179,7 +185,8 @@
     $('x').onclick = U.closeSheet; $('pv-faces').onclick = facesSheet; $('pv-set').onclick = picSettings;
     $('pv-cancel').onclick = cancel;
     $('pv-draw').onclick = async () => {
-      const text = $('pv-wear').value.trim(), why = check(true); if (why) return say(why, true);
+      const raw = $('pv-wear').value.trim(), why = check(true); if (why) return say(why, true);
+      say('Reading the description…'); const text = await U.english(raw);
       const ref = refOf(c); if (!ref) return say('Make her face first (Faces and looks).', true);
       const d = Pictures.outfitDraft(c, text, { explicit: Pictures.explicitOk(U.st) }); if (!d.ok) return say(d.why, true);
       setWear(text === (c.appearance || '').trim() ? '' : text);
