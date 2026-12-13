@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.4.0';
+const BUILD = '0.5.0';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -382,6 +382,25 @@ function makeLLM(st, keys) {
   return stubLLM();
 }
 
+// ---------- several characters ----------
+// Paste a Kindroid-style text block: "Backstory: … Key Memories: … Response Directive: … Example Message: …" (ported from SpaceDream)
+function parseKindroidText(text) {
+  const map = { 'name': 'name', 'backstory': 'backstory', 'key memories': 'keyMemories', 'response directive': 'directive', 'example message': 'example',
+    'avatar description': 'appearance', 'appearance': 'appearance', 'user persona': 'user', 'your persona': 'user' };
+  const re = new RegExp('^\\s*(' + Object.keys(map).join('|') + ')\\s*:\\s*', 'gim');
+  const out = {}, marks = []; let m;
+  while ((m = re.exec(text))) marks.push({ key: map[m[1].toLowerCase()], start: m.index, body: m.index + m[0].length });
+  marks.forEach((mk, i) => { out[mk.key] = text.slice(mk.body, i + 1 < marks.length ? marks[i + 1].start : text.length).trim(); });
+  return out;
+}
+const cardId = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+function blankCard() {
+  return { id: cardId(), name: 'New', age: 28, sex: 'woman', looks: '', appearance: '', backstory: '#Who {name} is:\n{name} is a warm, clever companion for {user}.', keyMemories: '#{name}:\n+\n#{user}:\n+',
+    directive: 'Warm, sincere, feminine. *Actions in asterisks*, speech in quotes. Adapt length to the moment. Never write {user}\'s actions, words or feelings.', example: '', user: '{user}: the one {name} is here for.',
+    sliders: { warmth: 7, playfulness: 5, sensuality: 4, initiative: 6, depth: 6 } };
+}
+function duplicateCard(c) { const n = JSON.parse(JSON.stringify(c)); n.id = cardId(); n.name = (c.name + ' (copy)').slice(0, LIMITS.name); delete n.faceId; return n; }
+
 // ---------- chat messages: [{ id, role, versions:[text], v, t }] ----------
 let _id = 0;
 const newId = () => Date.now().toString(36) + (++_id).toString(36);
@@ -443,7 +462,7 @@ function importData(raw) {
   return { cards, chat, skipped };
 }
 
-const Core = { SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
+const Core = { parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
   checkText, blockedLine, validateCharacter, defaultSettings, fill, temperamentText, opening, tailText, buildMessages, textOf, overusedPhrases, repeatsOpening,
   parseReply, trimCut, unthink, readError, sseParser, openRouterLLM, localLLM, localModels, localOf, noThink, fixUrl, listOpenRouterModels, stubLLM, makeLLM,
   newMsg, lastOf, editMsg, swipe, deleteMsg, generate, spendDay, addSpend, canSpend, spendByKind, exportData, importData };

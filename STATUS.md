@@ -1,6 +1,6 @@
 # STATUS — Genie
 
-Build: **0.4.0** (stage 0.4 «Pictures II»).
+Build: **0.5.0** (stage 0.5 «Polish»; all stages of the spec are built).
 
 ## Done
 - Repo skeleton: `build.js` (dist/genie.html + site/), CI as before, tests.
@@ -16,8 +16,10 @@ Build: **0.4.0** (stage 0.4 «Pictures II»).
 
 - 0.4.0 `src/ui-photo.js` + additions in `pictures.js` / `core.js`: 📷 photo of the moment (size 1:1 / 2:3 / 3:2, Solo / the two of us, one short chat call for pose + setting + caption from the last lines, drawn in what she wears, cost line, gallery); auto-selfie (hidden `[selfie: …]` tag, setting off / rare / sometimes, max per day, 20 min apart, tail line says whether allowed; opening unchanged); 📎 show her a picture (vision model → words → `[He shows you a picture: …]` in his message; picture stays in IndexedDB); draw ahead (off by default, own PC only). Picture messages (`m.pic`) show in the chat. Settings in Picture settings. Tests: 55 core, browser `tests/ui.chat.js` (photo, selfie limits, show, block).
 
+- 0.5.0: several characters (tap her name in the header: Talk / Duplicate / New / delete; each has its own chat, memory, pictures, wear), Kindroid paste import in the character editor (`parseKindroidText`), PWA (manifest, icons, service worker with network-first cache; only on the Pages site). Tests: 57 core, browser `tests/ui.chat.js` (incl. cards).
+
 ## Next
-Stage 0.5 «Polish»: several cards (list / New / Duplicate), Kindroid paste import (`parseKindroidText`), PWA install (manifest + icon), small fixes from the owner's play. Explicit (18+) pictures are NOT built: the ComfyUI / Kobold plumbing for it sits unused in `pictures.js`; ask the owner before adding it.
+Nothing planned. First thing: play with a real OpenRouter key and a real ComfyUI and fix what shows up («small fixes from the owner's play»). Ideas that need approval: explicit (18+) pictures (plumbing unused in `pictures.js`), voice, interface languages (see `docs/IDEAS.md`).
 
 ## Known issues
 - Default OpenRouter model `deepseek/deepseek-v4-flash` ($0.09/$0.18 per 1M, checked 2026-12-13): not tried with a real key yet.
@@ -28,3 +30,5 @@ Stage 0.5 «Polish»: several cards (list / New / Duplicate), Kindroid paste imp
 - Bubble is a simple port (drag + snap + tap), not SpaceDream's peek / ghost behaviour. Face crop for the bubble is a fixed top-of-picture square.
 - Picture code is tested on mocks only (no real OpenRouter / ComfyUI / KoboldCpp yet).
 - Photo / selfie / eyes are tested on mocks only. Pair photo and selfie refuse sexual words (no explicit pictures yet). Export files hold chat messages but not picture data (a picture message then shows «not on this device»).
+- A duplicate of Jin has no built-in avatar (the built-in face belongs to id `jin`); make its face in Faces and looks. Deleting a character wipes its chat, memory and pictures from this device.
+- PWA install and offline use not tried on a phone yet.

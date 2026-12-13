@@ -21,3 +21,17 @@ fs.writeFileSync(path.join(__dirname, 'dist/genie.html'), out);
 fs.mkdirSync(path.join(__dirname, 'site'), { recursive: true });
 fs.writeFileSync(path.join(__dirname, 'site/index.html'), out);
 console.log('build', full, (out.length / 1024).toFixed(0) + ' KB');
+// PWA («Add to home screen»): manifest, icons, a small service worker (network first, the cache when offline) for the Pages site
+fs.writeFileSync(path.join(__dirname, 'site/manifest.webmanifest'), JSON.stringify({ name: 'Genie', short_name: 'Genie', start_url: './', scope: './', display: 'standalone', background_color: '#14101c', theme_color: '#14101c',
+  icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] }));
+for (const f of ['icon-192.png', 'icon-512.png']) fs.copyFileSync(path.join(__dirname, 'assets', f), path.join(__dirname, 'site', f));
+fs.writeFileSync(path.join(__dirname, 'site/sw.js'), `// Genie service worker ${full}: the page always from the network when online, the last copy when offline
+const C = 'genie-${full}';
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'manifest.webmanifest']).catch(() => {}))); });
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(C).then(c => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request).then(m => m || caches.match('./'))));
+});
+`);
+console.log('PWA files written');

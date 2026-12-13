@@ -79,7 +79,7 @@
   function renderHead() {
     const c = card();
     $('hface').innerHTML = face(c) ? `<img class="face" src="${face(c)}" alt="" style="width:44px;height:44px">` : esc((c.name || '?')[0]);
-    $('hname').textContent = c.name;
+    $('hname').textContent = c.name + ' ▾';
     const p = st.provider === 'openrouter' ? 'OpenRouter' : st.provider === 'local' ? Core.LOCAL.apps[Core.localOf(st).app].name : 'test stub';
     $('hsub').textContent = `${p} · today $${(Core.spendDay(ls).usd || 0).toFixed(4)}`;
     $('chips').innerHTML = Object.entries(Core.MODES).map(([k, m]) => `<button class="chip ${st.mode === k ? 'on' : ''}" data-mode="${k}">${m.label}</button>`).join('')
@@ -289,15 +289,43 @@
   const FIELDS = [['name', 'Name', 1], ['age', 'Age (18+)', 1], ['looks', 'Looks (body and face)', 3], ['appearance', 'Usual clothes', 3], ['backstory', 'Who she is', 8], ['keyMemories', 'Key memories (always in her mind)', 5],
     ['directive', 'Response style', 4], ['example', 'Example messages', 5], ['user', 'How she sees you', 3]];
   const SLIDERS = [['warmth', 'Warmth'], ['playfulness', 'Playfulness'], ['sensuality', 'Sensuality'], ['initiative', 'Initiative'], ['depth', 'Depth']];
+  // ---------- several characters ----------
+  async function switchCard(id) {
+    if (busy || !cards.some(c => c.id === id)) return;
+    active = id; saveCards(); notes = []; crisisNote = ''; shown = 120; await loadChat();
+    if (window.GenieUI && GenieUI.reloadPics) await GenieUI.reloadPics();
+    renderAll();
+  }
+  function cardsSheet(msg) {
+    sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Characters</h3>
+      <p class="hint">One is active at a time. Each has her own chat, memory and pictures.</p>
+      ${cards.map(c => `<div class="item">${faceHTML(c)}<div style="flex:1"><b>${esc(c.name)}</b>${c.id === active ? ' <span class="hint">(active)</span>' : ''}</div>${c.id === active ? '' : `<button data-sw="${c.id}">Talk</button>`}<button data-dup="${c.id}">Duplicate</button>${cards.length > 1 ? `<button data-rmc="${c.id}">🗑</button>` : ''}</div>`).join('')}
+      <div class="btns"><button class="pri" id="cd-new">New character</button></div><div class="msgline" id="say">${esc(msg || '')}</div>`);
+    $('x').onclick = closeSheet;
+    $('cd-new').onclick = () => { const n = Core.blankCard(); cards.push(n); saveCards(); switchCard(n.id).then(characterSheet); };
+    $('sheetbox').onclick = async e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+      if (d.sw) { await switchCard(d.sw); closeSheet(); }
+      if (d.dup) { const n = Core.duplicateCard(cards.find(c => c.id === d.dup)); cards.push(n); saveCards(); cardsSheet('Duplicated: the copy has its own empty chat and memory.'); }
+      if (d.rmc) { if (b.dataset.sure) { await deleteCard(d.rmc); cardsSheet('Deleted.'); } else { b.dataset.sure = 1; b.textContent = 'Sure?'; } } };
+  }
+  async function deleteCard(id) {
+    if (cards.length < 2) return;
+    cards = cards.filter(c => c.id !== id); ls.removeItem('genie.chat.' + id); ls.removeItem('genie.mem.' + id); ls.removeItem('genie.wear.' + id);
+    await idbDo('readwrite', store => { const r = store.index('card').getAllKeys(id); r.onsuccess = () => r.result.forEach(k => store.delete(k)); });
+    if (window.GenieUI && GenieUI.wipePics) await GenieUI.wipePics(id);
+    if (active === id) await switchCard(cards[0].id); else saveCards();
+  }
   function characterSheet() {
     const c = card();
     sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Character</h3>
       <p class="hint">Write {name} and {user} instead of names: renaming her is one field. She is always an adult.</p>
+      <details><summary>Paste a Kindroid card</summary><textarea id="c-paste" rows="5" placeholder="Backstory: …&#10;Key Memories: …&#10;Response Directive: …&#10;Example Message: …"></textarea><div class="btns"><button id="c-fill">Fill the fields</button></div></details>
       ${FIELDS.map(([k, l, r]) => `<label class="f">${l}</label>` + (r === 1 ? `<input id="c-${k}" value="${esc(c[k])}">` : `<textarea id="c-${k}" rows="${r}">${esc(c[k])}</textarea>`)).join('')}
       <h3>Temperament</h3>${SLIDERS.map(([k, l]) => `<label class="f">${l}: <span id="v-${k}">${(c.sliders || {})[k] ?? 5}</span></label><input type="range" id="c-${k}" min="0" max="10" value="${(c.sliders || {})[k] ?? 5}">`).join('')}
       <div class="msgline" id="say"></div>
       <div class="btns"><button class="pri" id="c-save">Save</button><button id="c-reset">Reset to default Jin</button></div>`);
     $('x').onclick = closeSheet;
+    $('c-fill').onclick = () => { const r = Core.parseKindroidText($('c-paste').value || ''), ks = Object.keys(r); for (const k of ks) if ($('c-' + k)) $('c-' + k).value = r[k]; say(ks.length ? `Filled ${ks.length} field(s). Check them and tap Save.` : 'No known headings found in the text.', !ks.length); };
     for (const [k] of SLIDERS) $('c-' + k).oninput = e => { $('v-' + k).textContent = e.target.value; };
     $('c-save').onclick = () => {
       const n = Object.assign({}, c, { sliders: {} });
@@ -373,11 +401,11 @@
     if (t.closest && t.closest('#hface')) { const c = card(); if (c.id === 'jin' && AVATAR_JIN.ref) { $('zoom').querySelector('img').src = AVATAR_JIN.ref; $('zoom').classList.add('on'); } return; }
     if (t.closest && t.closest('#zoom')) $('zoom').classList.remove('on');
   });
-  $('bmem').onclick = memSheet; $('bset').onclick = settingsSheet; $('bchar').onclick = characterSheet; $('send').onclick = sendText;
+  $('hname').onclick = () => cardsSheet(); $('hname').style.cursor = 'pointer'; $('bmem').onclick = memSheet; $('bset').onclick = settingsSheet; $('bchar').onclick = characterSheet; $('send').onclick = sendText;
   $('txt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !/Mobi|Android/i.test(navigator.userAgent)) { e.preventDefault(); sendText(); } });
   $('txt').addEventListener('input', e => { e.target.style.height = '42px'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; });
   window.GenieUI = { $, esc, ls, get st() { return st; }, set st(v) { st = v; }, card, cards: () => cards, saveCards, saveSettings, sheet, closeSheet, say, getKey, note, renderAll, settingsSheet,
-    get msgs() { return msgs; }, addMsg: m => { msgs.push(m); saveChat(); renderLog(true); }, sendUser, busy: () => !!busy, renderLog, wearKey: () => 'genie.wear.' + active, mem: () => mem };
+    get msgs() { return msgs; }, addMsg: m => { msgs.push(m); saveChat(); renderLog(true); }, sendUser, busy: () => !!busy, renderLog, switchCard, cardsSheet, wearKey: () => 'genie.wear.' + active, mem: () => mem };
   window.__genie = { get msgs() { return msgs; }, get st() { return st; } };
   (async () => {
     await loadChat(); renderAll();

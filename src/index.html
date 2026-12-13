@@ -3,6 +3,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14101c">
 <title>Genie</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <style>
 :root{--bg:#14101c;--panel:#1d1729;--panel2:#271f38;--line:#3a2f52;--text:#efe9f7;--dim:#a094b8;--accent:#e0a96d;--me:#3b2a52;--bad:#ef6b6b;--good:#6fd98a}
 *{box-sizing:border-box}
@@ -69,4 +73,5 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--dim);font-size:13px}
 <script>
 /*UI*/
 </script>
+<script>if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(function () {});</script>
 </body></html>

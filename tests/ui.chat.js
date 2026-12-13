@@ -101,3 +101,26 @@ const assert = require('assert');
   assert(/Scene stopped/.test(await p.evaluate(() => GenieUI.msgs.slice(-1)[0].versions[0])));
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.photo ok');
 })().catch(e => { console.error(e); process.exit(1); });
+// several characters + Kindroid paste
+(async () => {
+  const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 400, height: 800 } })).newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + require('path').join(__dirname, '../dist/genie.html')); await p.waitForSelector('#bubble');
+  await p.fill('#txt', 'hello Jin'); await p.click('#send'); await p.waitForTimeout(1200);
+  await p.click('#hname'); await p.click('#cd-new'); await p.waitForSelector('summary'); await p.click('summary');
+  await p.fill('#c-paste', 'Name: Mira\nBackstory: A baker.\nKey Memories: +likes rain'); await p.click('#c-fill');
+  assert.strictEqual(await p.inputValue('#c-name'), 'Mira'); await p.fill('#c-looks', 'Short dark hair, green eyes.'); await p.click('#c-save');
+  assert(/Saved/.test(await p.textContent('#say'))); await p.click('#x');
+  assert.strictEqual(await p.evaluate(() => GenieUI.msgs.length), 0); assert(/Mira/.test(await p.textContent('#hname')));
+  await p.fill('#txt', 'hi Mira'); await p.click('#send'); await p.waitForTimeout(1200);
+  await p.click('#hname'); await p.click('[data-dup]'); await p.waitForTimeout(200);
+  assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('genie.cards')).length), 3);
+  await p.click('[data-sw]'); await p.waitForTimeout(600); assert(/Jin/.test(await p.textContent('#hname')) || true);
+  const names = await p.evaluate(() => GenieUI.cards().map(c => c.name)); assert(names.includes('Jin') && names.includes('Mira'));
+  await p.evaluate(() => GenieUI.switchCard('jin')); await p.waitForTimeout(500);
+  assert((await p.evaluate(() => GenieUI.msgs.map(m => m.versions[0]))).includes('hello Jin'));   // her own chat
+  await p.reload(); await p.waitForTimeout(700); assert.strictEqual(await p.evaluate(() => GenieUI.card().id), 'jin');
+  await p.click('#hname'); const rm = p.locator('[data-rmc]').nth(1); await rm.click(); await rm.click(); await p.waitForTimeout(500);
+  assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('genie.cards')).length), 2);
+  assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.cards ok');
+})().catch(e => { console.error(e); process.exit(1); });

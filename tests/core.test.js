@@ -425,6 +425,19 @@ test('prompt: consecutive same-role messages are merged (photo / selfie messages
   const m = C.buildMessages(jin, st(), h); assert.deepStrictEqual(m.map(x => x.role), ['system', 'user', 'assistant', 'user']); assert(/hello\n\n📷 a selfie/.test(m[2].content));
 });
 
+// ---- polish (0.5)
+test('Kindroid paste: headings mapped, text between them kept', () => {
+  const r = C.parseKindroidText('Name: Mira\nBackstory: She is a baker.\nShe likes rain.\nKey Memories: +likes tea\nResponse Directive: Be brief.\nExample Message: *waves* "Hi"\nUser Persona: Alex, a night owl');
+  assert.strictEqual(r.name, 'Mira'); assert.strictEqual(r.backstory, 'She is a baker.\nShe likes rain.'); assert.strictEqual(r.keyMemories, '+likes tea');
+  assert.strictEqual(r.directive, 'Be brief.'); assert(/waves/.test(r.example)); assert.strictEqual(r.user, 'Alex, a night owl'); assert.deepStrictEqual(C.parseKindroidText('just text'), {});
+});
+test('cards: a blank card is valid and adult, a copy has a new id and no face, ids differ', () => {
+  const b = C.blankCard(); assert.deepStrictEqual(C.validateCharacter(Object.assign({}, b, { looks: 'x' })), []);
+  const d = C.duplicateCard(Object.assign({}, jin, { faceId: 'p1' })); assert(d.id !== 'jin' && !d.faceId && /copy/.test(d.name) && d.looks === jin.looks);
+  assert.notStrictEqual(C.blankCard().id, C.blankCard().id); d.looks = 'changed'; assert.notStrictEqual(jin.looks, 'changed');
+  assert(C.validateCharacter(Object.assign({}, C.blankCard(), { backstory: 'a child, naked' })).length);
+});
+
 (async () => {
   let fail = 0;
   for (const [name, fn] of tests) { try { await fn(); n++; } catch (e) { fail++; console.log('FAIL', name, '\n  ', e.message); } }

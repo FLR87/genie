@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.5.0 — Polish
+Several characters (list, New, Duplicate, delete with full wipe), Kindroid paste (`parseKindroidText` ported), PWA manifest + icons + service worker written by `build.js`.
+
 ## 0.4.0 — Pictures II
 Photo of the moment, auto-selfie with limits, show her a picture, draw ahead. Ported / adapted from SpaceDream: `photoAskPrompt` / `parsePhoto` (no game facts), `EYES` / `parseEyes` / `eyesOk` / `picLine`, `showShrink`. New: `[selfie:]` tag, merged same-role messages in the prompt, picture messages.
 

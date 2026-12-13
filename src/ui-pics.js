@@ -204,6 +204,8 @@
 
   U.pics = { all: () => pics, get: id => pics.find(p => p.id === id), add: async p => { pics.push(p); await put(p); }, remove: U.onPicDelete, refOf, wearNow, check, draw, uid, faceKey, crop, busy: () => !!job || aheadBusy,
     run: async (fn) => { job = { cancelled: false }; try { return await fn(job); } finally { job = null; } } };
+  U.reloadPics = async () => { variants = []; await load(); paintBubble(); };
+  U.wipePics = id => tx('readwrite', st => { const r = st.index('card').getAllKeys(id); r.onsuccess = () => r.result.forEach(k => st.delete(k)); });
   U.picView = () => picView(); U.facesSheet = () => facesSheet(); U.picSettings = () => picSettings();
   load().then(() => { bubble(); U.renderAll(); });
 })();
