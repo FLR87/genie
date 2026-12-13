@@ -458,6 +458,12 @@ test('explicit pictures: parsePhoto and selfieDraft respect the flag', () => {
   assert(!P.selfieDraft(jin, 'a girl, 14 years old, topless', 'a robe', true).ok);
 });
 
+test('auto language: the tail names the language of his last message', () => {
+  assert.strictEqual(C.userLang(conv('Привіт, Джин?')), 'Ukrainian'); assert.strictEqual(C.userLang(conv('Привет, как дела? Это ещё ты?')), 'Russian'); assert.strictEqual(C.userLang(conv('Hello there')), '');
+  const m = C.buildMessages(jin, st(), conv('Привіт, Джин?')); assert(/reply in Ukrainian, and write the actions/.test(m[m.length - 1].content));
+  assert(!/He writes in/.test(C.buildMessages(jin, st({ replyLang: 'en' }), conv('Привіт'))[1].content));
+});
+
 (async () => {
   let fail = 0;
   for (const [name, fn] of tests) { try { await fn(); n++; } catch (e) { fail++; console.log('FAIL', name, '\n  ', e.message); } }

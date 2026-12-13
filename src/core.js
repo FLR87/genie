@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.6.0';
+const BUILD = '0.6.1';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -128,13 +128,20 @@ function repeatsOpening(text, msgs) {
     .some(b => { let same = 0; for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] === b[i]) same++; return same >= 4; });
 }
 
+// the language of his last real message, by letters (auto mode): the card and her first line are English, so without this she answers in English
+function userLang(msgs) {
+  const m = [...(msgs || [])].reverse().find(x => x.role === 'user'); if (!m) return '';
+  const t = textOf(m).replace(/\[[^\]]*\]/g, ''), cyr = (t.match(/[\u0400-\u04FF]/g) || []).length, lat = (t.match(/[A-Za-z]/g) || []).length;
+  if (cyr < 2 || cyr <= lat) return '';
+  return /[іїєґІЇЄҐ]/.test(t) ? 'Ukrainian' : /[ыэёъЫЭЁЪ]/.test(t) ? 'Russian' : 'Ukrainian';
+}
 function tailText(c, st, msgs, now, memText) {
   const d = now ? new Date(now) : new Date();
   const lines = [memText || '', MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, (LENGTHS[st.length] || LENGTHS.auto).line,
     st.adult ? 'Adult content (18+): ON. Explicit content between adults is allowed in Companion, Roleplay and Story when the moment calls for it. The hard limits still hold.'
       : 'Adult content (18+): OFF. Keep it tender; let intimacy fade to black. Nothing explicit.',
     st.autoSelfie && st.autoSelfie !== 'off' ? `Selfies: allowed, ${st.autoSelfie === 'sometimes' ? 'now and then' : 'rarely'}, only when it truly fits.` : 'Selfies: not allowed now; do not use [selfie:].',
-    REPLY_LANG[st.replyLang] ? `Reply in ${REPLY_LANG[st.replyLang]}.` : '',
+    REPLY_LANG[st.replyLang] ? `Reply in ${REPLY_LANG[st.replyLang]}.` : (l => l ? `He writes in ${l}: reply in ${l}, and write the actions in *asterisks* in ${l} too.` : '')(userLang(msgs)),
     `Now: ${d.toDateString()}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}.`];
   const over = overusedPhrases(msgs, 8);
   if (over.length) lines.push('You have used these phrases too much lately, avoid them: ' + over.map(x => `"${x}"`).join(', '));
@@ -462,7 +469,7 @@ function importData(raw) {
   return { cards, chat, skipped };
 }
 
-const Core = { parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
+const Core = { userLang, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
   checkText, blockedLine, validateCharacter, defaultSettings, fill, temperamentText, opening, tailText, buildMessages, textOf, overusedPhrases, repeatsOpening,
   parseReply, trimCut, unthink, readError, sseParser, openRouterLLM, localLLM, localModels, localOf, noThink, fixUrl, listOpenRouterModels, stubLLM, makeLLM,
   newMsg, lastOf, editMsg, swipe, deleteMsg, generate, spendDay, addSpend, canSpend, spendByKind, exportData, importData };

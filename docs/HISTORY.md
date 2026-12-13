@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.6.1 — Reply language fix
+In auto language mode the English card made her answer in English to a Ukrainian message. `userLang` (core) detects Cyrillic / Ukrainian letters in his last message and the tail says «reply in X, actions in asterisks too». Opening stays byte-identical.
+
 ## 0.6.0 — Explicit pictures
 Approved by the owner. `explicitOk` gate (18+ and local provider), `photoDraft` / `selfieDraft` / `parsePhoto` / `photoAsk` take an explicit flag, `provider.draw` passes nude / anatomy / male / solo to ComfyUI and nude to KoboldCpp; photo sheet switch. Tests: 60 core, ui.photo covers the switch.
 
