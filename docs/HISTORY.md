@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.11 — Every sheer piece named
+Owner (ComfyUI): trousers came out sheer, the top stayed opaque. The prompt now lists each sheer piece separately.
+
 ## 0.9.10 — Sheer cloth is drawn sheer
 Owner: the chat said semi-transparent, the picture was opaque. With explicit pictures on, a sheer piece now adds a «truly see-through, not opaque» line and the explicit picture settings; without them it is still blocked.
 
