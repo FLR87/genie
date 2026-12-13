@@ -13,7 +13,8 @@
   if (!cards.some(c => c.id === active)) active = cards[0].id;
   let st = Object.assign(Core.defaultSettings(), jget('genie.settings', {}));
   st.memory = Object.assign(Memory.memDefaults(), st.memory);
-  let mem = Memory.newMemory(), crisisNote = '';
+  if (!st.memory._v) { st.memory._v = 1; if (st.memory.recall === 0) st.memory.recall = null; if (st.memory.recent === 0) st.memory.recent = null; }   // 0.2.0 saved 0 for «by level»
+  let mem = Memory.newMemory(), crisisNote = '', shown = 120;
   let msgs = [], models = [], localList = [], busy = null, notes = [], adultAsk = false;
   const card = () => cards.find(c => c.id === active);
   const saveCards = () => { ls.setItem('genie.cards', JSON.stringify(cards)); ls.setItem('genie.active', active); };
@@ -58,7 +59,9 @@
     const log = $('log'), near = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
     const lastA = Core.lastOf(msgs, 'assistant');
     let html = msgs.length ? '' : `<div class="note">Say hello to ${esc(card().name)}.</div>`;
-    html += msgs.map(m => bubble(m, m === msgs[msgs.length - 1] && m.role === 'assistant' && m === lastA)).join('');
+    const from = Math.max(0, msgs.length - shown);
+    if (from > 0) html += `<div class="note"><button data-a="earlier">Show earlier messages (${from})</button></div>`;
+    html += msgs.slice(from).map(m => bubble(m, m === msgs[msgs.length - 1] && m.role === 'assistant' && m === lastA)).join('');
     html += notes.map(n => `<div class="note ${n.bad ? 'bad' : ''}">${esc(n.t)}</div>`).join('');
     if (crisisNote) html += `<div class="note">${esc(crisisNote)} <button data-a="crisisx" style="padding:0 6px">✕</button></div>`;
     log.innerHTML = html;
@@ -136,6 +139,7 @@
 
   // ---------- message actions ----------
   function msgAction(a, id) {
+    if (a === 'earlier') { shown += 120; return renderLog(); }
     if (a === 'crisisx') { crisisNote = ''; return renderLog(); }
     const m = msgs.find(x => x.id === id); if (!m || busy) return;
     if (a === 'del') { Core.deleteMsg(msgs, id); saveChat(); renderLog(); }
@@ -193,6 +197,7 @@
       <label class="f">Her reply language</label><select id="s-lang">${sel('auto', st.replyLang, 'Auto (the language you write in)')}${sel('uk', st.replyLang, 'Українська')}${sel('ru', st.replyLang, 'Русский')}${sel('en', st.replyLang, 'English')}</select>
       <label class="c"><input type="checkbox" id="s-adult" ${st.adult ? 'checked' : ''}><span>Adult content (18+). I confirm I am 18 or older.<br><span class="hint">Minors, bestiality, incest, non-consent and real people are always blocked, in every mode.</span></span></label>
       <div class="msgline" id="say"></div>
+      <h3>Memory</h3>${memSettingsHTML()}
       <h3>Data</h3>
       <div class="btns"><button id="s-exp">Export chat and characters</button><button id="s-imp">Import</button><button id="s-clear">Clear this chat</button></div>
       <input type="file" id="s-file" accept=".genie,.json,application/json" hidden>
@@ -211,14 +216,43 @@
       if (f.st.adult && !st.adult && !adultAsk) { adultAsk = true; say('Tap Save again to confirm you are 18 or older.', true); setTimeout(() => adultAsk = false, 6000); return; }
       adultAsk = false; st = f.st; setSecret('genie.apikey', f.key); setSecret('genie.localtoken', f.tok); saveSettings(); renderHead(); say('Saved.');
     };
+    const memPrice = () => { const f = readMem(), m = models.find(x => x.id === ($('s-model').value || st.model)), e = Memory.estimate(f, { provider: $('s-prov').value, length: st.length }, m), L = Memory.MEM_LEVELS[f.level];
+      $('m-lab').textContent = L.label; $('m-cost').textContent = `${L.label}: about ${e.tokens} tokens of memory per reply. ` + (e.free ? 'Free with the stub or your PC.' : m ? `≈ $${e.usd.toFixed(5)} per reply (≈ $${e.cached.toFixed(5)} with the provider's prompt cache).` : 'Load the model list to see the price.'); };
+    for (const id of ['m-level', 'm-recent', 'm-recall', 'm-share', 'm-trig', 'm-chunk', 'm-jmax']) $(id).oninput = memPrice;
+    $('s-prov').addEventListener('change', memPrice); $('s-model').addEventListener('change', memPrice); memPrice();
+    $('m-defaults').onclick = () => { const d = Memory.memDefaults(); d._v = 1; st.memory = d; saveSettings(); settingsSheet(); };
     $('s-exp').onclick = exportFile; $('s-imp').onclick = () => $('s-file').click();
     $('s-file').onchange = e => importFile(e.target.files[0]);
     $('s-clear').onclick = () => { if ($('s-clear').dataset.sure) { msgs = []; saveChat(); closeSheet(); } else { $('s-clear').dataset.sure = 1; $('s-clear').textContent = 'Tap again to clear'; } };
+  }
+  const MLV = Object.keys(Memory.MEM_LEVELS);
+  function memSettingsHTML() {
+    const m = st.memory, e = Memory.memEff(m), lv = Math.max(0, MLV.indexOf(m.level));
+    return `<label class="f">Memory per reply: <b id="m-lab">${Memory.MEM_LEVELS[MLV[lv]].label}</b></label><input type="range" id="m-level" min="0" max="3" value="${lv}">
+      <p class="hint">Light remembers least and costs least; Max the most. It never goes above the model's context.</p><p class="hint" id="m-cost"></p>
+      <details><summary>Advanced</summary>
+        <label class="f">Recent messages sent word for word (6-40; empty = by level)</label><input id="m-recent" type="number" min="6" max="40" value="${m.recent || ''}" placeholder="${e.recent}">
+        <label class="f">Recalled fragments from old talks (0-12; empty = by level, 0 = off)</label><input id="m-recall" type="number" min="0" max="12" value="${m.recall == null ? '' : m.recall}" placeholder="${e.recall}">
+        <label class="f">Share of memory for facts, % (5-50)</label><input id="m-share" type="number" min="5" max="50" value="${Math.round(m.factsShare * 100)}">
+        <label class="f">Summarize when this many messages wait (10-60)</label><input id="m-trig" type="number" min="10" max="60" value="${m.sumTrigger}">
+        <label class="f">Messages in one summary (6-40)</label><input id="m-chunk" type="number" min="6" max="40" value="${m.sumChunk}">
+        <label class="f">Journal entries at once (0-6)</label><input id="m-jmax" type="number" min="0" max="6" value="${m.journalsMax}">
+      </details>
+      <label class="c"><input type="checkbox" id="m-bg" ${m.background ? 'checked' : ''}>Background memory work (summaries and facts; costs a little, counted as «memory»)</label>
+      <label class="f">Model for it (empty: the chat model; a cheaper one is fine)</label><input id="m-bgmodel" list="s-models" value="${esc(m.bgModel)}">
+      <div class="btns"><button id="m-defaults">Restore memory defaults</button></div>`;
+  }
+  function readMem() {
+    const v = id => $(id).value.trim(), n = (id, lo, hi, d) => Math.min(hi, Math.max(lo, Number(v(id)) || d));
+    return { _v: 1, level: MLV[Number($('m-level').value)] || 'normal', recent: v('m-recent') === '' ? null : n('m-recent', 6, 40, 16), recall: v('m-recall') === '' ? null : n('m-recall', 0, 12, 0),
+      factsShare: n('m-share', 5, 50, 20) / 100, sumTrigger: n('m-trig', 10, 60, 24), sumChunk: n('m-chunk', 6, 40, 16), levelMax: st.memory.levelMax, mergeN: st.memory.mergeN, factEvery: st.memory.factEvery,
+      journalsMax: Number(v('m-jmax')) >= 0 && v('m-jmax') !== '' ? n('m-jmax', 0, 6, 3) : 3, background: $('m-bg').checked, bgModel: v('m-bgmodel') };
   }
   function readForm() {
     const n = Object.assign({}, st, { provider: $('s-prov').value, model: ($('s-model').value || '').trim() || Core.CFG.defaultModel, sceneModel: ($('s-smodel').value || '').trim(),
       localApp: $('s-lapp').value, localUrl: $('s-url').value.trim(), localModel: $('s-lmodel').value.trim(), localThink: $('s-think').checked, stream: $('s-stream').checked,
       dailyLimit: Math.max(0, Number($('s-limit').value) || 0), userName: $('s-user').value.trim().slice(0, 40), replyLang: $('s-lang').value, adult: $('s-adult').checked });
+    n.memory = readMem();
     return { st: n, key: $('s-key').value.trim(), tok: $('s-ltok').value.trim() };
   }
 
@@ -266,6 +300,58 @@
     $('c-reset').onclick = () => { if ($('c-reset').dataset.sure) { cards[cards.indexOf(c)] = Object.assign(jinCharacter(), { id: c.id }); saveCards(); characterSheet(); } else { $('c-reset').dataset.sure = 1; $('c-reset').textContent = 'Tap again to reset'; } };
   }
 
+  // ---------- memory screen ----------
+  let memQ = '';
+  function memSheet() {
+    const c = card(), sums = Memory.sortedSummaries(mem);
+    const day = t => new Date(t).toISOString().slice(0, 10);
+    sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Key memories</h3>
+      <p class="hint">Always in her mind. Use {name} and {user}.</p><textarea id="k-text" rows="6">${esc(c.keyMemories)}</textarea><div class="btns"><button id="k-save">Save key memories</button></div>
+      <h3>Facts (${mem.facts.length})</h3><p class="hint">📌 pinned facts are always in her mind; others come up when they fit the talk.</p>
+      ${mem.facts.map(f => `<div class="item"><input data-fe="${f.id}" value="${esc(f.text)}"><button data-fp="${f.id}">${f.pinned ? '📌' : '📍'}</button><button data-fd="${f.id}">🗑</button></div>`).join('') || '<p class="hint">Nothing yet.</p>'}
+      <div class="item"><input id="f-new" placeholder="Add a fact"><button id="f-add">+</button></div>
+      <h3>Journals (${mem.journals.length})</h3><p class="hint">Text that appears only when one of its keywords is in the talk.</p>
+      ${mem.journals.map(j => `<div class="item"><div style="flex:1"><input data-jk="${j.id}" value="${esc(j.keys.join(', '))}" placeholder="keywords, separated by commas"><textarea data-jt="${j.id}" rows="2">${esc(j.text)}</textarea></div><button data-jo="${j.id}">${j.enabled === false ? '○' : '●'}</button><button data-jd="${j.id}">🗑</button></div>`).join('')}
+      <div class="item"><div style="flex:1"><input id="j-keys" placeholder="New journal: keywords, separated by commas"><textarea id="j-text" rows="2" placeholder="Text"></textarea></div><button id="j-add">+</button></div>
+      <h3>Summaries (${sums.length})</h3><p class="hint">Made in the background from older talks. Delete one that is wrong.</p>
+      ${sums.map(x => `<div class="item"><div style="flex:1;font-size:13px"><small class="hint">level ${x.level} · ${day(x.from)} – ${day(x.to)} · ${x.n} messages</small><br>${esc(x.text)}</div><button data-sd="${x.id}">🗑</button></div>`).join('') || '<p class="hint">Nothing yet.</p>'}
+      <h3>Search the whole history (${msgs.length} messages)</h3><input id="h-q" value="${esc(memQ)}" placeholder="find any old message"><div id="h-res"></div>
+      <div class="msgline" id="say"></div>
+      <h3>Forget</h3><div class="btns"><button id="forget">Forget everything about this character</button></div><p class="hint">Wipes this character's chat, history, facts, journals and summaries from this device.</p>`);
+    $('x').onclick = closeSheet;
+    const again = () => { const y = $('sheetbox').scrollTop; memSheet(); $('sheetbox').scrollTop = y; };
+    $('k-save').onclick = () => { const n = Object.assign({}, c, { keyMemories: $('k-text').value }); const er = Core.validateCharacter(n); if (er.length) return say(er.join(' '), true); cards[cards.indexOf(c)] = n; saveCards(); say('Saved.'); };
+    $('f-add').onclick = () => { if (!Memory.addFact(mem, $('f-new').value, true)) return say('Empty or not allowed.', true); saveMem(); again(); };
+    $('j-add').onclick = () => { const r = Memory.addJournal(mem, $('j-keys').value, $('j-text').value); if (r.error) return say(r.error, true); saveMem(); again(); };
+    const sb = $('sheetbox'), by = (arr, id) => arr.find(x => String(x.id) === id);
+    sb.onchange = e => { const d = e.target.dataset;
+      if (d.fe) { const f = by(mem.facts, d.fe), t = e.target.value.trim().slice(0, 200); if (t && Core.checkText(t).ok) f.text = t; else e.target.value = f.text; }
+      if (d.jk) by(mem.journals, d.jk).keys = e.target.value.split(',').map(x => x.trim()).filter(Boolean).slice(0, 6);
+      if (d.jt) { const t = e.target.value.trim().slice(0, 600); const j = by(mem.journals, d.jt); if (t && Core.checkText(t).ok) j.text = t; else e.target.value = j.text; }
+      saveMem(); };
+    sb.onclick = e => { const b = e.target.closest('button'); if (!b) { const h = e.target.closest('[data-hit]'); if (h) jumpTo(Number(h.dataset.hit)); return; } const d = b.dataset;
+      if (d.fp) { const f = by(mem.facts, d.fp); f.pinned = !f.pinned; saveMem(); again(); }
+      if (d.fd) { mem.facts = mem.facts.filter(f => String(f.id) !== d.fd); saveMem(); again(); }
+      if (d.jo) { const j = by(mem.journals, d.jo); j.enabled = j.enabled === false; saveMem(); again(); }
+      if (d.jd) { mem.journals = mem.journals.filter(j => String(j.id) !== d.jd); saveMem(); again(); }
+      if (d.sd) { mem.summaries = mem.summaries.filter(x => String(x.id) !== d.sd); saveMem(); again(); }
+      if (b.id === 'forget') { if (b.dataset.sure) forgetAll(); else { b.dataset.sure = 1; b.textContent = 'Tap again: this cannot be undone'; } } };
+    const q = $('h-q'), find = () => { memQ = q.value; const r = Memory.search(msgs, memQ, 30);
+      $('h-res').innerHTML = r.map(i => `<div class="hit" data-hit="${i}"><small>${day(msgs[i].t)} · ${msgs[i].role === 'user' ? 'you' : esc(c.name)}</small><br>${esc(Core.textOf(msgs[i]).slice(0, 160))}</div>`).join('') || (memQ.length > 1 ? '<p class="hint">Nothing found.</p>' : ''); };
+    q.oninput = find; find();
+  }
+  function jumpTo(i) {
+    const m = msgs[i]; if (!m) return;
+    shown = Math.max(shown, msgs.length - i + 5); closeSheet();
+    setTimeout(() => { const row = document.querySelector(`[data-row="${m.id}"]`); if (row) { row.scrollIntoView({ block: 'center' }); row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 2500); } }, 50);
+  }
+  async function forgetAll() {
+    msgs = []; mem = Memory.newMemory(); crisisNote = ''; notes = [];
+    ls.removeItem('genie.chat.' + active); ls.removeItem('genie.mem.' + active);
+    await idbDo('readwrite', store => { const r = store.index('card').getAllKeys(active); r.onsuccess = () => r.result.forEach(k => store.delete(k)); });
+    cache.clear(); closeSheet();
+  }
+
   // ---------- wiring ----------
   document.addEventListener('click', e => {
     const t = e.target;
@@ -276,7 +362,7 @@
     if (t.closest && t.closest('#hface')) { const c = card(); if (c.id === 'jin' && AVATAR_JIN.ref) { $('zoom').querySelector('img').src = AVATAR_JIN.ref; $('zoom').classList.add('on'); } return; }
     if (t.closest && t.closest('#zoom')) $('zoom').classList.remove('on');
   });
-  $('bset').onclick = settingsSheet; $('bchar').onclick = characterSheet; $('send').onclick = sendText;
+  $('bmem').onclick = memSheet; $('bset').onclick = settingsSheet; $('bchar').onclick = characterSheet; $('send').onclick = sendText;
   $('txt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !/Mobi|Android/i.test(navigator.userAgent)) { e.preventDefault(); sendText(); } });
   $('txt').addEventListener('input', e => { e.target.style.height = '42px'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; });
   window.__genie = { get msgs() { return msgs; }, get st() { return st; } };

@@ -10,12 +10,12 @@ const MEM_LEVELS = {   // prompt budget in tokens (about 4 chars each), recent v
 };
 const MEM_LIMITS = { factText: 200, facts: 80, journalText: 600, journalKeys: 6, journals: 40 };
 function memDefaults() {
-  return { level: 'normal', recent: 0, recall: 0, factsShare: 0.2, sumTrigger: 24, sumChunk: 16, levelMax: 6, mergeN: 4, factEvery: 8, journalsMax: 3, background: true, bgModel: '' };
+  return { level: 'normal', recent: null, recall: null, factsShare: 0.2, sumTrigger: 24, sumChunk: 16, levelMax: 6, mergeN: 4, factEvery: 8, journalsMax: 3, background: true, bgModel: '' };
 }
-// effective numbers: an explicit recent / recall (> 0) overrides the level's
+// effective numbers: an explicit recent (> 0) / recall (0 = off) overrides the level's; null = by level
 function memEff(ms) {
   ms = Object.assign(memDefaults(), ms); const L = MEM_LEVELS[ms.level] || MEM_LEVELS.normal;
-  return Object.assign({}, ms, { recent: ms.recent > 0 ? ms.recent : L.recent, recall: ms.recall > 0 ? ms.recall : ms.recall === 0 ? L.recall : 0, tokens: L.tokens });
+  return Object.assign({}, ms, { recent: ms.recent > 0 ? ms.recent : L.recent, recall: ms.recall != null && ms.recall !== '' && Number.isFinite(Number(ms.recall)) ? Number(ms.recall) : L.recall, tokens: L.tokens });
 }
 // prompt budget in chars: never above the model's context minus the reply; a local model also never above LOCAL.context
 function budgetChars(ms, st, modelContext) {
@@ -210,6 +210,22 @@ async function maintain({ llm, card, st, mem, hist, ms }) {
   return { cost, changed };
 }
 
-const Memory = { MEM_LEVELS, MEM_LIMITS, LIFELINE, memDefaults, memEff, budgetChars, newMemory, stem, stems, similarity, parseFacts, addFact, addJournal, triggeredJournals, selectFacts,
+// the price of the memory part of one reply, from the model's $ per 1M tokens; cached: the stable prefix (about 60%) billed at a tenth
+function estimate(ms, st, model) {
+  const e = memEff(ms), reply = (_Core.LENGTHS[st.length] || _Core.LENGTHS.auto).tokens;
+  const tokens = Math.round(budgetChars(ms, st, model && model.context) / 4);
+  if (!model || !(model.inPerM || model.outPerM) || st.provider !== 'openrouter') return { tokens, usd: 0, cached: 0, free: st.provider !== 'openrouter' };
+  const usd = tokens * model.inPerM / 1e6 + reply * 0.4 * model.outPerM / 1e6;
+  return { tokens, usd, cached: tokens * (0.4 + 0.6 * 0.1) * model.inPerM / 1e6 + reply * 0.4 * model.outPerM / 1e6, free: false };
+}
+// every message whose text holds the query (literal), then the BM25 matches; returns indexes into hist
+function search(hist, query, max) {
+  const q = String(query || '').trim().toLowerCase(); if (q.length < 2) return [];
+  const out = []; for (let i = hist.length - 1; i >= 0 && out.length < (max || 40); i--) if (_Core.textOf(hist[i]).toLowerCase().includes(q)) out.push(i);
+  for (const r of recall(hist, q, { k: 15 })) if (!out.includes(r.i)) out.push(r.i);
+  return out.slice(0, max || 40);
+}
+
+const Memory = { estimate, search, MEM_LEVELS, MEM_LIMITS, LIFELINE, memDefaults, memEff, budgetChars, newMemory, stem, stems, similarity, parseFacts, addFact, addJournal, triggeredJournals, selectFacts,
   sortedSummaries, detectRemember, crisis, crisisLine, recall, gapLine, prepare, maintain };
 if (typeof module !== 'undefined' && module.exports) module.exports = Memory;

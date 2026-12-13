@@ -34,3 +34,22 @@ const assert = require('assert');
   assert(/7333/.test(await p.textContent('#log')));
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.memory ok');
 })().catch(e => { console.error(e); process.exit(1); });
+// memory screen + memory settings
+(async () => {
+  const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 400, height: 800 } })).newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + require('path').join(__dirname, '../dist/genie.html'));
+  await p.fill('#txt', 'I adopted a cat named Pixel'); await p.click('#send'); await p.waitForTimeout(1200);
+  await p.click('#bset'); await p.fill('#m-level', '3'); await p.dispatchEvent('#m-level', 'input');
+  assert(/Max/.test(await p.textContent('#m-lab')) && /Free/.test(await p.textContent('#m-cost')));
+  await p.click('#s-save'); assert.strictEqual(await p.evaluate(() => window.__genie.st.memory.level), 'max'); await p.click('#x');
+  await p.click('#bmem'); await p.fill('#f-new', 'He likes tea'); await p.click('#f-add');
+  assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('genie.mem.jin')).facts.length), 1);
+  await p.fill('#j-keys', 'cat, pixel'); await p.fill('#j-text', 'Pixel is a grey cat.'); await p.click('#j-add');
+  await p.fill('#h-q', 'pixel'); assert(await p.locator('.hit').count() >= 1);
+  await p.click('.hit'); await p.waitForTimeout(300); assert.strictEqual(await p.locator('#sheet.on').count(), 0);
+  await p.click('#bmem'); await p.click('#forget'); await p.click('#forget'); await p.waitForTimeout(500);
+  assert.strictEqual(await p.evaluate(() => window.__genie.msgs.length), 0);
+  await p.reload(); await p.waitForTimeout(600); assert.strictEqual(await p.evaluate(() => window.__genie.msgs.length), 0);
+  assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.memscreen ok');
+})().catch(e => { console.error(e); process.exit(1); });

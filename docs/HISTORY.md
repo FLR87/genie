@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.2.1 — Memory settings and screen
+Settings → Memory with cost hints (`Memory.estimate`), Memory screen, history search (`Memory.search`), Forget everything, «Show earlier» paging of the chat. `recent` / `recall` are `null` = by level (0.2.0 saved 0; migrated on load).
+
 ## 0.2.0 — Memory core
 `src/memory.js` (ported from SpaceDream: `addFact`, `addJournal`, `parseFacts`, `selectFacts`, `triggeredJournals`, summary cascade from `maintain`). New: BM25 recall over word stems, remember-this, crisis line, time gap, budget levels, IndexedDB full history, she-writes-first. Memory text goes in the prompt tail; the opening stays byte-identical. UI screens for it come in 0.2.1.
 

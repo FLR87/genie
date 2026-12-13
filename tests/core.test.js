@@ -291,6 +291,21 @@ test('history survives export / import', () => {
   assert.strictEqual(r.chat.jin.length, 500);
 });
 
+test('memory settings: null = by level, explicit values win, recall 0 = off', () => {
+  assert.strictEqual(M.memEff(M.memDefaults()).recall, 4); assert.strictEqual(M.memEff({ level: 'max' }).recent, 40);
+  assert.strictEqual(M.memEff({ recall: 0 }).recall, 0); assert.strictEqual(M.memEff({ recent: 10, recall: 7 }).recent, 10);
+});
+test('memory cost estimate: grows with level, free for stub / local, cache is cheaper', () => {
+  const model = { inPerM: 0.09, outPerM: 0.18, context: 1e6 }, ms = lv => Object.assign(M.memDefaults(), { level: lv });
+  const a = M.estimate(ms('light'), st({ provider: 'openrouter' }), model), b = M.estimate(ms('max'), st({ provider: 'openrouter' }), model);
+  assert(b.usd > a.usd && a.cached < a.usd && a.tokens < b.tokens);
+  assert(M.estimate(ms('max'), st({ provider: 'local' }), model).free && M.estimate(ms('max'), st(), null).usd === 0);
+});
+test('search: literal and word-form hits, newest first', () => {
+  const hist = H('we went to the harbour', 'nice', 'I love pizza', 'pizzas are great', 'bye');
+  const r = M.search(hist, 'pizza'); assert(r[0] === 3 || r[0] === 2); assert(r.includes(2) && r.includes(3)); assert.deepStrictEqual(M.search(hist, 'x'), []);
+});
+
 (async () => {
   let fail = 0;
   for (const [name, fn] of tests) { try { await fn(); n++; } catch (e) { fail++; console.log('FAIL', name, '\n  ', e.message); } }
