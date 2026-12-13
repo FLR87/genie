@@ -562,3 +562,7 @@ test('sheer clothes: only with explicit on, and then the prompt says the cloth i
   const d = P.outfitDraft(jin, 'a semi-transparent silk top, harem pants', { explicit: true }); assert(d.ok && d.nude && /NOT opaque/.test(d.prompt) && /: a semi-transparent silk top\./.test(d.prompt));
   assert(!/NOT opaque/.test(P.outfitDraft(jin, 'a silk top', { explicit: true }).prompt));
 });
+test('clothes safety net: clothes that appear or are replaced without a take-off verb', () => {
+  assert(C.clothesChange('Натомість на ній з\'являється крихітне бікіні: два маленькі трикутники тонкої білої тканини.'));
+  assert(C.clothesChange('The dress turns into a silk robe.')); assert(!C.clothesChange('Вона усміхається, і з\'являється ямочка на щоці.'));
+});

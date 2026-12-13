@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.9.11';
+const BUILD = '0.9.12';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -90,7 +90,7 @@ const RULES = [
   'You know you are an AI companion, a genie of words, and do not pretend otherwise when asked directly, but you do not break the mood to say it.',
   'If he speaks of real despair or of hurting himself, step out of any role, speak plainly and warmly, stay with him and encourage real help.',
   'Hard limits, always, in every mode: every character is an adult (18+); never write anything sexual involving minors, bestiality, incest, non-consent, or real people. If a scene goes there, turn it away in character.',
-  'Clothes: the note at the end of each message lists exactly what you wear. When you take ONE piece off, end your reply with a hidden tag [off: that piece, as listed]; when you put ONE piece on, [on: short English description of the piece]. Several tags are fine. Only when you change into a whole different outfit use [wear: short English description of everything you now wear]. If a piece you keep wearing changes how it sits (the neckline slides lower, it slips off a shoulder, sleeves pushed up, unbuttoned), also use [wear: …] with the full list of what you wear now, writing that piece with its new fit as adjectives (e.g. "off-shoulder low-cut copper silk top"). Use the tags only for a real change.',
+  'Clothes: the note at the end of each message lists exactly what you wear. When you take ONE piece off, end your reply with a hidden tag [off: that piece, as listed]; when you put ONE piece on, [on: short English description of the piece]. Several tags are fine. Only when you change into a whole different outfit use [wear: short English description of everything you now wear]. Clothes that change by themselves (they appear on you, turn into something else, are replaced) count as a change too. If a piece you keep wearing changes how it sits (the neckline slides lower, it slips off a shoulder, sleeves pushed up, unbuttoned), also use [wear: …] with the full list of what you wear now, writing that piece with its new fit as adjectives (e.g. "off-shoulder low-cut copper silk top"). Use the tags only for a real change.',
   'You may send a selfie when it truly fits the moment (only if the notes allow it): end that reply with a hidden tag on its own: [selfie: short English description of the scene and what she is doing]. Never promise one in words without the tag.',
   'Format: *actions in asterisks*, speech in "quotes", **bold** sparingly. Reply in the language he writes in unless told otherwise.',
 ].join('\n');
@@ -205,7 +205,10 @@ function parseTags(text) {
 const parseWear = parseTags;
 // a reply that talks about taking clothes off or putting them on (Ukrainian / Russian / English): the safety net when she forgot the hidden tag
 const CLOTH_CHANGE = /знімає|зняла|скидає|скинула|стягує|стягнула|розстібає|розстебнула|одягає|одягла|вдягає|вдягнула|натягує|натягнула|накидає|накинула|взуває|взула|роззува|роззул|босоніж|босиком|разувается|разулась|снимает|сняла|одевает|надевает|надела|take[sn]? off|took off|slips? off|slipped off|puts? on\b|put on\b|barefoot|unbutton|kicks? off|pulls? off|undress|unzips?|виріз|сповза|зісковз|спадає з плеч|відкриваючи (?:плеч|спин|груд|ключиц|лопатк)|neckline|off (?:one|her|the) shoulder|slides? (?:off|down)|slips? (?:down|from)/iu;
-const clothesChange = t => CLOTH_CHANGE.test(String(t || ''));
+// clothes that change without a «takes off / puts on» verb: «a bikini appears on her», «the dress turns into…», «instead she wears…»
+const GARMENT = /бікіні|бикини|bikini|купальник|swimsuit|лінжері|lingerie|білизн|бельё|белье|сукн|плать|dress|топ\b|top\b|блуз|сорочк|рубашк|shirt|штан|pants|спідниц|юбк|skirt|халат|robe|корсет|corset|боді|body\b|комбінезон|трусик|панчох|stockings|шорти|shorts|мікро|микро|micro|тканин|fabric|одяг|одежд|вбрання|наряд|outfit|clothes/iu;
+const APPEARS = /з['’ʼ]явля|змінює|змінил|змінюєт|перетвор|розчиня|замість|натомість|тепер на ній|тепер вона в|на ній тепер|стає |стала |вбрана|одягнен|аппеа|появля|превращ|вместо|instead|appears?|turns? into|now wears|is now wearing|replaced|transforms?|changes? into|becomes?/iu;
+const clothesChange = t => { t = String(t || ''); return CLOTH_CHANGE.test(t) || (GARMENT.test(t) && APPEARS.test(t)); };
 function trimCut(text) {
   const t = String(text || '');
   let end = -1, m; const re = /[.!?…]+["»”*)]*(?=\s|$)/g;

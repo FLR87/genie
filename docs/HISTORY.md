@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.12 — Clothes that appear
+Owner: she wrote «a tiny bikini appears on her», no tag and no check fired. The net now also reacts to a garment word together with an «appears / turns into / instead» word, and the rules say such changes count.
+
 ## 0.9.11 — Every sheer piece named
 Owner (ComfyUI): trousers came out sheer, the top stayed opaque. The prompt now lists each sheer piece separately.
 
