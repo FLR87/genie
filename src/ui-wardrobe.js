@@ -24,6 +24,7 @@
     save(w);
   };
 
+  U.wardrobeLine = () => { const w = load(); return Core.wardrobeLine({ items: w.items.map(i => i.name), outfits: w.outfits.map(o => o.name) }, st()); };
   const readFile = f => new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); });
   // a vision model names the clothes in a picture: { name, cat, desc }
   async function see(src, forRender) {
@@ -62,6 +63,20 @@
       } catch (e) { err = e.message; }
     });
     msg = err || 'Done.'; render(true, err);
+  }
+  // «She chooses»: one short chat call for a random outfit, saved in the next slot, worn and drawn
+  async function choose() {
+    const c = U.card(), s = st(), why = PS().check(true); if (why) return say(why, true);
+    if (!PS().refOf(c)) return say('Make her face first (Faces and looks).', true);
+    if (s.provider === 'openrouter' && !Core.canSpend(ls, s)) return say('Daily spending limit reached.', true);
+    const w = load(), lines = U.msgs.filter(m => !m.pending).slice(-4).map(m => `${m.role === 'user' ? 'Him' : c.name}: ${Core.textOf(m).replace(/\s+/g, ' ').slice(0, 160)}`).join('\n');
+    say(c.name + ' is choosing…');
+    try {
+      const r = await U.llm().complete(Pictures.chooseAsk(c, { when: new Date().toString().slice(0, 21), lines, known: all(w).map(o => o.name).slice(-12).join(', ') }), { maxTokens: 160, temperature: 1 });
+      Core.addSpend(ls, r.cost, 'other'); const ch = Pictures.parseChoice(r.text); if (!ch) throw new Error('She could not decide: try again.');
+      const o = { id: uid(), name: ch.name, desc: ch.desc }; w.outfits.push(o); save(w); sel = o.id;
+      ls.setItem(U.wearKey(), o.desc); msg = c.name + ' put on «' + o.name + '».'; render(true); draw(o);
+    } catch (e) { msg = e.message; render(true, true); }
   }
   async function fromFile(file) {
     if (!file || !fileMode) return; const m = fileMode; fileMode = null;
@@ -106,7 +121,7 @@
       ? `<p class="hint">Every new picture of her in new clothes becomes a slot here. Tap a slot to wear it, draw it or edit it.</p>
          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">${outs.map(o => { const l = lookOf(o), on = o.desc === now || (o.id === 'usual' && !PS().wearNow());
            return `<div data-o="${o.id}" style="cursor:pointer">${thumb(l && l.src, on ? 'outline:2px solid #e0a96d;' : '')}<div class="hint" style="margin-top:2px">${esc(o.name)}${o.fav ? ' ★' : ''}${o.lock ? ' 🔒' : ''}${o.reserved ? ' ·' : ''}</div></div>`; }).join('')}</div>
-         <div class="btns"><button id="w-new-o">+ Empty slot</button></div><p class="hint">${w.outfits.length}/${MAXO} slots</p>`
+         <div class="btns"><button class="pri" id="w-choose">👗 She chooses</button><button id="w-new-o">+ Empty slot</button></div><p class="hint">${w.outfits.length}/${MAXO} slots</p>`
       : `<p class="hint">Garments you keep. Tick some and make an outfit from them. A garment with a picture is shown to the picture model as a reference.</p>
          ${w.items.map(i => `<div style="display:flex;gap:8px;align-items:center;margin:6px 0;border-bottom:1px solid #2a2340;padding-bottom:6px"><input type="checkbox" data-pick="${i.id}" ${picked.has(i.id) ? 'checked' : ''}>
            <div data-i="${i.id}" style="display:flex;gap:8px;align-items:center;flex:1;cursor:pointer">${i.pic ? `<img src="${i.pic}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:8px">` : ''}<div><b>${esc(i.name)}</b> <span class="hint">${esc(i.cat)}</span><div class="hint">${esc(i.desc)}</div></div></div></div>`).join('') || '<p class="hint">No garments yet.</p>'}
@@ -142,6 +157,7 @@
       if (d.o) { sel = d.o; ask = ''; return render(); }
       if (d.i) { selItem = d.i; ask = ''; return render(); }
       const ww = load();
+      if (t.id === 'w-choose') return choose();
       if (t.id === 'w-new-o') { const o = { id: uid(), name: 'Slot ' + (ww.outfits.length + 1), desc: 'a simple outfit' }; ww.outfits.push(o); save(ww); sel = o.id; return render(); }
       if (t.id === 'w-new-i') { const i = { id: uid(), name: 'New item', cat: 'top', desc: '' }; ww.items.push(i); save(ww); selItem = i.id; return render(); }
       if (t.id === 'w-pic-i') { fileMode = { kind: 'new' }; return $('w-file').click(); }

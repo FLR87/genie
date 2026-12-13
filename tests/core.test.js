@@ -494,6 +494,23 @@ test('prompt: what she wears now goes in the tail, not in the opening', () => {
   assert(/wearing: a green robe/.test(a[a.length - 1].content)); assert.strictEqual(a[0].content, b[0].content);
 });
 
+// ---- gradual undressing, wardrobe in the tail, «she chooses» (0.9)
+test('wardrobe line: items and outfits, initiative only outside Talk, undressing only with 18+', () => {
+  const w = { items: ['white shirt', 'jeans'], outfits: ['Navy', 'Rainy Day'] };
+  const a = C.wardrobeLine(w, st({ mode: 'companion' })); assert(/pieces: white shirt, jeans; outfits: Navy, Rainy Day/.test(a) && /change clothes on your own/.test(a) && !/take a piece off/.test(a));
+  assert(/take a piece off, one piece at a time/.test(C.wardrobeLine(w, st({ mode: 'roleplay', adult: true })))); assert(!/on your own/.test(C.wardrobeLine(w, st({ mode: 'talk' }))));
+  assert(!/on your own/.test(C.wardrobeLine({}, st({ mode: 'story', outfitInitiative: 'off' })))); assert.strictEqual(C.wardrobeLine({}, st({ mode: 'talk' })), '');
+  const m1 = C.buildMessages(jin, st({ mode: 'companion' }), conv('hi'), { wardrobe: a }), m2 = C.buildMessages(jin, st({ mode: 'companion' }), conv('hi'));
+  assert(/Your wardrobe/.test(m1[m1.length - 1].content)); assert.strictEqual(m1[0].content, m2[0].content);
+  assert(/EVERYTHING you now wear/.test(m1[0].content));
+});
+test('she chooses: categories differ, the answer is parsed and kept ordinary', () => {
+  assert(P.pickCats(() => 0).includes('dress') && P.pickCats(() => 0.9).includes('top') && P.pickCats(() => 0.5).includes('shoes'));
+  const q = P.chooseAsk(jin, { cats: ['dress', 'shoes'], known: 'Navy' }); assert(/dress, shoes/.test(q[0].content) && /Navy/.test(q[0].content));
+  assert.strictEqual(P.parseChoice('{"name":"Rain","desc":"A mustard sweater and green skirt."}').name, 'Rain'); assert.strictEqual(P.parseChoice('{"desc":"nothing, completely naked"}'), null);
+  assert.strictEqual(P.parseChoice('{"desc":"a schoolgirl uniform, 14 years old"}'), null);
+});
+
 (async () => {
   let fail = 0;
   for (const [name, fn] of tests) { try { await fn(); n++; } catch (e) { fail++; console.log('FAIL', name, '\n  ', e.message); } }

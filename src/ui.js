@@ -106,7 +106,7 @@
     const prep = Memory.prepare({ card: card(), st, mem, hist: history, ms: ms(), rememberNote, modelContext: m0 && m0.context });
     const keep = mode === 'goon' ? prefix : '';
     try {
-      const r = await Core.generate({ llm: Core.makeLLM(st, { key: getKey(), token: getTok() }), card: card(), st, msgs: history, mode, signal: ctl.signal, prep, wear: ls.getItem('genie.wear.' + active) || '',
+      const r = await Core.generate({ llm: Core.makeLLM(st, { key: getKey(), token: getTok() }), card: card(), st, msgs: history, mode, signal: ctl.signal, prep, wear: ls.getItem('genie.wear.' + active) || '', wardrobe: window.GenieUI && GenieUI.wardrobeLine ? GenieUI.wardrobeLine() : '',
         onToken: (d, full) => { Core.editMsg(target, keep ? keep + ' ' + full : full); paintBusy(target); } });
       Core.addSpend(ls, r.cost, 'chat'); if (r.wear && window.GenieUI && GenieUI.onWear) GenieUI.onWear(r.wear);
       if (r.selfie && window.GenieUI && GenieUI.onSelfie) setTimeout(() => GenieUI.onSelfie(r.selfie), 0);

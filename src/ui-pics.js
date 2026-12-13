@@ -198,6 +198,7 @@
       <h3>Selfies and photos</h3>
       <label class="f">She sends selfies on her own</label><select id="ps-self">${['off', 'rare', 'sometimes'].map(v => `<option value="${v}" ${(st.autoSelfie || 'off') === v ? 'selected' : ''}>${{ off: 'Off', rare: 'Rarely', sometimes: 'Sometimes' }[v]}</option>`).join('')}</select>
       <label class="f">At most per day</label><input id="ps-selfday" type="number" min="1" max="20" value="${esc(st.selfiesPerDay || 3)}"><p class="hint">Never two within 20 minutes. Each costs a picture (counted in the spend).</p>
+      <label class="f">Her own initiative with clothes</label><select id="ps-init">${[['sometimes', 'Now and then she changes (or undresses, with 18+) on her own'], ['off', 'Only when I ask']].map(([v, l]) => `<option value="${v}" ${(st.outfitInitiative || 'sometimes') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <label class="f">When she changes clothes in the chat</label><select id="ps-outfit">${[['ask', 'Ask me (a button appears)'], ['auto', 'Draw by itself (only on your PC; with OpenRouter it still asks)'], ['off', 'Do nothing']].map(([v, l]) => `<option value="${v}" ${(st.outfitPics || 'ask') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <h3>Your appearance (for photos of the two of you)</h3>
       <select id="ps-usex"><option value="man" ${st.userSex !== 'woman' ? 'selected' : ''}>Man</option><option value="woman" ${st.userSex === 'woman' ? 'selected' : ''}>Woman</option></select>
@@ -205,7 +206,7 @@
       <label class="f">Model that reads pictures you show her (OpenRouter; empty = ${esc(Pictures.EYES.model)})</label><input id="ps-eyes" value="${esc(st.eyesModel || '')}">
       <div class="msgline" id="say">${esc(msg || '')}</div><div class="btns"><button class="pri" id="ps-save">Save</button></div>`);
     $('x').onclick = U.closeSheet;
-    const read = () => ({ picProvider: $('ps-prov').value, imageModel: $('ps-model').value.trim() || Pictures.PIC.model, comfyUrl: $('ps-curl').value.trim() || 'http://127.0.0.1:8188', picUrl: $('ps-purl').value.trim(), picPreset: $('ps-pset').value, autoSelfie: $('ps-self').value, selfiesPerDay: Math.min(20, Math.max(1, Number($('ps-selfday').value) || 3)), outfitPics: $('ps-outfit').value, userSex: $('ps-usex').value, userLooks: $('ps-ulooks').value.trim().slice(0, 400), eyesModel: $('ps-eyes').value.trim() });
+    const read = () => ({ picProvider: $('ps-prov').value, imageModel: $('ps-model').value.trim() || Pictures.PIC.model, comfyUrl: $('ps-curl').value.trim() || 'http://127.0.0.1:8188', picUrl: $('ps-purl').value.trim(), picPreset: $('ps-pset').value, autoSelfie: $('ps-self').value, selfiesPerDay: Math.min(20, Math.max(1, Number($('ps-selfday').value) || 3)), outfitPics: $('ps-outfit').value, outfitInitiative: $('ps-init').value, userSex: $('ps-usex').value, userLooks: $('ps-ulooks').value.trim().slice(0, 400), eyesModel: $('ps-eyes').value.trim() });
     $('ps-prov').onchange = () => { const v = $('ps-prov').value; $('ps-or').hidden = v !== 'openrouter'; $('ps-cf').hidden = v !== 'comfy'; $('ps-kb').hidden = v !== 'kobold'; };
     $('ps-save').onclick = () => { Object.assign(U.st, read()); U.saveSettings(); say('Saved.'); };
     $('ps-inst').onclick = () => window.open(Pictures.COMFY.installer, '_blank');

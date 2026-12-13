@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.0 — Her initiative with clothes
+Gradual undressing through full-outfit `[wear:]` restatements, wardrobe in the tail, own-initiative line, «She chooses». Filmstrip left out.
+
 ## 0.8.0 — Wardrobe
 Owner's design: items and outfit slots, reserved Usual / Naked, 18+ only permits, the state of her clothes decides nudity. Layers, her initiative and «She chooses» follow in 0.9.
 

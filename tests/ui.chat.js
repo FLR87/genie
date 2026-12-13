@@ -162,6 +162,10 @@ const assert = require('assert');
   // a look drawn elsewhere (picture view) becomes a slot by itself, the same look twice does not
   await p.click('#x'); await p.click('#bubble'); await p.fill('#pv-wear', 'a black leather jacket'); await p.click('#pv-draw'); await p.waitForTimeout(1200); assert.strictEqual(n, 2);
   await p.click('#x'); await p.click('#bwar'); assert.strictEqual(await p.locator('[data-o]').count(), 3);
+  // she chooses (stub chat): a new slot with her pick, worn and drawn
+  await p.click('#x'); await p.click('#bwar'); const before = await p.locator('[data-o]').count(); await p.click('#w-choose');
+  await p.waitForFunction(() => /mustard knit sweater/.test(localStorage.getItem('genie.wear.jin') || ''), null, { timeout: 8000 }); await p.waitForFunction(() => document.querySelector('#sheetbox img'), null, { timeout: 8000 });
+  await p.click('#x'); await p.click('#x'); await p.click('#bwar'); assert.strictEqual(await p.locator('[data-o]').count(), before + 1);
   // naked: a reserved slot, only with 18+ and a local provider
   await p.click('#x'); await p.evaluate(() => { GenieUI.st.adult = true; GenieUI.st.picProvider = 'comfy'; }); await p.click('#bwar'); assert.strictEqual(await p.locator('[data-o="naked"]').count(), 1);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.wardrobe ok');
