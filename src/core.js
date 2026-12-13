@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.7.0';
+const BUILD = '0.7.1';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -156,7 +156,7 @@ function tailText(c, st, msgs, now, memText) {
 
 // messages for the provider. history = [{role, versions, v}] oldest first. continueLast: she goes on with her last reply.
 function buildMessages(c, st, history, opt = {}) {
-  let h = history.map(m => ({ role: m.role, content: textOf(m) })).filter(m => m.content);
+  let h = history.filter(m => !m.pending).map(m => ({ role: m.role, content: textOf(m) })).filter(m => m.content);   // a picture still being drawn is not part of the talk
   let used = 0, from = h.length;
   const maxChars = opt.contextChars || CFG.contextChars, minH = opt.minHistory || CFG.minHistory;
   for (let i = h.length - 1; i >= 0; i--) {

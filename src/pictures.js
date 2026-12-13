@@ -276,7 +276,8 @@ const Pictures = (function () {
     const base = cbase(url), t0 = Date.now();
     for (;;) {
       await new Promise(ok => setTimeout(ok, COMFY.poll));
-      const h = (await cget(url, '/history/' + id))[id];
+      let h = null;
+      try { h = (await cget(url, '/history/' + id))[id]; } catch (e) { h = null; }   // a locked phone / lost wifi: keep waiting, the PC goes on drawing
       if (h) {
         const st = h.status || {};
         if (st.status_str === 'error') { const m = (st.messages || []).find(x => x[0] === 'execution_error'); throw new Error('ComfyUI failed' + (m ? ': ' + (m[1].exception_message || '').trim().slice(0, 200) : '.')); }

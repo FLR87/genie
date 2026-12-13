@@ -41,52 +41,86 @@
       if (d.rm) { await PS().remove(d.rm); photoSheet(); } };
     $('ph-go').onclick = take;
   }
-  async function take() {
+  // A picture is a chat message that holds its place while it is drawn: m.pending = { kind, card, aspect, pair, ex, prompt, caption, comfyId, error }.
+  // It is saved with the chat, so closing the menu, locking the phone or reloading does not lose it: ComfyUI keeps drawing and the
+  // page picks the result up by its id; anything else can be retried with one tap.
+  const live = new Map();   // message id -> job, for pictures this page is working on right now
+  const RATIO = { '1:1': '1/1', '2:3': '2/3', '3:2': '3/2' };
+  U.pendHTML = m => {
+    const p = m.pending, box = 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;border:1px dashed #6d5a8a;border-radius:10px;padding:12px;margin-bottom:4px;';
+    if (p.error) return `<div style="${box}min-height:90px">📷 ${esc(p.error)}<div class="btns"><button data-a="pretry" data-id="${m.id}">↻ Try again</button><button data-a="pdel" data-id="${m.id}">🗑</button></div></div>`;
+    return `<div style="${box}aspect-ratio:${RATIO[p.aspect] || '2/3'};max-height:340px"><div>📷 ${esc(p.step || 'Drawing…')}</div><div class="hint">You can leave: it keeps going${st().picProvider === 'comfy' ? ' on your PC' : ''}.</div><div class="btns"><button data-a="pcancel" data-id="${m.id}">Cancel</button></div></div>`;
+  };
+  const st = () => U.st;
+  function persist(m) {   // the chat of the card the picture belongs to may not be the one on screen any more
+    if (U.card().id === m.pending?.card || !m.pending) { U.saveChat(); U.renderLog(); return; }
+    try { const k = 'genie.chat.' + m.pending.card, a = JSON.parse(ls.getItem(k) || '[]'), i = a.findIndex(x => x.id === m.id); if (i >= 0) { a[i] = m; ls.setItem(k, JSON.stringify(a)); } } catch (e) {}
+  }
+  function dropPending(m) { const i = U.msgs.findIndex(x => x.id === m.id); if (i >= 0) { U.msgs.splice(i, 1); U.saveChat(); U.renderLog(); } }
+  async function runPending(m) {
+    const p = m.pending, c = U.cards().find(x => x.id === p.card) || U.card(), s = U.st; delete p.error;
+    await PS().run(async job => {
+      live.set(m.id, job);
+      try {
+        let r;
+        if (p.resume && p.comfyId && s.picProvider === 'comfy') { p.step = 'Waiting for your PC…'; persist(m); r = await Pictures.comfyResult(s.comfyUrl, p.comfyId); }
+        else {
+          const why = PS().check(true); if (why) throw new Error(why);
+          const ref = PS().refOf(c); if (!ref) throw new Error('Make her face first (Faces and looks).');
+          if (!p.prompt) {   // a photo of the moment: one short call for the pose, then the draft
+            p.step = 'Thinking of the pose…'; persist(m);
+            let ask = { pose: '', setting: '', caption: '' };
+            try { const q = await llm().complete(Pictures.photoAsk(c, lines(), { pair: p.pair, explicit: p.ex, lang: Core.REPLY_LANG[s.replyLang] || '', when: new Date().toString().slice(0, 21) }), { maxTokens: 260, temperature: 0.8 });
+              Core.addSpend(ls, q.cost, 'picture'); ask = Pictures.parsePhoto(q.text, p.ex) || ask; } catch (e) { /* defaults */ }
+            const d = Pictures.photoDraft(c, { aspect: p.aspect, pair: p.pair, explicit: p.ex, nude: p.ex, pose: ask.pose, setting: ask.setting, wear: PS().wearNow() || c.appearance, hour: new Date().getHours(), userSex: s.userSex, userLooks: s.userLooks });
+            if (!d.ok) throw new Error(d.why);
+            Object.assign(p, { prompt: d.prompt, caption: ask.caption, nude: d.nude, male: d.male, solo: d.solo });
+          }
+          if (job.cancelled) return;
+          p.step = 'Drawing… this can take a while.'; persist(m);
+          r = await PS().draw(p.prompt, [ref], undefined, { nude: p.nude, male: p.male, solo: p.solo, aspect: p.aspect, onQueued: id => { p.comfyId = id; persist(m); } });
+        }
+        if (job.cancelled) return;
+        const pic = { id: PS().uid(), card: p.card, kind: p.kind, src: await shrink(r.src, 1280, 0.9), caption: p.caption, aspect: p.aspect, pair: p.pair, t: Date.now() };
+        pic.thumb = await shrink(pic.src, 360, 0.8); await PS().add(pic);
+        m.pic = pic.id; m.versions[m.v] = '📷 ' + (p.caption || (p.kind === 'selfie' ? 'A selfie.' : 'A photo of the moment.')); delete m.pending; persist(m);
+      } catch (e) { if (!job.cancelled) { p.error = (e.message || String(e)) + ' '; p.step = ''; persist(m); } }
+      finally { live.delete(m.id); }
+    });
+  }
+  U.pendAction = async (a, id) => {
+    const m = U.msgs.find(x => x.id === id); if (!m || !m.pending) return;
+    if (a === 'pretry') { m.pending.error = ''; delete m.pending.error; m.pending.resume = false; persist(m); return runPending(m); }
+    const job = live.get(id); if (job) { job.cancelled = true; if (job.comfyId || m.pending.comfyId) try { await Pictures.comfyCancel(U.st.comfyUrl, job.comfyId || m.pending.comfyId); } catch (e) {} }
+    dropPending(m);
+  };
+  // after a reload / the phone woke the page: pictures that were being drawn
+  U.resumePending = () => {
+    for (const m of U.msgs) if (m.pending && !live.has(m.id) && !m.pending.error) {
+      if (m.pending.comfyId && U.st.picProvider === 'comfy') { m.pending.resume = true; runPending(m); }
+      else { m.pending.error = 'This picture was interrupted (the page closed or the phone slept).'; m.pending.step = ''; persist(m); }
+    }
+  };
+  function placeholder(c, o) { const m = Core.newMsg('assistant', '📷'); m.pending = Object.assign({ card: c.id }, o); U.addMsg(m); return m; }
+
+  function take() {
     const c = U.card(), st = U.st;
     const why = PS().check(true); if (why) return say(why, true);
     if (st.provider === 'openrouter' && !Core.canSpend(ls, st)) return say('Daily spending limit reached.', true);
-    const ref = PS().refOf(c); if (!ref) return say('Make her face first (Faces and looks).', true);
-    const ex = naked && Pictures.explicitOk(st);
-    $('ph-go').disabled = true; $('ph-cancel').hidden = false;
-    let err = '';
-    await PS().run(async job => {
-      $('ph-cancel').onclick = async () => { job.cancelled = true; if (job.comfyId) try { await Pictures.comfyCancel(st.comfyUrl, job.comfyId); } catch (e) {} };
-      try {
-        let ask = { pose: '', setting: '', caption: '' };
-        {
-          say('Thinking of the pose…');
-          try { const r = await llm().complete(Pictures.photoAsk(c, lines(), { pair, explicit: ex, lang: Core.REPLY_LANG[st.replyLang] || '', when: new Date().toString().slice(0, 21) }), { maxTokens: 260, temperature: 0.8 });
-            Core.addSpend(ls, r.cost, 'picture'); ask = Pictures.parsePhoto(r.text, ex) || ask; } catch (e) { /* defaults */ }
-        }
-        const d = Pictures.photoDraft(c, { aspect, pair, explicit: ex, nude: ex, pose: ask.pose, setting: ask.setting, wear: PS().wearNow() || c.appearance, hour: new Date().getHours(), userSex: st.userSex, userLooks: st.userLooks });
-        if (!d.ok) { err = d.why; return; }
-        if (job.cancelled) return;
-        say('Drawing… this can take a while.');
-        const r = await PS().draw(d.prompt, [ref], undefined, Object.assign({}, d, { aspect }));
-        if (job.cancelled) return;
-        const p = { id: PS().uid(), card: c.id, kind: 'photo', src: await shrink(r.src, 1280, 0.9), caption: ask.caption, aspect, pair, t: Date.now() };
-        p.thumb = await shrink(p.src, 360, 0.8); await PS().add(p);
-        const m = Core.newMsg('assistant', '📷 ' + (ask.caption || 'A photo of the moment.')); m.pic = p.id; U.addMsg(m);
-      } catch (e) { err = e.message; }
-    });
-    photoSheet(err || ''); if (err) say(err, true);
+    if (!PS().refOf(c)) return say('Make her face first (Faces and looks).', true);
+    if (PS().busy()) return say('Another picture is being drawn: wait for it, or cancel it in the chat.', true);
+    const m = placeholder(c, { kind: 'photo', aspect, pair, ex: naked && Pictures.explicitOk(st), step: 'Starting…' });
+    U.closeSheet(); runPending(m);
   }
 
   // ---------- her own selfie ----------
-  let selfieBusy = false;
   U.onSelfie = async scene => {
     const st = U.st, c = U.card();
-    if (selfieBusy || PS().busy() || !Pictures.selfieAllowed(ls, st) || PS().check(true) || !PS().refOf(c)) return;
+    if (PS().busy() || !Pictures.selfieAllowed(ls, st) || PS().check(true) || !PS().refOf(c)) return;
     const d = Pictures.selfieDraft(c, scene, PS().wearNow() || c.appearance, Pictures.explicitOk(st)); if (!d.ok) return;
-    selfieBusy = true; Pictures.selfieNote(ls);
-    try {
-      U.note('📷 ' + c.name + ' is taking a selfie…');
-      const r = await PS().draw(d.prompt, [PS().refOf(c)], undefined, d);
-      const p = { id: PS().uid(), card: c.id, kind: 'selfie', src: await shrink(r.src, 1280, 0.9), caption: scene, t: Date.now() };
-      p.thumb = await shrink(p.src, 360, 0.8); await PS().add(p);
-      const m = Core.newMsg('assistant', '📷 ' + scene); m.pic = p.id; U.addMsg(m); U.renderAll();
-    } catch (e) { U.note('Selfie failed: ' + e.message, true); }
-    selfieBusy = false;
+    Pictures.selfieNote(ls);
+    const m = placeholder(c, { kind: 'selfie', aspect: '2:3', prompt: d.prompt, caption: scene, nude: d.nude, male: d.male, solo: d.solo, step: c.name + ' is taking a selfie…' });
+    U.renderAll(); await runPending(m);
   };
 
   // ---------- 📎 show her a picture ----------

@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.7.1 — Picture queue in the chat
+Owner: leaving the photo menu or locking the phone lost the picture. Now a placeholder message (`m.pending`) is added at once (as in SpaceDream), saved with the chat, resumed on load (`U.resumePending`), retried with a button. Tests: ui.photo covers the placeholder and the retry after reload.
+
 ## 0.7.0 — Outfit pictures on change, Ukrainian clean-up
 Owner's idea: ask / auto / off when she changes clothes (`U.onWear`, note with action button, `outfitPics` setting). Plus auto-rewrite of Russian words in Ukrainian replies. Tests: 62 core; ui.pics covers ask / draw / off.
 

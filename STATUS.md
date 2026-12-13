@@ -1,6 +1,6 @@
 # STATUS — Genie
 
-Build: **0.7.0** (explicit pictures on top of the finished spec 0.1–0.5).
+Build: **0.7.1** (explicit pictures on top of the finished spec 0.1–0.5).
 
 ## Done
 - Repo skeleton: `build.js` (dist/genie.html + site/), CI as before, tests.
@@ -21,6 +21,8 @@ Build: **0.7.0** (explicit pictures on top of the finished spec 0.1–0.5).
 - 0.6.0: explicit (18+) pictures. `Pictures.explicitOk(st)` = 18+ on AND picProvider comfy / kobold (never OpenRouter). Photo sheet gets a Dressed / Explicit (18+) switch (only then); explicit = naked, ComfyUI anatomy LoRAs and the negative prompt without «nudity» are used (plumbing from SpaceDream). Auto-selfie may be explicit only under the same rule. Pose idea may be intimate. Hard bans and adult-age checks unchanged. Outfit / face pictures stay ordinary clothing.
 
 - 0.7.0: outfit pictures follow her clothes: setting «When she changes clothes» ask (default; a button «Draw her in this» under the chat) / auto (her own PC only, OpenRouter still asks) / off; replaces the old draw-ahead checkbox (migrated to auto). Ukrainian replies with Russian words (`russianLeak`) are rewritten once by one extra cheap call (`cleanUkrainian`, cost counted); only in Ukrainian mode, never on aborted / cut replies.
+
+- 0.7.1: pictures hold their place in the chat. A photo / selfie is a message with `pending` (saved with the chat); the sheet closes at once, drawing runs in the background with Cancel; closing the page or locking the phone keeps it: ComfyUI results are picked up by prompt id after a reload (`comfyResult` now ignores network blips), anything else shows «interrupted» + Try again. Pending messages are never sent to the model.
 
 ## Next
 Nothing planned. First thing: play with a real OpenRouter key and a real ComfyUI and fix what shows up («small fixes from the owner's play»). Ideas that need approval: voice, interface languages (see `docs/IDEAS.md`).

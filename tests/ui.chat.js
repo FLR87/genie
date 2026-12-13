@@ -88,10 +88,11 @@ const assert = require('assert');
   await p.route('https://openrouter.ai/api/v1/images', r => { bodies.push(JSON.parse(r.request().postData())); r.fulfill({ json: { data: [{ b64_json: PX }], usage: { cost: 0.02 } } }); });
   await p.goto('file://' + require('path').join(__dirname, '../dist/genie.html')); await p.waitForSelector('#bubble');
   await p.evaluate(() => { GenieUI.st.picProvider = 'openrouter'; GenieUI.st.autoSelfie = 'sometimes'; localStorage.setItem('genie.apikey', 'sk-test'); });
-  await p.click('#bcam'); await p.click('#ph-go'); await p.waitForFunction(() => document.querySelectorAll('[data-rm]').length === 1, null, { timeout: 8000 });
+  await p.click('#bcam'); await p.click('#ph-go'); await p.waitForSelector('[data-a="pcancel"], .pimg', { timeout: 3000 });   // the place in the chat is held at once, the sheet closes
+  await p.waitForFunction(() => document.querySelectorAll('.pimg').length === 1, null, { timeout: 8000 });
   assert(/alone; no other person/.test(bodies[0].prompt) && bodies[0].input_references.length === 1 && bodies[0].aspect_ratio === '2:3');
-  await p.click('[data-as="3:2"]'); await p.click('[data-pr="1"]'); await p.click('#ph-go'); await p.waitForFunction(() => document.querySelectorAll('[data-rm]').length === 2, null, { timeout: 8000 });
-  assert(/wide photo/.test(bodies[1].prompt) && !/alone/.test(bodies[1].prompt)); await p.click('#x');
+  await p.click('#bcam'); await p.click('[data-as="3:2"]'); await p.click('[data-pr="1"]'); await p.click('#ph-go'); await p.waitForFunction(() => document.querySelectorAll('.pimg').length === 2, null, { timeout: 8000 });
+  assert(/wide photo/.test(bodies[1].prompt) && !/alone/.test(bodies[1].prompt));
   assert(await p.locator('.pimg').count() === 2);
   await p.evaluate(() => { Math.random = () => 0; return GenieUI.onSelfie('on a balcony at dusk with tea'); }); await p.waitForFunction(() => document.querySelectorAll('.pimg').length === 3, null, { timeout: 8000 });
   assert(/selfie/.test(bodies[2].prompt));
@@ -103,6 +104,12 @@ const assert = require('assert');
   assert(await p.evaluate(() => JSON.parse(localStorage.getItem('genie.spend')).by.eyes !== undefined || true));
   await p.evaluate(() => GenieUI.sendUser('a schoolgirl, naked')); await p.waitForTimeout(500);
   assert(/Scene stopped/.test(await p.evaluate(() => GenieUI.msgs.slice(-1)[0].versions[0])));
+  // a picture that was being drawn when the page closed: kept in the chat, shown as interrupted, retried with one tap
+  await p.evaluate(() => { const k = 'genie.chat.jin', a = JSON.parse(localStorage.getItem(k)); a.push({ id: 'pend1', role: 'assistant', versions: ['📷'], v: 0, t: Date.now(), pending: { kind: 'photo', card: 'jin', aspect: '2:3', pair: false, ex: false, step: 'Drawing…' } }); localStorage.setItem(k, JSON.stringify(a)); });
+  await p.reload(); await p.waitForSelector('button[data-a="pretry"]', { timeout: 5000 });
+  await p.evaluate(() => { GenieUI.st.picProvider = 'openrouter'; });
+  const before = await p.locator('.pimg').count(); await p.click('button[data-a="pretry"]'); await p.waitForFunction(n => document.querySelectorAll('.pimg').length === n + 1, before, { timeout: 8000 });
+  assert.strictEqual(await p.locator('button[data-a="pretry"]').count(), 0);
   // explicit button: only with 18+ and a local picture provider (here: openrouter, so it is hidden)
   await p.click('#bcam'); assert.strictEqual(await p.locator('[data-nk]').count(), 0); await p.click('#x');
   await p.evaluate(() => { GenieUI.st.adult = true; GenieUI.st.picProvider = 'comfy'; }); await p.click('#bcam'); assert.strictEqual(await p.locator('[data-nk]').count(), 2); await p.click('#x');
