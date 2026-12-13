@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.6.1';
+const BUILD = '0.6.2';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -135,13 +135,19 @@ function userLang(msgs) {
   if (cyr < 2 || cyr <= lat) return '';
   return /[іїєґІЇЄҐ]/.test(t) ? 'Ukrainian' : /[ыэёъЫЭЁЪ]/.test(t) ? 'Russian' : 'Ukrainian';
 }
+// the whole reply, actions in *asterisks* included, in one clean language (weaker models drift into Russian / mix)
+const LANG_PURE = {
+  Ukrainian: ', only: pure literary Ukrainian in every word, the actions in *asterisks* too, and in her own earlier lines too. Never use Russian words or forms (not «ты, как, что, очень, вдвоём»: write «ти, як, що, дуже, вдвох»); never mix the two languages.',
+  Russian: ', only: correct Russian in every word, the actions in *asterisks* too. Never mix in Ukrainian.',
+  English: ', only, the actions in *asterisks* too.',
+};
 function tailText(c, st, msgs, now, memText) {
   const d = now ? new Date(now) : new Date();
   const lines = [memText || '', MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, (LENGTHS[st.length] || LENGTHS.auto).line,
     st.adult ? 'Adult content (18+): ON. Explicit content between adults is allowed in Companion, Roleplay and Story when the moment calls for it. The hard limits still hold.'
       : 'Adult content (18+): OFF. Keep it tender; let intimacy fade to black. Nothing explicit.',
     st.autoSelfie && st.autoSelfie !== 'off' ? `Selfies: allowed, ${st.autoSelfie === 'sometimes' ? 'now and then' : 'rarely'}, only when it truly fits.` : 'Selfies: not allowed now; do not use [selfie:].',
-    REPLY_LANG[st.replyLang] ? `Reply in ${REPLY_LANG[st.replyLang]}.` : (l => l ? `He writes in ${l}: reply in ${l}, and write the actions in *asterisks* in ${l} too.` : '')(userLang(msgs)),
+    (l => l ? `Reply in ${l}${LANG_PURE[l] || ''}` : '')(REPLY_LANG[st.replyLang] || (st.replyLang === 'auto' || !st.replyLang ? userLang(msgs) : '')),
     `Now: ${d.toDateString()}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}.`];
   const over = overusedPhrases(msgs, 8);
   if (over.length) lines.push('You have used these phrases too much lately, avoid them: ' + over.map(x => `"${x}"`).join(', '));

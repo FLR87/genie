@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.6.2 — Pure language line
+The language line (auto-detected or chosen) now demands one clean language, forbids Russian forms in Ukrainian (surzhyk seen on the default model). Cheap models may still drift: pick a stronger model or set the reply language by hand.
+
 ## 0.6.1 — Reply language fix
 In auto language mode the English card made her answer in English to a Ukrainian message. `userLang` (core) detects Cyrillic / Ukrainian letters in his last message and the tail says «reply in X, actions in asterisks too». Opening stays byte-identical.
 

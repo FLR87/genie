@@ -460,8 +460,8 @@ test('explicit pictures: parsePhoto and selfieDraft respect the flag', () => {
 
 test('auto language: the tail names the language of his last message', () => {
   assert.strictEqual(C.userLang(conv('Привіт, Джин?')), 'Ukrainian'); assert.strictEqual(C.userLang(conv('Привет, как дела? Это ещё ты?')), 'Russian'); assert.strictEqual(C.userLang(conv('Hello there')), '');
-  const m = C.buildMessages(jin, st(), conv('Привіт, Джин?')); assert(/reply in Ukrainian, and write the actions/.test(m[m.length - 1].content));
-  assert(!/He writes in/.test(C.buildMessages(jin, st({ replyLang: 'en' }), conv('Привіт'))[1].content));
+  const m = C.buildMessages(jin, st(), conv('Привіт, Джин?')); assert(/Reply in Ukrainian, only: pure literary Ukrainian.*actions in \*asterisks\*/.test(m[m.length - 1].content));
+  assert(/Reply in English, only/.test(C.buildMessages(jin, st({ replyLang: 'en' }), conv('Привіт'))[1].content) && !/Ukrainian/.test(C.buildMessages(jin, st({ replyLang: 'en' }), conv('Привіт'))[1].content));
 });
 
 (async () => {
