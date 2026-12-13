@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.1.0';
+const BUILD = '0.2.0';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -62,7 +62,7 @@ const REPLY_LANG = { auto: '', uk: 'Ukrainian', ru: 'Russian', en: 'English' };
 
 function defaultSettings() {
   return { provider: 'stub', model: CFG.defaultModel, sceneModel: '', localApp: 'kobold', localUrl: '', localModel: '', localThink: false,
-    adult: false, replyLang: 'auto', mode: 'talk', length: 'auto', dailyLimit: CFG.dailyLimit, userName: '', stream: true };
+    adult: false, replyLang: 'auto', mode: 'talk', length: 'auto', writesFirst: true, dailyLimit: CFG.dailyLimit, userName: '', stream: true };
 }
 const fill = (text, c, userName) => String(text || '').replace(/\{name\}/g, c.name || 'Jin').replace(/\{user\}/g, userName || 'you');
 
@@ -126,9 +126,9 @@ function repeatsOpening(text, msgs) {
     .some(b => { let same = 0; for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] === b[i]) same++; return same >= 4; });
 }
 
-function tailText(c, st, msgs, now) {
+function tailText(c, st, msgs, now, memText) {
   const d = now ? new Date(now) : new Date();
-  const lines = [MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, (LENGTHS[st.length] || LENGTHS.auto).line,
+  const lines = [memText || '', MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, (LENGTHS[st.length] || LENGTHS.auto).line,
     st.adult ? 'Adult content (18+): ON. Explicit content between adults is allowed in Companion, Roleplay and Story when the moment calls for it. The hard limits still hold.'
       : 'Adult content (18+): OFF. Keep it tender; let intimacy fade to black. Nothing explicit.',
     REPLY_LANG[st.replyLang] ? `Reply in ${REPLY_LANG[st.replyLang]}.` : '',
@@ -142,15 +142,16 @@ function tailText(c, st, msgs, now) {
 function buildMessages(c, st, history, opt = {}) {
   let h = history.map(m => ({ role: m.role, content: textOf(m) })).filter(m => m.content);
   let used = 0, from = h.length;
+  const maxChars = opt.contextChars || CFG.contextChars, minH = opt.minHistory || CFG.minHistory;
   for (let i = h.length - 1; i >= 0; i--) {
     used += h[i].content.length;
-    if (used > CFG.contextChars && h.length - i > CFG.minHistory) break;
+    if (used > maxChars && h.length - i > minH) break;
     from = i;
   }
   h = h.slice(from);
   while (h.length && h[0].role === 'assistant') h.shift();
-  if (!h.length || h[h.length - 1].role === 'assistant') h.push({ role: 'user', content: GOON_LINE });
-  const tail = tailText(c, st, history, opt.now);
+  if (!h.length || h[h.length - 1].role === 'assistant') h.push({ role: 'user', content: opt.userLine || GOON_LINE });
+  const tail = tailText(c, st, history, opt.now, opt.memText);
   const last = h[h.length - 1];
   h[h.length - 1] = { role: 'user', content: last.content + '\n\n[Note for you, not part of his message:\n' + tail + ']' };
   return [{ role: 'system', content: opening(c, st.userName) }].concat(h);
@@ -368,13 +369,15 @@ function deleteMsg(msgs, id) { const i = msgs.findIndex(m => m.id === id); if (i
 
 // One reply. mode: 'send' (history ends with his message), 'regen' (new version of her last reply), 'goon' (append to her last reply).
 // Returns { text, cost, cut, blocked, aborted }. The caller shows it and stores it. Safety is applied here, on his text and on hers.
-async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, now }) {
+const OPEN_LINE = '(He has just opened the chat. Greet him with one short, warm line that fits the time of day and how long he was away.)';
+async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, now, prep }) {
   let hist = msgs.slice();
   const lastMsg = hist[hist.length - 1];
   if (mode === 'regen' && lastMsg && lastMsg.role === 'assistant') hist.pop();
   const lastUser = lastOf(hist, 'user');
   if (lastUser && (mode === 'send') && !checkText(textOf(lastUser)).ok) return { text: blockedLine(), cost: 0, blocked: true };
-  const messages = buildMessages(card, st, hist, { now });
+  if (prep) hist = prep.history;
+  const messages = buildMessages(card, st, hist, { now, memText: prep && prep.memText, contextChars: prep && prep.contextChars, minHistory: prep && prep.minHistory, userLine: mode === 'open' ? OPEN_LINE : undefined });
   const opt = { maxTokens: (LENGTHS[st.length] || LENGTHS.auto).tokens, onToken: st.stream === false ? null : onToken, signal, model: st.adult && st.sceneModel && st.provider === 'openrouter' ? st.sceneModel : undefined };
   const res = await llm.complete(messages, opt);
   let text = parseReply(res.text, card.name);

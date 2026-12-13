@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.2.0 — Memory core
+`src/memory.js` (ported from SpaceDream: `addFact`, `addJournal`, `parseFacts`, `selectFacts`, `triggeredJournals`, summary cascade from `maintain`). New: BM25 recall over word stems, remember-this, crisis line, time gap, budget levels, IndexedDB full history, she-writes-first. Memory text goes in the prompt tail; the opening stays byte-identical. UI screens for it come in 0.2.1.
+
 ## 0.1.0 — Chat core
 Skeleton + core.js (safety, prompts, providers, streaming, spend, export) + chat UI, settings, character editor. Ported by grep from SpaceDream: safety regexes, `checkText`, `validateCharacter`, `trimCut`, `openRouterLLM`, `LOCAL` / `localFetch` / `localModels` / `noThink` / `localLLM`, `listOpenRouterModels`, `stubLLM`, spend counter, settings form. New: SSE streaming with Stop, tail-only mode / length / 18+ lines, message versions.
 

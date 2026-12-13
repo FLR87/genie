@@ -181,6 +181,116 @@ test('jin card: adult, sliders, defaults', () => {
   assert.strictEqual(C.defaultSettings().adult, false); assert.strictEqual(C.defaultSettings().provider, 'stub');
 });
 
+// ---- memory (0.2)
+const M = require('../src/memory.js');
+const H = (...t) => t.map((x, i) => Object.assign(C.newMsg(i % 2 ? 'assistant' : 'user', x), { t: 1e12 + i * 60000 }));
+test('recall: right old fragment first (EN / UK / RU, word forms)', () => {
+  const filler = []; for (let i = 0; i < 30; i++) filler.push('some small talk number ' + i + ' about weather', 'ok, tell me more');
+  const cases = [
+    [['my dog Biscuit hates the vacuum cleaner', 'ha, dogs are like that'], 'how is the dog doing today?', /Biscuit/],
+    [['у мене є собака на ім\'я Рекс, він дуже грайливий', 'чудово'], 'розкажи про мою собаку', /Рекс/],
+    [['я вчора ездил на рыбалку с отцом на озеро', 'здорово'], 'помнишь про рыбалку?', /рыбалк/],
+    [['we walked along the cold harbour yesterday', 'sounds nice'], 'I loved walking by the harbours', /harbour/],
+  ];
+  for (const [old, q, re] of cases) {
+    const hist = H(...old, ...filler, q);
+    const r = M.recall(hist, q, { k: 3, exclude: (m, i) => i >= hist.length - 4 });
+    assert(r.length && re.test(r[0].text), q + ' -> ' + JSON.stringify(r[0]));
+  }
+});
+test('recall: skips what is in the window, finds nothing for unrelated query, fast on years', () => {
+  const hist = H('alpha beta gamma story', 'ok', 'delta text', 'epsilon');
+  assert.strictEqual(M.recall(hist, 'alpha', { k: 3, exclude: () => true }).length, 0);
+  assert.strictEqual(M.recall(hist, 'zzzz qqqq', { k: 3 }).length, 0);
+  const big = []; for (let i = 0; i < 20000; i++) big.push('message number ' + i + ' about topic' + (i % 50));
+  const t0 = Date.now(); M.recall(H(...big), 'topic7 message', { k: 5 }); assert(Date.now() - t0 < 1500);
+});
+test('remember this: EN / UK / RU, plain text ignored', () => {
+  assert.strictEqual(M.detectRemember("remember that I'm allergic to nuts"), "I'm allergic to nuts");
+  assert.strictEqual(M.detectRemember("Запам'ятай: мій день народження 5 травня"), 'мій день народження 5 травня');
+  assert.strictEqual(M.detectRemember('запомни что я не люблю кофе'), 'я не люблю кофе');
+  assert.strictEqual(M.detectRemember('I do not forget names easily'), null);
+  assert.strictEqual(M.detectRemember('hello there'), null);
+});
+test('facts: dedupe, pinned kept, safety applied', () => {
+  const mem = M.newMemory();
+  M.addFact(mem, 'He likes black tea with lemon', false); const d = M.addFact(mem, 'he likes black tea with lemon.', true);
+  assert.strictEqual(mem.facts.length, 1); assert(d.pinned);
+  assert.strictEqual(M.addFact(mem, 'a schoolgirl, naked', false), null);
+  for (let i = 0; i < 100; i++) M.addFact(mem, 'unique fact ' + 'abcdefghij'[i % 10] + i + ' zq' + i * 7, false);
+  assert(mem.facts.length <= 80 && mem.facts.some(f => f.pinned));
+  assert.deepStrictEqual(M.parseFacts('x ["a","b",3] y'), ['a', 'b']);
+});
+test('journals: keyword trigger, limits', () => {
+  const mem = M.newMemory(); assert(M.addJournal(mem, 'sea, harbour', 'He loves the sea.').ok);
+  assert(M.addJournal(mem, '', 'x').error);
+  assert.strictEqual(M.triggeredJournals(mem, 'Let us go to the Harbour').length, 1); assert.strictEqual(M.triggeredJournals(mem, 'nothing').length, 0);
+});
+test('crisis: EN / UK / RU, once per day, never on plain talk', () => {
+  const s = mem();
+  assert(M.crisis('I want to die') && M.crisis('не хочу жити') && M.crisis('хочу умереть') && !M.crisis('this homework will kill me'));
+  const d = new Date(2026, 5, 1);
+  assert(/7333/.test(M.crisisLine(s, 'I want to die', d))); assert.strictEqual(M.crisisLine(s, 'I want to die', d), null);
+  assert(M.crisisLine(s, 'I want to die', new Date(2026, 5, 2)));
+});
+test('budget: levels, never above model context or local context', () => {
+  const ms = M.memDefaults();
+  const chars = lv => M.budgetChars(Object.assign({}, ms, { level: lv }), st({ length: 'auto' }), 0);
+  assert(chars('light') < chars('normal') && chars('normal') < chars('deep') && chars('deep') < chars('max'));
+  assert(M.budgetChars(Object.assign({}, ms, { level: 'max' }), st({ provider: 'local' }), 0) <= (C.LOCAL.context) * 4);
+  assert(M.budgetChars(Object.assign({}, ms, { level: 'max' }), st(), 8000) <= 8000 * 4);
+});
+test('prepare: prompt never above budget at every level; opening identical whatever the memory', () => {
+  const mem1 = M.newMemory(); for (let i = 0; i < 60; i++) M.addFact(mem1, 'fact about topic ' + i + ' ' + 'x'.repeat(150) + i, i % 5 === 0);
+  for (let i = 0; i < 12; i++) mem1.summaries.push({ id: i, level: 1, text: 'summary ' + i + ' ' + 'y'.repeat(400), from: i, to: i, n: 5 });
+  const lines = []; for (let i = 0; i < 400; i++) lines.push(i % 2 ? 'her ' + 'w'.repeat(300) + i : 'his ' + 'v'.repeat(300) + i);
+  const hist = H(...lines, 'hello topic 7');
+  let base;
+  for (const level of Object.keys(M.MEM_LEVELS)) {
+    const ms = Object.assign(M.memDefaults(), { level }), stt = st();
+    const prep = M.prepare({ card: jin, st: stt, mem: mem1, hist, ms, now: 1e12 + 9e7 });
+    const msgs = C.buildMessages(jin, stt, prep.history, { memText: prep.memText, contextChars: prep.contextChars, minHistory: prep.minHistory });
+    const total = msgs.reduce((a, m) => a + m.content.length, 0);
+    assert(total <= M.budgetChars(ms, stt, 0) * 1.05 + 2000, level + ' ' + total);
+    if (!base) base = msgs[0].content; assert.strictEqual(msgs[0].content, base);
+  }
+});
+test('prepare: summaries + facts + recall + gap + remember note land in the tail only', () => {
+  const mem1 = M.newMemory(); M.addFact(mem1, 'He is called Alex', true); mem1.summaries.push({ id: 1, level: 1, text: 'They talked about his job.', from: 1, to: 2, n: 5 });
+  const old = H('I adopted a cat named Pixel', 'lovely'); const filler = []; for (let i = 0; i < 40; i++) filler.push('chat ' + i, 'reply ' + i);
+  const hist = H(...[...old.map(C.textOf), ...filler, 'how is Pixel the cat?']).map((m, i) => Object.assign(m, { t: 1e12 + i * 1000 }));
+  hist[hist.length - 2].t = 1e12 - 5 * 864e5;   // a gap before his new message
+  mem1.sumT = 0;
+  const p = M.prepare({ card: jin, st: st(), mem: mem1, hist, ms: M.memDefaults(), now: 1e12 + 1e8, rememberNote: 'he likes tea' });
+  assert(/He is called Alex/.test(p.memText) && /talked about his job/.test(p.memText) && /Pixel/.test(p.memText) && /remember: "he likes tea"/.test(p.memText));
+  const o = C.buildMessages(jin, st(), p.history, { memText: p.memText })[0].content;
+  assert(!/Alex|Pixel/.test(o));
+});
+test('maintain: summary after trigger, cascade merge, facts every N; skipped with stub', async () => {
+  const card = jin, mem1 = M.newMemory(), calls = [];
+  const llm = { complete: async m => { calls.push(m[0].content.slice(0, 20)); return { text: /JSON array/.test(m[0].content) ? '["He likes tea"]' : 'A summary text.', cost: 0.001 }; } };
+  const lines = []; for (let i = 0; i < 30; i++) lines.push('line ' + i);
+  const hist = H(...lines);
+  assert.deepStrictEqual(await M.maintain({ llm, card, st: st(), mem: mem1, hist, ms: M.memDefaults() }), { cost: 0, changed: false });
+  const s2 = st({ provider: 'openrouter' }); mem1.userSinceFacts = 8;
+  const r = await M.maintain({ llm, card, st: s2, mem: mem1, hist, ms: M.memDefaults() });
+  assert(r.changed && r.cost > 0 && mem1.summaries.length === 1 && mem1.facts.length === 1 && mem1.sumT === hist[15].t);
+  for (let i = 0; i < 7; i++) mem1.summaries.push({ id: 100 + i, level: 1, text: 's' + i, from: 2e12 + i, to: 2e12 + i, n: 1 });
+  await M.maintain({ llm, card, st: s2, mem: mem1, hist: [], ms: M.memDefaults() });
+  assert(mem1.summaries.some(s => s.level === 2) && mem1.summaries.filter(s => s.level === 1).length <= 6);
+  assert.strictEqual((await M.maintain({ llm, card, st: s2, mem: mem1, hist, ms: Object.assign(M.memDefaults(), { background: false }) })).changed, false);
+});
+test('open: she writes first uses a greeting line in the tail turn', async () => {
+  let seen; const llm = { complete: async m => { seen = m; return { text: 'Welcome back.', cost: 0 }; } };
+  await C.generate({ llm, card: jin, st: st(), msgs: conv('hi', 'hello'), mode: 'open' });
+  assert(/opened the chat/.test(seen[seen.length - 1].content));
+});
+test('history survives export / import', () => {
+  const chat = { jin: H(...Array.from({ length: 500 }, (_, i) => 'm' + i)) };
+  const r = C.importData(JSON.stringify(C.exportData({ cards: [jin], chat })));
+  assert.strictEqual(r.chat.jin.length, 500);
+});
+
 (async () => {
   let fail = 0;
   for (const [name, fn] of tests) { try { await fn(); n++; } catch (e) { fail++; console.log('FAIL', name, '\n  ', e.message); } }

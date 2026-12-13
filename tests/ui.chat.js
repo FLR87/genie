@@ -19,3 +19,18 @@ const assert = require('assert');
   assert(/Scene stopped/.test(await p.evaluate(() => window.__genie.msgs.slice(-1)[0].versions[0])));
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.chat ok');
 })().catch(e => { console.error(e); process.exit(1); });
+// memory: full history in IndexedDB survives a reload even when localStorage is wiped; 📌 pins a fact
+(async () => {
+  const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 400, height: 800 } }), p = await c.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + require('path').join(__dirname, '../dist/genie.html'));
+  await p.fill('#txt', 'remember that I like tea'); await p.click('#send'); await p.waitForTimeout(1500);
+  await p.click('[data-a=pin]'); 
+  assert(await p.evaluate(() => JSON.parse(localStorage.getItem('genie.mem.jin')).facts.length) >= 1);
+  await p.evaluate(() => localStorage.removeItem('genie.chat.jin')); await p.waitForTimeout(300);
+  await p.reload(); await p.waitForTimeout(800);
+  assert.strictEqual(await p.evaluate(() => window.__genie.msgs.length), 2);
+  await p.fill('#txt', 'I want to die'); await p.click('#send'); await p.waitForTimeout(1500);
+  assert(/7333/.test(await p.textContent('#log')));
+  assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.memory ok');
+})().catch(e => { console.error(e); process.exit(1); });

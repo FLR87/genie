@@ -12,12 +12,34 @@
   if (!Array.isArray(cards) || !cards.length) cards = [jinCharacter()];
   if (!cards.some(c => c.id === active)) active = cards[0].id;
   let st = Object.assign(Core.defaultSettings(), jget('genie.settings', {}));
+  st.memory = Object.assign(Memory.memDefaults(), st.memory);
+  let mem = Memory.newMemory(), crisisNote = '';
   let msgs = [], models = [], localList = [], busy = null, notes = [], adultAsk = false;
   const card = () => cards.find(c => c.id === active);
   const saveCards = () => { ls.setItem('genie.cards', JSON.stringify(cards)); ls.setItem('genie.active', active); };
   const saveSettings = () => ls.setItem('genie.settings', JSON.stringify(st));
-  const saveChat = () => ls.setItem('genie.chat.' + active, JSON.stringify(msgs.slice(-400)));
-  const loadChat = () => { msgs = jget('genie.chat.' + active, []).filter(m => m && Array.isArray(m.versions)); };
+  const ms = () => st.memory;
+  const saveMem = () => ls.setItem('genie.mem.' + active, JSON.stringify(mem));
+  const loadMem = () => { mem = Object.assign(Memory.newMemory(), jget('genie.mem.' + active, {})); };
+  // full history in IndexedDB `genie-history` (never cut); localStorage keeps the last 400 for a fast start
+  let idb = null; const cache = new Map();
+  const db = () => idb || (idb = new Promise(res => { try { const r = indexedDB.open('genie-history', 1); r.onupgradeneeded = () => r.result.createObjectStore('msgs', { keyPath: 'id' }).createIndex('card', 'card'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } }));
+  const idbDo = (mode, fn) => db().then(d => d && new Promise(res => { const tx = d.transaction('msgs', mode); const out = fn(tx.objectStore('msgs')); tx.oncomplete = () => res(out && out.result !== undefined ? out.result : true); tx.onerror = () => res(null); }));
+  const histLoad = id => db().then(d => d ? new Promise(res => { const q = d.transaction('msgs').objectStore('msgs').index('card').getAll(id); q.onsuccess = () => res(q.result.sort((a, b) => a.t - b.t)); q.onerror = () => res([]); }) : []);
+  function histSync() {
+    const ids = new Set(msgs.map(m => m.id)); const put = [], del = [];
+    for (const m of msgs) { const j = JSON.stringify(m); if (cache.get(m.id) !== j) { cache.set(m.id, j); put.push(Object.assign({ card: active }, m)); } }
+    for (const id of cache.keys()) if (!ids.has(id)) { cache.delete(id); del.push(id); }
+    if (put.length || del.length) idbDo('readwrite', st => { put.forEach(x => st.put(x)); del.forEach(x => st.delete(x)); });
+  }
+  const saveChat = () => { ls.setItem('genie.chat.' + active, JSON.stringify(msgs.slice(-400))); histSync(); };
+  async function loadChat() {
+    loadMem();
+    const all = (await histLoad(active)) || [], local = jget('genie.chat.' + active, []).filter(m => m && Array.isArray(m.versions));
+    const byId = new Map(all.map(m => [m.id, m])); for (const m of local) if (!byId.has(m.id)) byId.set(m.id, m);
+    msgs = [...byId.values()].sort((a, b) => a.t - b.t).map(m => { const { card, ...r } = m; return r; });
+    cache.clear(); for (const m of msgs) cache.set(m.id, JSON.stringify(m)); histSync();
+  }
   const face = c => (c.id === 'jin' && typeof AVATAR_JIN !== 'undefined' && AVATAR_JIN.face) || '';
 
   // ---------- chat rendering ----------
@@ -29,7 +51,7 @@
   function bubble(m, last) {
     const c = card(), me = m.role === 'user', text = Core.textOf(m), isBusy = busy && busy.id === m.id;
     const sw = !me && m.versions.length > 1 ? `<button data-a="prev" data-id="${m.id}">‹</button><span class="sw">${m.v + 1}/${m.versions.length}</span><button data-a="next" data-id="${m.id}">›</button>` : '';
-    const acts = isBusy ? '' : `<div class="acts"><button data-a="edit" data-id="${m.id}">✎</button><button data-a="copy" data-id="${m.id}">📋</button><button data-a="del" data-id="${m.id}">🗑</button>${!me && last ? `<button data-a="regen" data-id="${m.id}">↻</button><button data-a="goon" data-id="${m.id}">⏩</button>` : ''}${sw}</div>`;
+    const acts = isBusy ? '' : `<div class="acts"><button data-a="edit" data-id="${m.id}">✎</button><button data-a="copy" data-id="${m.id}">📋</button><button data-a="pin" data-id="${m.id}">📌</button><button data-a="del" data-id="${m.id}">🗑</button>${!me && last ? `<button data-a="regen" data-id="${m.id}">↻</button><button data-a="goon" data-id="${m.id}">⏩</button>` : ''}${sw}</div>`;
     return `<div class="row ${me ? 'me' : ''}" data-row="${m.id}">${me ? '' : faceHTML(c)}<div><div class="who">${me ? esc(st.userName || 'You') : esc(c.name)}</div><div class="bub ${/^\[Scene stopped/.test(text) ? 'err' : ''}${isBusy && !text ? ' typing' : ''}">${fmt(text)}</div>${acts}</div></div>`;
   }
   function renderLog(stick) {
@@ -38,6 +60,7 @@
     let html = msgs.length ? '' : `<div class="note">Say hello to ${esc(card().name)}.</div>`;
     html += msgs.map(m => bubble(m, m === msgs[msgs.length - 1] && m.role === 'assistant' && m === lastA)).join('');
     html += notes.map(n => `<div class="note ${n.bad ? 'bad' : ''}">${esc(n.t)}</div>`).join('');
+    if (crisisNote) html += `<div class="note">${esc(crisisNote)} <button data-a="crisisx" style="padding:0 6px">✕</button></div>`;
     log.innerHTML = html;
     if (stick || near) log.scrollTop = log.scrollHeight;
   }
@@ -61,7 +84,7 @@
   const renderAll = () => { renderHead(); renderLog(true); $('send').textContent = busy ? 'Stop' : 'Send'; };
 
   // ---------- sending ----------
-  async function run(mode) {
+  async function run(mode, rememberNote) {
     if (busy) return;
     if (st.provider === 'openrouter' && !getKey()) return note('Add your OpenRouter key in Settings (⚙), or switch to the test stub.', true);
     if (!Core.canSpend(ls, st)) return note('Daily AI spending limit reached. Raise it in Settings or switch provider.', true);
@@ -69,12 +92,14 @@
     let target, prefix = '';
     if (mode === 'regen') { target = Core.lastOf(msgs, 'assistant'); if (!target) return; target.versions.push(''); target.v = target.versions.length - 1; }
     else if (mode === 'goon') { target = Core.lastOf(msgs, 'assistant'); if (!target) return; prefix = Core.textOf(target); }
-    else { target = Core.newMsg('assistant', ''); msgs.push(target); }
+    else { target = Core.newMsg('assistant', ''); msgs.push(target); }   // send and open
     const ctl = new AbortController(); busy = { id: target.id, ctl }; renderAll();
-    const history = mode === 'send' ? msgs.slice(0, -1) : msgs;
+    const history = mode === 'goon' ? msgs : msgs.filter(m => m !== target);
+    const m0 = models.find(x => x.id === st.model);
+    const prep = Memory.prepare({ card: card(), st, mem, hist: history, ms: ms(), rememberNote, modelContext: m0 && m0.context });
     const keep = mode === 'goon' ? prefix : '';
     try {
-      const r = await Core.generate({ llm: Core.makeLLM(st, { key: getKey(), token: getTok() }), card: card(), st, msgs: history, mode, signal: ctl.signal,
+      const r = await Core.generate({ llm: Core.makeLLM(st, { key: getKey(), token: getTok() }), card: card(), st, msgs: history, mode, signal: ctl.signal, prep,
         onToken: (d, full) => { Core.editMsg(target, keep ? keep + ' ' + full : full); paintBusy(target); } });
       Core.addSpend(ls, r.cost, 'chat');
       let text = r.text;
@@ -82,12 +107,19 @@
       if (!text && !keep) removeEmpty(target, mode); else Core.editMsg(target, keep ? keep + ' ' + text : text);
       if (r.cut) notes = [{ t: 'The reply hit the length limit and was trimmed. Tap ⏩ to continue.' }];
     } catch (e) {
-      removeEmpty(target, mode, keep); notes = [{ t: e.message || String(e), bad: true }];
+      if (mode === 'open') Core.deleteMsg(msgs, target.id); else removeEmpty(target, mode, keep); notes = [{ t: e.message || String(e), bad: true }];
     }
-    busy = null; saveChat(); renderAll();
+    busy = null; saveChat(); renderAll(); saveMem(); background();
+  }
+  async function background() {
+    if (st.provider === 'stub' || !Core.canSpend(ls, st) || mem.busy) return;
+    mem.busy = true;
+    try { const r = await Memory.maintain({ llm: Core.makeLLM(st, { key: getKey(), token: getTok() }), card: card(), st, mem, hist: msgs, ms: ms() }); Core.addSpend(ls, r.cost, 'memory'); if (r.changed) saveMem(); renderHead(); }
+    catch (e) { /* background work never blocks the chat */ }
+    delete mem.busy;
   }
   function removeEmpty(target, mode, keep) {
-    if (mode === 'send') Core.deleteMsg(msgs, target.id);
+    if (mode === 'send' || mode === 'open') Core.deleteMsg(msgs, target.id);
     else if (mode === 'regen') { target.versions.pop(); target.v = Math.max(0, target.versions.length - 1); }
     else if (mode === 'goon') Core.editMsg(target, keep);
   }
@@ -95,14 +127,20 @@
     const t = $('txt').value.trim();
     if (busy) { busy.ctl.abort(); return; }
     if (!t) return;
-    msgs.push(Core.newMsg('user', t)); $('txt').value = ''; $('txt').style.height = '42px'; saveChat(); run('send');
+    msgs.push(Core.newMsg('user', t)); $('txt').value = ''; $('txt').style.height = '42px'; saveChat();
+    const rem = Memory.detectRemember(t); if (rem) Memory.addFact(mem, rem, true);
+    mem.userSinceFacts = (mem.userSinceFacts || 0) + 1; saveMem();
+    const cl = Memory.crisisLine(ls, t); if (cl) crisisNote = cl;
+    run('send', rem);
   }
 
   // ---------- message actions ----------
   function msgAction(a, id) {
+    if (a === 'crisisx') { crisisNote = ''; return renderLog(); }
     const m = msgs.find(x => x.id === id); if (!m || busy) return;
     if (a === 'del') { Core.deleteMsg(msgs, id); saveChat(); renderLog(); }
     else if (a === 'copy') { try { navigator.clipboard.writeText(Core.textOf(m)); } catch (e) {} note('Copied.'); }
+    else if (a === 'pin') { const f = Memory.addFact(mem, Core.textOf(m).replace(/\s+/g, ' '), true); saveMem(); note(f ? 'Pinned to memory.' : 'Could not pin that.', !f); }
     else if (a === 'prev' || a === 'next') { Core.swipe(m, a === 'next' ? 1 : -1); saveChat(); renderLog(); }
     else if (a === 'regen') run('regen');
     else if (a === 'goon') run('goon');
@@ -242,5 +280,9 @@
   $('txt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !/Mobi|Android/i.test(navigator.userAgent)) { e.preventDefault(); sendText(); } });
   $('txt').addEventListener('input', e => { e.target.style.height = '42px'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; });
   window.__genie = { get msgs() { return msgs; }, get st() { return st; } };
-  loadChat(); renderAll();
+  (async () => {
+    await loadChat(); renderAll();
+    const last = msgs[msgs.length - 1];   // she writes first, after a long pause
+    if (st.writesFirst !== false && last && Date.now() - last.t > 6 * 36e5) run('open');
+  })();
 })();
