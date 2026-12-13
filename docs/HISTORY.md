@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.7.0 — Outfit pictures on change, Ukrainian clean-up
+Owner's idea: ask / auto / off when she changes clothes (`U.onWear`, note with action button, `outfitPics` setting). Plus auto-rewrite of Russian words in Ukrainian replies. Tests: 62 core; ui.pics covers ask / draw / off.
+
 ## 0.6.2 — Pure language line
 The language line (auto-detected or chosen) now demands one clean language, forbids Russian forms in Ukrainian (surzhyk seen on the default model). Cheap models may still drift: pick a stronger model or set the reply language by hand.
 

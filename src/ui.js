@@ -12,6 +12,7 @@
   if (!Array.isArray(cards) || !cards.length) cards = [jinCharacter()];
   if (!cards.some(c => c.id === active)) active = cards[0].id;
   let st = Object.assign(Core.defaultSettings(), jget('genie.settings', {}));
+  if (st.drawAhead) { st.outfitPics = 'auto'; delete st.drawAhead; }   // 0.7: the old checkbox became ask / auto / off
   st.memory = Object.assign(Memory.memDefaults(), st.memory);
   if (!st.memory._v) { st.memory._v = 1; if (st.memory.recall === 0) st.memory.recall = null; if (st.memory.recent === 0) st.memory.recent = null; }   // 0.2.0 saved 0 for «by level»
   let mem = Memory.newMemory(), crisisNote = '', shown = 120;
@@ -64,7 +65,7 @@
     const from = Math.max(0, msgs.length - shown);
     if (from > 0) html += `<div class="note"><button data-a="earlier">Show earlier messages (${from})</button></div>`;
     html += msgs.slice(from).map(m => bubble(m, m === msgs[msgs.length - 1] && m.role === 'assistant' && m === lastA)).join('');
-    html += notes.map(n => `<div class="note ${n.bad ? 'bad' : ''}">${esc(n.t)}</div>`).join('');
+    html += notes.map(n => `<div class="note ${n.bad ? 'bad' : ''}">${esc(n.t)}${n.act ? ` <button data-a="${n.act[0]}">${esc(n.act[1])}</button>` : ''}</div>`).join('');
     if (crisisNote) html += `<div class="note">${esc(crisisNote)} <button data-a="crisisx" style="padding:0 6px">✕</button></div>`;
     log.innerHTML = html;
     if (stick || near) log.scrollTop = log.scrollHeight;
@@ -75,7 +76,7 @@
     row.classList.toggle('typing', !Core.textOf(m)); row.innerHTML = fmt(Core.textOf(m));
     const log = $('log'); if (log.scrollHeight - log.scrollTop - log.clientHeight < 120) log.scrollTop = log.scrollHeight;
   }
-  function note(t, bad) { notes = [{ t, bad }]; renderLog(true); }
+  function note(t, bad, act) { notes = [{ t, bad, act }]; renderLog(true); }
   function renderHead() {
     const c = card();
     $('hface').innerHTML = face(c) ? `<img class="face" src="${face(c)}" alt="" style="width:44px;height:44px">` : esc((c.name || '?')[0]);
@@ -146,8 +147,10 @@
   }
 
   // ---------- message actions ----------
+  const U2 = () => window.GenieUI || {};
   function msgAction(a, id) {
     if (a === 'earlier') { shown += 120; return renderLog(); }
+    if (a === 'outfit') { notes = []; renderLog(); return U2().drawOutfit && U2().drawOutfit(); }
     if (a === 'crisisx') { crisisNote = ''; return renderLog(); }
     const m = msgs.find(x => x.id === id); if (!m || busy) return;
     if (a === 'del') { if (m.pic && window.GenieUI && GenieUI.onPicDelete) GenieUI.onPicDelete(m.pic); Core.deleteMsg(msgs, id); saveChat(); renderLog(); }

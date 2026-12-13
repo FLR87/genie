@@ -74,6 +74,10 @@ const assert = require('assert');
   await p.click('#pv-draw'); await p.waitForTimeout(300); assert.strictEqual(n, 5);   // the same look costs nothing
   assert(await p.evaluate(() => JSON.parse(localStorage.getItem('genie.spend')).by.picture) >= 0.1 - 1e-9);
   await p.reload(); await p.waitForSelector('#bubble', { state: 'visible', timeout: 5000 });
+  // 0.7: a change of clothes asks first, draws on the button, stays quiet when off
+  await p.evaluate(() => { GenieUI.onWear('a green silk robe'); }); await p.waitForSelector('button[data-a="outfit"]', { timeout: 3000 }); assert.strictEqual(n, 5);
+  await p.click('button[data-a="outfit"]'); await p.waitForFunction(() => /Done|failed/.test(document.querySelector('#log')?.textContent || document.body.textContent), null, { timeout: 8000 }); assert.strictEqual(n, 6);
+  await p.evaluate(() => { GenieUI.st.outfitPics = 'off'; GenieUI.onWear('a blue dress'); }); await p.waitForTimeout(300); assert.strictEqual(await p.locator('button[data-a="outfit"]').count(), 0);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.pics ok');
 })().catch(e => { console.error(e); process.exit(1); });
 // pictures II: photo of the moment, selfie, show her a picture (mocked OpenRouter images, stub chat)

@@ -464,6 +464,16 @@ test('auto language: the tail names the language of his last message', () => {
   assert(/Reply in English, only/.test(C.buildMessages(jin, st({ replyLang: 'en' }), conv('Привіт'))[1].content) && !/Ukrainian/.test(C.buildMessages(jin, st({ replyLang: 'en' }), conv('Привіт'))[1].content));
 });
 
+test('Ukrainian reply with Russian words is rewritten once; clean one is not touched', async () => {
+  assert(C.russianLeak('Я поднимаю голову и ты хочешь?')); assert(!C.russianLeak('Я піднімаю голову, ти хочеш чаю?'));
+  let calls = 0; const bad = 'Я посылаю тебе тёплую улыбку, как ты?', good = 'Я посилаю тобі теплу усмішку, як ти?';
+  const llm = { complete: async m => { calls++; return calls === 1 ? { text: bad, cost: 0.001 } : { text: good, cost: 0.002 }; } };
+  const r = await C.generate({ llm, card: jin, st: st(), msgs: conv('Привіт, Джин?') }); assert.strictEqual(r.text, good); assert(r.fixed); assert.strictEqual(calls, 2); assert(Math.abs(r.cost - 0.003) < 1e-9);
+  calls = 0; const llm2 = { complete: async () => { calls++; return { text: good, cost: 0 }; } };
+  const r2 = await C.generate({ llm: llm2, card: jin, st: st(), msgs: conv('Привіт, Джин?') }); assert.strictEqual(calls, 1); assert(!r2.fixed);
+  calls = 0; const r3 = await C.generate({ llm, card: jin, st: st(), msgs: conv('Hello') }); assert.strictEqual(calls, 1);
+});
+
 (async () => {
   let fail = 0;
   for (const [name, fn] of tests) { try { await fn(); n++; } catch (e) { fail++; console.log('FAIL', name, '\n  ', e.message); } }

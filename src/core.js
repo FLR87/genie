@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.6.2';
+const BUILD = '0.7.0';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -62,7 +62,7 @@ const REPLY_LANG = { auto: '', uk: 'Ukrainian', ru: 'Russian', en: 'English' };
 
 function defaultSettings() {
   return { provider: 'stub', model: CFG.defaultModel, sceneModel: '', localApp: 'kobold', localUrl: '', localModel: '', localThink: false,
-    adult: false, autoSelfie: 'off', selfiesPerDay: 3, drawAhead: false, userSex: 'man', userLooks: '', replyLang: 'auto', mode: 'talk', length: 'auto', writesFirst: true, dailyLimit: CFG.dailyLimit, userName: '', stream: true };
+    adult: false, autoSelfie: 'off', selfiesPerDay: 3, outfitPics: 'ask', userSex: 'man', userLooks: '', replyLang: 'auto', mode: 'talk', length: 'auto', writesFirst: true, dailyLimit: CFG.dailyLimit, userName: '', stream: true };
 }
 const fill = (text, c, userName) => String(text || '').replace(/\{name\}/g, c.name || 'Jin').replace(/\{user\}/g, userName || 'you');
 
@@ -426,6 +426,15 @@ function deleteMsg(msgs, id) { const i = msgs.findIndex(m => m.id === id); if (i
 // One reply. mode: 'send' (history ends with his message), 'regen' (new version of her last reply), 'goon' (append to her last reply).
 // Returns { text, cost, cut, blocked, aborted }. The caller shows it and stores it. Safety is applied here, on his text and on hers.
 const OPEN_LINE = '(He has just opened the chat. Greet him with one short, warm line that fits the time of day and how long he was away.)';
+// Russian words / letters that never occur in Ukrainian (weaker models slip them into Ukrainian replies)
+const RU_LEAK = /[ыэёъ]|(?<![\p{L}])(?:ты|тебя|тебе|как|что|это|очень|меня|мне|сейчас|если|чтобы|только|всё|уже|тоже|потому|когда|тут|вдвоём|здесь|хочешь|можешь)(?![\p{L}])/iu;
+const russianLeak = t => RU_LEAK.test(String(t || ''));
+async function cleanUkrainian(llm, text, signal) {
+  const r = await llm.complete([{ role: 'system', content: 'You fix the language of a chat reply. Rewrite the text in pure, natural literary Ukrainian: replace every Russian word or form with the Ukrainian one (ти, як, що, дуже, зараз, якщо, тільки, вже, також, коли, тут, удвох, хочеш, можеш…). Keep the meaning, the style, the *actions in asterisks*, the "quotes", the line breaks and the length. Do not add or remove anything. Answer with the rewritten text only.' },
+    { role: 'user', content: text }], { maxTokens: Math.min(1500, Math.ceil(text.length / 2) + 200), temperature: 0.2, signal });
+  const t = String(r.text || '').trim();
+  return t && t.length > text.length * 0.5 && t.length < text.length * 2 && !russianLeak(t) && checkText(t).ok ? { text: t, cost: r.cost || 0 } : { text: '', cost: r.cost || 0 };
+}
 async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, now, prep }) {
   let hist = msgs.slice();
   const lastMsg = hist[hist.length - 1];
@@ -441,7 +450,12 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   const cut = res.finish === 'length';
   if (cut && text) text = trimCut(text);
   if (!checkText(text).ok) return { text: blockedLine(), cost: res.cost || 0, blocked: true };
-  return { text, wear: pw.wear, selfie: pw.selfie, cost: res.cost || 0, cut, aborted: !!res.aborted, repeated: repeatsOpening(text, hist) };
+  let extra = 0, fixed = false;
+  const want = REPLY_LANG[st.replyLang] || (st.replyLang === 'auto' || !st.replyLang ? userLang(hist) : '');
+  if (want === 'Ukrainian' && !res.aborted && !cut && russianLeak(text) && !signal?.aborted) {
+    try { const f = await cleanUkrainian(llm, text, signal); extra = f.cost; if (f.text) { text = f.text; fixed = true; } } catch (e) { /* keep the original */ }
+  }
+  return { text, fixed, wear: pw.wear, selfie: pw.selfie, cost: (res.cost || 0) + extra, cut, aborted: !!res.aborted, repeated: repeatsOpening(text, hist) };
 }
 
 // ---------- spend counter (a store = localStorage-like { getItem, setItem }) ----------
@@ -475,7 +489,7 @@ function importData(raw) {
   return { cards, chat, skipped };
 }
 
-const Core = { userLang, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
+const Core = { userLang, russianLeak, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
   checkText, blockedLine, validateCharacter, defaultSettings, fill, temperamentText, opening, tailText, buildMessages, textOf, overusedPhrases, repeatsOpening,
   parseReply, trimCut, unthink, readError, sseParser, openRouterLLM, localLLM, localModels, localOf, noThink, fixUrl, listOpenRouterModels, stubLLM, makeLLM,
   newMsg, lastOf, editMsg, swipe, deleteMsg, generate, spendDay, addSpend, canSpend, spendByKind, exportData, importData };

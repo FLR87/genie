@@ -73,18 +73,29 @@
   window.addEventListener('resize', () => bub && place());
 
   U.faceHook = c => { const f = faceOf(c); return f ? f.thumb || f.src : null; };
-  U.onWear = w => { setWear(w); ahead(); };
+  // 0.7: a change of clothes in the reply: ask (a button under the chat), draw by itself on her own PC, or nothing
+  U.onWear = w => {
+    setWear(w); const st = U.st, mode = st.outfitPics || 'ask'; if (mode === 'off' || check(true)) return;
+    const c = U.card(), key = Pictures.outfitKey(faceKey(c), wearNow() || c.appearance);
+    if (!refOf(c) || !Pictures.outfitDraft(c, wearNow() || c.appearance).ok || pics.some(p => p.kind === 'look' && p.key === key)) return;
+    if (mode === 'auto' && (st.picProvider === 'comfy' || st.picProvider === 'kobold')) return ahead(true);
+    U.note('👗 ' + c.name + ' changed clothes.', false, ['outfit', 'Draw her in this' + (Pictures.provider(st).paid ? ' (~$0.02)' : '')]);
+  };
+  U.drawOutfit = () => ahead(true, true);
   U.onPicDelete = async id => { await del(id); pics = pics.filter(p => p.id !== id); };
   // draw ahead (optional, off by default, only on the player's own PC): her picture follows what she wears, drawn while idle
   let aheadBusy = false;
-  async function ahead() {
+  async function ahead(force, loud) {
     const st = U.st, c = U.card();
-    if (!st.drawAhead || aheadBusy || job || !(st.picProvider === 'comfy' || st.picProvider === 'kobold') || check(true)) return;
+    if (!force || aheadBusy || job) return loud && U.note('Another picture is being drawn.', true);
+    const why = check(true); if (why) return loud && U.note(why, true);
+    if (loud && !Core.canSpendPic(ls, st)) return U.note('Daily spending limit reached.', true);
     const ref = refOf(c), w = wearNow() || c.appearance, d = Pictures.outfitDraft(c, w);
     if (!ref || !d.ok) return;
     const key = Pictures.outfitKey(faceKey(c), w); if (pics.some(p => p.kind === 'look' && p.key === key)) return;
-    aheadBusy = true;
-    try { const r = await draw(d.prompt, [ref]); const p = { id: uid(), card: c.id, kind: 'look', src: r.src, key, wear: w, t: Date.now() }; pics.push(p); await put(p); } catch (e) { /* quiet: it is only a head start */ }
+    aheadBusy = true; if (loud) U.note('Drawing her in this… (it appears in her picture, tap the bubble)');
+    try { const r = await draw(d.prompt, [ref]); const p = { id: uid(), card: c.id, kind: 'look', src: r.src, key, wear: w, t: Date.now() }; pics.push(p); await put(p); if (loud) U.note('Done: tap her bubble to see her.'); }
+    catch (e) { if (loud) U.note('Drawing failed: ' + e.message, true); }
     aheadBusy = false;
   }
 
@@ -187,16 +198,16 @@
       <h3>Selfies and photos</h3>
       <label class="f">She sends selfies on her own</label><select id="ps-self">${['off', 'rare', 'sometimes'].map(v => `<option value="${v}" ${(st.autoSelfie || 'off') === v ? 'selected' : ''}>${{ off: 'Off', rare: 'Rarely', sometimes: 'Sometimes' }[v]}</option>`).join('')}</select>
       <label class="f">At most per day</label><input id="ps-selfday" type="number" min="1" max="20" value="${esc(st.selfiesPerDay || 3)}"><p class="hint">Never two within 20 minutes. Each costs a picture (counted in the spend).</p>
-      <label class="c"><input type="checkbox" id="ps-ahead" ${st.drawAhead ? 'checked' : ''}>Draw ahead: your PC draws what she wears while idle (ComfyUI / KoboldCpp only)</label>
+      <label class="f">When she changes clothes in the chat</label><select id="ps-outfit">${[['ask', 'Ask me (a button appears)'], ['auto', 'Draw by itself (only on your PC; with OpenRouter it still asks)'], ['off', 'Do nothing']].map(([v, l]) => `<option value="${v}" ${(st.outfitPics || 'ask') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <h3>Your appearance (for photos of the two of you)</h3>
       <select id="ps-usex"><option value="man" ${st.userSex !== 'woman' ? 'selected' : ''}>Man</option><option value="woman" ${st.userSex === 'woman' ? 'selected' : ''}>Woman</option></select>
       <textarea id="ps-ulooks" rows="2" placeholder="short dark hair, beard, glasses…" style="margin-top:6px">${esc(st.userLooks || '')}</textarea>
       <label class="f">Model that reads pictures you show her (OpenRouter; empty = ${esc(Pictures.EYES.model)})</label><input id="ps-eyes" value="${esc(st.eyesModel || '')}">
       <div class="msgline" id="say">${esc(msg || '')}</div><div class="btns"><button class="pri" id="ps-save">Save</button></div>`);
     $('x').onclick = U.closeSheet;
-    const read = () => ({ picProvider: $('ps-prov').value, imageModel: $('ps-model').value.trim() || Pictures.PIC.model, comfyUrl: $('ps-curl').value.trim() || 'http://127.0.0.1:8188', picUrl: $('ps-purl').value.trim(), picPreset: $('ps-pset').value, autoSelfie: $('ps-self').value, selfiesPerDay: Math.min(20, Math.max(1, Number($('ps-selfday').value) || 3)), drawAhead: $('ps-ahead').checked, userSex: $('ps-usex').value, userLooks: $('ps-ulooks').value.trim().slice(0, 400), eyesModel: $('ps-eyes').value.trim() });
+    const read = () => ({ picProvider: $('ps-prov').value, imageModel: $('ps-model').value.trim() || Pictures.PIC.model, comfyUrl: $('ps-curl').value.trim() || 'http://127.0.0.1:8188', picUrl: $('ps-purl').value.trim(), picPreset: $('ps-pset').value, autoSelfie: $('ps-self').value, selfiesPerDay: Math.min(20, Math.max(1, Number($('ps-selfday').value) || 3)), outfitPics: $('ps-outfit').value, userSex: $('ps-usex').value, userLooks: $('ps-ulooks').value.trim().slice(0, 400), eyesModel: $('ps-eyes').value.trim() });
     $('ps-prov').onchange = () => { const v = $('ps-prov').value; $('ps-or').hidden = v !== 'openrouter'; $('ps-cf').hidden = v !== 'comfy'; $('ps-kb').hidden = v !== 'kobold'; };
-    $('ps-save').onclick = () => { Object.assign(U.st, read()); U.saveSettings(); say('Saved.'); ahead(); };
+    $('ps-save').onclick = () => { Object.assign(U.st, read()); U.saveSettings(); say('Saved.'); };
     $('ps-inst').onclick = () => window.open(Pictures.COMFY.installer, '_blank');
     $('ps-ccheck').onclick = async () => { say('Asking ComfyUI…'); try { say('ComfyUI is ready: ' + Pictures.comfyName(await Pictures.comfyDetect($('ps-curl').value.trim() || 'http://127.0.0.1:8188', true))); } catch (e) { say(e.message, true); } };
     $('ps-kcheck').onclick = async () => { say('Asking KoboldCpp…'); try { const n = await Pictures.koboldImageModel($('ps-purl').value.trim() || U.st.localUrl || 'http://localhost:5001'); say(n ? 'KoboldCpp has the image model: ' + n : 'KoboldCpp answers, but no image model is loaded.', !n); } catch (e) { say(e.message, true); } };
