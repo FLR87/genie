@@ -557,3 +557,8 @@ test('clothes safety net also fires when a worn piece only changes its fit', () 
   assert(C.clothesChange('The neckline slides lower.')); assert(!C.clothesChange('Вона торкається плеча й усміхається.'));
   assert(/neckline lowered/.test(P.clothesCheckAsk(['top'], 'x')[0].content));
 });
+test('sheer clothes: only with explicit on, and then the prompt says the cloth is really see-through', () => {
+  assert(!P.outfitDraft(jin, 'a semi-transparent silk top').ok);
+  const d = P.outfitDraft(jin, 'a semi-transparent silk top, harem pants', { explicit: true }); assert(d.ok && d.nude && /NOT opaque/.test(d.prompt));
+  assert(!/NOT opaque/.test(P.outfitDraft(jin, 'a silk top', { explicit: true }).prompt));
+});

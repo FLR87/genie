@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.10 — Sheer cloth is drawn sheer
+Owner: the chat said semi-transparent, the picture was opaque. With explicit pictures on, a sheer piece now adds a «truly see-through, not opaque» line and the explicit picture settings; without them it is still blocked.
+
 ## 0.9.9 — A garment that changes its fit
 Owner asked for a more revealing top; she described a lower neckline and a bare shoulder but no state changed (no tag, no keyword). Now the rules ask for [wear: …] when a kept piece changes fit, the keyword net knows neckline/shoulder words, and the check call can return the whole updated list.
 
