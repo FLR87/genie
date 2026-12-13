@@ -547,3 +547,8 @@ test('worn pieces: Ukrainian words match, barefoot is a piece the picture prompt
   for (const [name, fn] of tests) { try { await fn(); n++; } catch (e) { fail++; console.log('FAIL', name, '\n  ', e.message); } }
   console.log(`${n}/${tests.length} passed`); process.exit(fail ? 1 : 0);
 })();
+test('worn pieces: hair and what is braided into it stay one piece; the drawing prompt forbids extra ornaments', () => {
+  assert.deepStrictEqual(P.parsePieces('loose hair, a braided thin gold thread, barefoot'), ['loose hair, a braided thin gold thread', 'barefoot']);
+  assert(/no extra jewellery/.test(P.outfitDraft(jin, 'copper silk blouse, harem pants').prompt));
+  assert(/off-shoulder/.test(P.translateAsk(['x'])[0].content));
+});

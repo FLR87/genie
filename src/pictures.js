@@ -61,7 +61,15 @@ const Pictures = (function () {
     const t = String(text || '').replace(/\s+/g, ' ').trim();
     if (!t || nudity(t) === 'naked') return [];
     const parts = t.split(/\s*(?:,|;|\band\b|\bwith\b|\bplus\b|(?<![\p{L}])(?:і|та|и)(?![\p{L}]))\s*/iu).map(x => x.replace(/^[()\s]+|[()\s.]+$/g, '').trim()).filter(x => x && !/^(no|without|topless|bottomless|bare)\b/i.test(x) && !/^(a|an|the)$/i.test(x));
-    return parts.map(x => /^(barefoot|босоніж|босиком|без взуття)$/iu.test(x) ? 'barefoot' : x).slice(0, 14);
+    // hair and what is in it stays one piece: «loose hair, a braided gold thread» is not two garments
+    const HAIR = /(?<![\p{L}])(hair|волосся|волосс\p{L}*|волос\p{L}*)(?![\p{L}])/iu, HAIRBIT = /thread|ribbon|braid|clip|pin\b|flower|bow\b|band\b|нитк|стрічк|заколк|квіт|коса|косу|косичк|лент|заколк/iu;
+    const joined = [];
+    for (const x of parts) {
+      const prev = joined[joined.length - 1];
+      if (prev && HAIR.test(prev) && !classes(prev).length && !classes(x).length && (HAIRBIT.test(x) || /^(in|into|woven|braided|tied|вплетен|заплетен)/iu.test(x))) joined[joined.length - 1] = prev + ', ' + x;
+      else joined.push(x);
+    }
+    return joined.map(x => /^(barefoot|босоніж|босиком|без взуття)$/iu.test(x) ? 'barefoot' : x).slice(0, 14);
   }
   // nudity from the pieces: '' | 'topless' | 'bottomless' | 'naked'. A piece the code does not know is «unknown»: then it infers nothing.
   function bareState(pieces) {
@@ -98,7 +106,7 @@ const Pictures = (function () {
   }
   // Cyrillic pieces → English, one short call (the picture model understands English only): asked of a chat model, returns the same list
   function translateAsk(pieces) {
-    return [{ role: 'system', content: 'Translate each clothing item to a short plain English phrase (colour, material, cut kept). Answer with JSON only: {"items": [the same number of strings, same order]}. Keep "barefoot" as "barefoot".' }, { role: 'user', content: JSON.stringify(pieces) }];
+    return [{ role: 'system', content: 'Translate each clothing item to a short plain English phrase. Keep EVERY detail: colour, material, cut, how it sits (e.g. off-shoulder, falling from the shoulders), what is in the hair, and name the garment itself (blouse, top, dress…) when the text implies one. Add nothing. Answer with JSON only: {"items": [the same number of strings, same order]}. Keep "barefoot" as "barefoot".' }, { role: 'user', content: JSON.stringify(pieces) }];
   }
   function parseTranslation(raw, n) {
     const m = String(raw || '').match(/\{[\s\S]*\}/); if (!m) return null;
@@ -113,7 +121,7 @@ const Pictures = (function () {
     const nud = nudity(what), ex = !!o.explicit;
     if ((nud || SHEER.test(what)) && !ex) return { ok: false, why: nud ? 'Nude pictures need 18+ on and a picture model on your PC (ComfyUI / KoboldCpp).' : 'Outfit pictures show ordinary clothing only.' };
     const age = Math.max(18, Math.floor(Number(c && c.age) || 18));
-    return { ok: true, nude: ex && !!nud, prompt: `The same adult woman (${age} years old) as in the reference image: keep exactly her face, hair, skin, body and proportions. ${nud === 'naked' ? 'Now she is completely naked, no clothes at all.' : 'Now she wears: ' + what + (nud ? ' (' + nud + ')' : '') + (/barefoot|босоніж|босиком|без взутт/iu.test(what) ? ' She is barefoot: bare feet, no shoes, no socks, even if the reference shows shoes.' : ' Shoes that suit the clothes.')} ` +
+    return { ok: true, nude: ex && !!nud, prompt: `The same adult woman (${age} years old) as in the reference image: keep exactly her face, hair, skin, body and proportions. ${nud === 'naked' ? 'Now she is completely naked, no clothes at all.' : 'Now she wears: ' + what + (nud ? ' (' + nud + ')' : '') + (/barefoot|босоніж|босиком|без взутт/iu.test(what) ? ' She is barefoot: bare feet, no shoes, no socks, even if the reference shows shoes.' : ' Shoes that suit the clothes.')} Nothing else: no extra jewellery, chains, trims or ornaments beyond what is listed. ` +
       'The same pose, stance and camera angle as in the reference, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
   // the same look twice costs nothing: a stable key from the face and the words

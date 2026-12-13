@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.8 — Outfit details kept
+Owner compared chat text and render: hair + braided thread no longer split into «hair» / «gold thread»; translation keeps every detail (off-shoulder sleeves, garment name); drawing prompt forbids extra ornaments.
+
 ## 0.9.7 — Dynamic faces
 Owner: bubbles and thumbnails show her current look.
 
