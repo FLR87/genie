@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.6 — Unified tag language
+Owner: tags in English at the moment they appear, the player sees an auto-translation (as in SpaceDream). Replaces the per-place translations.
+
 ## 0.9.5 — English clothes for the picture model
 Old slots with a Ukrainian description still drew boots. Slot / typed descriptions are translated before drawing.
 

@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.9.5';
+const BUILD = '0.9.6';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -394,6 +394,7 @@ function stubLLM(name = 'Jin') {
     async complete(messages, opt = {}) {
       const sys = String(messages[0].content);
       if (/^Look at the picture/.test(sys)) return { text: JSON.stringify({ desc: 'A long dark-red evening dress of soft silk with thin straps.', kind: 'garment', person: false, explicit: false, minor: false }), cost: 0, tokens: 0 };
+      if (/^Translate each (clothing item|short phrase)/.test(sys)) { let l = []; try { l = JSON.parse(messages[messages.length - 1].content); } catch (e) {} const pre = /clothing item/.test(sys) ? 'en:' : 'ua:'; return { text: JSON.stringify({ items: l.map(x => pre + x) }), cost: 0, finish: 'stop' }; }
       if (/^You track what an adult woman wears/.test(sys)) return { text: '{"off":["ankle boots"],"on":[],"wear":null}', cost: 0, finish: 'stop' };
       if (/^You are a stylist for/.test(sys)) return { text: JSON.stringify({ name: 'Rainy Day', desc: 'A mustard knit sweater, dark green corduroy skirt, brown ankle boots and a grey scarf.' }), cost: 0, finish: 'stop' };
       if (/^You compose a candid photo/.test(sys)) return { text: JSON.stringify({ pose: 'She leans on the window sill and smiles at the camera.', setting: 'a cosy room, warm lamp light', caption: 'A quiet moment together.' }), cost: 0, tokens: 0 };

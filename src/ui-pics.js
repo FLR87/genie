@@ -119,8 +119,8 @@
 
   U.faceHook = c => { const f = faceOf(c); return f ? f.thumb || f.src : null; };
   // 0.7: a change of clothes in the reply: ask (a button under the chat), draw by itself on her own PC, or nothing
-  U.onWear = t => {
-    const tg = typeof t === 'string' ? { wear: t } : t;
+  U.onWear = async t => {
+    const tg = await U.normTags(typeof t === 'string' ? { wear: t } : t);
     return finishWear(Pictures.applyTags(pieces(), tg));
   };
   // the list is kept in English (the picture model reads English only): Cyrillic pieces are translated once, then the change is announced
@@ -132,6 +132,31 @@
     ls.setItem(U.wearKey(), Pictures.piecesText(pcs)); ls.setItem(piecesKey(), JSON.stringify(pcs)); wearChanged();
   }
   // any clothes text that goes to the picture model is English: a Cyrillic one is translated first (one short call)
+  // ---------- English inside, the player's language outside (as in SpaceDream): tags and clothes are stored in English; what he reads is translated and cached ----------
+  U.lang = () => { const l = Core.REPLY_LANG[U.st.replyLang] || Core.userLang(U.msgs.filter(m => !m.pending)); return l && l !== 'English' ? l : ''; };
+  const trKey = l => 'genie.tr.' + l, trCache = l => { try { return JSON.parse(ls.getItem(trKey(l))) || {}; } catch (e) { return {}; } };
+  U.trGet = s => { const l = U.lang(); return l ? (trCache(l)[s] || s) : s; };
+  U.trFill = async list => {   // true when something new was translated
+    const l = U.lang(), s = U.st; if (!l || (s.provider === 'openrouter' && !Core.canSpend(ls, s))) return false;
+    const c = trCache(l), miss = [...new Set(list.filter(x => x && String(x).trim() && !c[x] && !Pictures.hasCyr(x)))].slice(0, 40); if (!miss.length) return false;
+    try {
+      const r = await U.llm().complete(Pictures.trAsk(miss, l), { maxTokens: 900, temperature: 0 }); Core.addSpend(ls, r.cost, 'other');
+      const a = Pictures.parseTranslation(r.text, miss.length); if (!a) return false;
+      miss.forEach((k, i) => { c[k] = a[i]; }); const ks = Object.keys(c); if (ks.length > 400) ks.slice(0, ks.length - 400).forEach(k => delete c[k]);
+      ls.setItem(trKey(l), JSON.stringify(c)); return true;
+    } catch (e) { return false; }
+  };
+  U.trOne = async s => { await U.trFill([s]); return U.trGet(s); };
+  // every tag from a reply is turned into English once, at the moment it arrives: { wear, off[], on[] } or a scene text
+  U.toEnglish = async strs => {
+    const need = strs.filter(x => typeof x === 'string' && Pictures.hasCyr(x)); if (!need.length) return strs;
+    const s = U.st; if (s.provider === 'openrouter' && !Core.canSpend(ls, s)) return strs;
+    try { const r = await U.llm().complete(Pictures.translateAsk(need), { maxTokens: 400, temperature: 0 }); Core.addSpend(ls, r.cost, 'other'); const en = Pictures.parseTranslation(r.text, need.length); if (!en) return strs; let k = 0; return strs.map(x => (typeof x === 'string' && Pictures.hasCyr(x) ? en[k++] : x)); } catch (e) { return strs; }
+  };
+  U.normTags = async tg => {
+    const off = tg.off || [], on = tg.on || [], flat = await U.toEnglish([tg.wear || '', ...off, ...on]);
+    return { wear: flat[0] || null, off: flat.slice(1, 1 + off.length), on: flat.slice(1 + off.length) };
+  };
   U.english = async text => {
     if (!Pictures.hasCyr(text)) return text;
     const pcs = Pictures.parsePieces(text), s = U.st; if (!pcs.length || (s.provider === 'openrouter' && !Core.canSpend(ls, s))) return text;

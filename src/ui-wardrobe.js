@@ -13,7 +13,7 @@
   const reserved = () => { const c = U.card(), r = [{ id: 'usual', name: 'Usual', desc: c.appearance || '', reserved: true }]; if (Pictures.explicitOk(st())) r.push({ id: 'naked', name: 'Naked', desc: 'nothing, completely naked', reserved: true }); return r; };
   const all = w => reserved().concat(w.outfits);
   const wearNow = () => PS().wearNow() || U.card().appearance || '';
-  const say = (t, bad) => U.say(t, bad);
+  const say = (t, bad) => U.say(t, bad), T = x => U.trGet(x);   // English inside, translated for the eyes
   let tab = 'outfits', sel = null, selItem = null, picked = new Set(), msg = '', ask = '', fileMode = null;
 
   // a new picture of her in some clothes becomes a slot by itself (one slot per combination)
@@ -119,19 +119,20 @@
     U.sheet(html + '<input type="file" id="w-file" accept="image/*" hidden>');
     if (bad) say(msg, true); else if (msg) say(msg);
     wire(w);
+    if (!sel && !selItem) { const list = U.worn().concat(w.outfits.flatMap(o => [o.name, o.desc]), w.items.flatMap(i => [i.name, i.desc]), reserved().map(o => o.name)); U.trFill(list).then(ch => { if (ch && !sel && !selItem && $('w-file')) render(true); }); }
   }
   function listView(w) {
     const outs = all(w), now = wearNow(), c = U.card();
     const body = tab === 'outfits'
       ? `<p class="hint">Every new picture of her in new clothes becomes a slot here. Tap a slot to wear it, draw it or edit it.</p>
          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">${outs.map(o => { const l = lookOf(o), on = o.desc === now || (o.id === 'usual' && !PS().wearNow());
-           return `<div data-o="${o.id}" style="cursor:pointer">${thumb(l && l.src, on ? 'outline:2px solid #e0a96d;' : '')}<div class="hint" style="margin-top:2px">${esc(o.name)}${o.fav ? ' ★' : ''}${o.lock ? ' 🔒' : ''}${o.reserved ? ' ·' : ''}</div></div>`; }).join('')}</div>
+           return `<div data-o="${o.id}" style="cursor:pointer">${thumb(l && l.src, on ? 'outline:2px solid #e0a96d;' : '')}<div class="hint" style="margin-top:2px">${esc(T(o.name))}${o.fav ? ' ★' : ''}${o.lock ? ' 🔒' : ''}${o.reserved ? ' ·' : ''}</div></div>`; }).join('')}</div>
          <div class="btns"><button class="pri" id="w-choose">👗 She chooses</button><button id="w-new-o">+ Empty slot</button></div><p class="hint">${w.outfits.length}/${MAXO} slots</p>`
       : `<p class="hint">Garments you keep. Tick some and make an outfit from them. A garment with a picture is shown to the picture model as a reference.</p>
          ${w.items.map(i => `<div style="display:flex;gap:8px;align-items:center;margin:6px 0;border-bottom:1px solid #2a2340;padding-bottom:6px"><input type="checkbox" data-pick="${i.id}" ${picked.has(i.id) ? 'checked' : ''}>
-           <div data-i="${i.id}" style="display:flex;gap:8px;align-items:center;flex:1;cursor:pointer">${i.pic ? `<img src="${i.pic}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:8px">` : ''}<div><b>${esc(i.name)}</b> <span class="hint">${esc(i.cat)}</span><div class="hint">${esc(i.desc)}</div></div></div></div>`).join('') || '<p class="hint">No garments yet.</p>'}
+           <div data-i="${i.id}" style="display:flex;gap:8px;align-items:center;flex:1;cursor:pointer">${i.pic ? `<img src="${i.pic}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:8px">` : ''}<div><b>${esc(T(i.name))}</b> <span class="hint">${esc(i.cat)}</span><div class="hint">${esc(T(i.desc))}</div></div></div></div>`).join('') || '<p class="hint">No garments yet.</p>'}
          <div class="btns"><button id="w-new-i">+ New item</button><button id="w-pic-i">+ From a picture</button><button class="pri" id="w-mix" ${picked.size ? '' : 'disabled'}>Make an outfit from ${picked.size} selected</button></div>`;
-    const pcs = U.worn(), chips = pcs.map((p, i) => `<span style="display:inline-flex;gap:4px;align-items:center;border:1px solid #6d5a8a;border-radius:12px;padding:2px 4px 2px 10px;margin:2px">${esc(p)} <button data-off="${i}" style="padding:0 6px">✕</button></span>`).join('') || '<span class="hint">nothing</span>';
+    const pcs = U.worn(), chips = pcs.map((p, i) => `<span style="display:inline-flex;gap:4px;align-items:center;border:1px solid #6d5a8a;border-radius:12px;padding:2px 4px 2px 10px;margin:2px">${esc(T(p))} <button data-off="${i}" style="padding:0 6px">✕</button></span>`).join('') || '<span class="hint">nothing</span>';
     return head() + `<p class="hint">${esc(c.name)} wears now (tap ✕ to take a piece off):</p><div>${chips}</div><div class="btns"><input id="w-on" placeholder="put on: a red scarf" style="flex:1"><button id="w-puton">Put on</button></div><div class="btns"><button data-tab="outfits" class="${tab === 'outfits' ? 'pri' : ''}">Outfits</button><button data-tab="items" class="${tab === 'items' ? 'pri' : ''}">Items</button></div>` + body;
   }
   function outfitView(w, o) {
@@ -139,7 +140,7 @@
     const l = lookOf(o), stale = l && o.drawn && o.drawn !== o.desc, ex = Pictures.explicitOk(st());
     return head(true) + `<div style="max-width:260px;margin:0 auto">${thumb(l && l.src)}</div>${stale ? '<p class="hint">The description changed since this picture: draw her again.</p>' : ''}
       <label class="f">Name</label><input id="o-name" value="${esc(o.name)}" ${o.reserved ? 'disabled' : ''}>
-      <label class="f">What she wears</label><textarea id="o-desc" rows="3" ${o.reserved ? 'disabled' : ''}>${esc(o.desc)}</textarea>
+      <label class="f">What she wears (English: the picture model reads it)</label><textarea id="o-desc" rows="3" ${o.reserved ? 'disabled' : ''}>${esc(o.desc)}</textarea>${U.lang() && T(o.desc) !== o.desc ? `<p class="hint">${esc(T(o.desc))}</p>` : ''}
       <div class="btns"><button class="pri" data-oa="wear">Wear now</button><button data-oa="draw">${l ? 'Draw again' : 'Draw her in this'}</button></div>
       ${o.reserved ? '' : `<div class="btns"><button data-oa="save">Save text</button><button data-oa="file">From a picture…</button><button data-oa="render" ${l ? '' : 'disabled'}>Text from her picture</button></div>
       <div class="btns"><button data-oa="fav">${o.fav ? '★ Favourite' : '☆ Favourite'}</button><button data-oa="lock">${o.lock ? '🔒 Locked' : '🔓 Lock'}</button><button data-oa="del">${ask === o.id ? 'Tap again to delete' : '🗑 Delete'}</button></div>`}

@@ -85,7 +85,7 @@
         if (job.cancelled) return;
         const pic = { id: PS().uid(), card: p.card, kind: p.kind, src: await shrink(r.src, 1280, 0.9), caption: p.caption, aspect: p.aspect, pair: p.pair, t: Date.now() };
         pic.thumb = await shrink(pic.src, 360, 0.8); await PS().add(pic);
-        m.pic = pic.id; m.versions[m.v] = '📷 ' + (p.caption || (p.kind === 'selfie' ? 'A selfie.' : 'A photo of the moment.')); delete m.pending; persist(m);
+        m.pic = pic.id; m.versions[m.v] = '📷 ' + (p.kind === 'selfie' && p.caption ? await U.trOne(p.caption) : p.caption || (p.kind === 'selfie' ? 'A selfie.' : 'A photo of the moment.')); delete m.pending; persist(m);
       } catch (e) { if (!job.cancelled) { p.error = (e.message || String(e)) + ' '; p.step = ''; persist(m); } }
       finally { live.delete(m.id); }
     }, (p.kind === 'selfie' ? 'Selfie: ' : 'Photo: ') + String(p.caption || p.aspect || '').slice(0, 30), { key: m.id, onRemove: () => dropPending(m) });
@@ -119,6 +119,7 @@
   U.onSelfie = async scene => {
     const st = U.st, c = U.card();
     if (PS().busy() || !Pictures.selfieAllowed(ls, st) || PS().check(true) || !PS().refOf(c)) return;
+    scene = (await U.toEnglish([scene]))[0];
     const d = Pictures.selfieDraft(c, scene, PS().wearNow() || c.appearance, Pictures.explicitOk(st)); if (!d.ok) return;
     Pictures.selfieNote(ls);
     const m = placeholder(c, { kind: 'selfie', aspect: '2:3', prompt: d.prompt, caption: scene, nude: d.nude, male: d.male, solo: d.solo, step: c.name + ' is taking a selfie…' });

@@ -175,6 +175,12 @@ const assert = require('assert');
   // the safety net: a reply about clothes without a tag is read out (stub answers «ankle boots off»)
   await p.evaluate(() => { GenieUI.setWear('jeans, ankle boots, a white shirt'); return GenieUI.checkClothes('Вона сидить босоніж.'); });
   await p.waitForFunction(() => !/ankle boots/.test(localStorage.getItem('genie.wear.jin') || ''), null, { timeout: 5000 }); assert(/jeans/.test(await p.evaluate(() => localStorage.getItem('genie.wear.jin'))));
+  // tags arrive in the player's language: turned into English once (stub: «en:» prefix), stored in English; the wardrobe shows them translated (stub: «ua:» prefix)
+  await p.evaluate(() => { GenieUI.st.replyLang = 'uk'; GenieUI.setWear('white shirt, jeans, ankle boots'); return GenieUI.onWear({ off: ['чоботи'] }); });
+  await p.waitForFunction(() => /barefoot/.test(localStorage.getItem('genie.wear.jin') || ''), null, { timeout: 5000 });
+  assert(!/boots/.test(await p.evaluate(() => localStorage.getItem('genie.wear.jin')))); assert(!/[\u0400-\u04FF]/.test(await p.evaluate(() => localStorage.getItem('genie.wear.jin'))));
+  await p.evaluate(() => GenieUI.closeSheet()); await p.click('#bwar'); await p.waitForFunction(() => /ua:/.test(document.querySelector('#sheetbox').textContent), null, { timeout: 5000 });
+  await p.evaluate(() => { GenieUI.st.replyLang = 'auto'; });
   // naked: a reserved slot, only with 18+ and a local provider
   await p.click('#x'); await p.evaluate(() => { GenieUI.st.adult = true; GenieUI.st.picProvider = 'comfy'; }); await p.click('#bwar'); assert.strictEqual(await p.locator('[data-o="naked"]').count(), 1);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.wardrobe ok');

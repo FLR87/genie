@@ -92,13 +92,17 @@ const Pictures = (function () {
     if (shoesNow && bare) out = out.filter(p => !classes(p).some(c => c[0] === 'barefoot'));
     return out.slice(0, 14);
   }
+  // English inside, the player's language outside: phrases to the player's language for display (cached by the UI)
+  function trAsk(list, lang) {
+    return [{ role: 'system', content: `Translate each short phrase about clothes or a picture into natural ${lang}. Keep the meaning, add nothing. Answer with JSON only: {"items": [the same number of strings, same order]}.` }, { role: 'user', content: JSON.stringify(list) }];
+  }
   // Cyrillic pieces → English, one short call (the picture model understands English only): asked of a chat model, returns the same list
   function translateAsk(pieces) {
     return [{ role: 'system', content: 'Translate each clothing item to a short plain English phrase (colour, material, cut kept). Answer with JSON only: {"items": [the same number of strings, same order]}. Keep "barefoot" as "barefoot".' }, { role: 'user', content: JSON.stringify(pieces) }];
   }
   function parseTranslation(raw, n) {
     const m = String(raw || '').match(/\{[\s\S]*\}/); if (!m) return null;
-    try { const a = JSON.parse(m[0]).items; if (!Array.isArray(a) || a.length !== n) return null; const out = a.map(x => cleanOne(x, 120)); return out.every(x => x && !unsafe(x)) ? out : null; } catch (e) { return null; }
+    try { const a = JSON.parse(m[0]).items; if (!Array.isArray(a) || a.length !== n) return null; const out = a.map(x => cleanOne(x, 320)); return out.every(x => x && !unsafe(x)) ? out : null; } catch (e) { return null; }
   }
   // her in other clothes, from her reference picture: the same woman. `wear` is free text (her usual clothes, or what the chat set)
   function outfitDraft(c, wear, o) {
@@ -529,6 +533,6 @@ const Pictures = (function () {
   // does this provider keep her face when she changes clothes (takes a reference picture)?
   const takesRef = st => st.picProvider === 'openrouter' || st.picProvider === 'comfy' || (st.picProvider === 'kobold' && (KPIC.presets[st.picPreset || 'kontext'] || {}).ref !== false);
 
-  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, explicitOk, nudity, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
+  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, explicitOk, nudity, trAsk, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Pictures;
