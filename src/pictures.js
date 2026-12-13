@@ -32,23 +32,42 @@ const Pictures = (function () {
     return '';
   }
   // ---------- what she wears, kept as a list of pieces so nothing is lost: [off: x] / [on: x] change one piece, [wear: …] a whole outfit ----------
-  const W_TOP = /\b(shirt|blouse|sweater|jumper|cardigan|top|t-?shirt|tee|hoodie|jacket|coat|dress|robe|bra|bikini|corset|bodysuit|tunic|vest|sweatshirt|pullover|kimono|gown|camisole|tank|negligee|chemise|nightgown|bodice|overalls|jumpsuit|romper)\b/i;
-  const W_BOT = /\b(jeans|trousers|pants|skirt|shorts|leggings|dress|robe|panties|briefs|thong|bikini|gown|bodysuit|culottes|slacks|negligee|chemise|nightgown|overalls|jumpsuit|romper|boxers|underwear)\b/i;
-  const W_OTHER = /\b(shoes?|boots?|sneakers?|heels?|sandals?|flats|loafers|socks?|stockings?|tights|scarf|necklace|earrings?|bracelet|hat|cap|belt|gloves?|glasses|watch|ring|choker|slippers)\b/i;
-  const SYN = [/shoes?|boots?|sneakers?|heels?|sandals?|flats|loafers|slippers/i, /bra|bikini top/i, /panties|briefs|thong|underwear|boxers/i, /socks?|stockings?|tights/i];
+  // classes of garments, English + Ukrainian + Russian stems (a prefix match: «светр» also finds «светрі»). flags: t covers the top, b the bottom, o other
+  const CLS = [
+    ['shoes', 'shoe|boot|sneaker|heels?|sandal|flats|loafer|slipper|взутт|чобот|чобіт|черевик|кросівк|туфл|ботин|сапог|кеди|босоніжк|тапочк|обув|кроссовк', 'o'],
+    ['socks', 'sock|stocking|tights|шкарпет|носк|панчох|колгот|чулк', 'o'],
+    ['barefoot', 'barefoot|bare feet|босоніж|босиком|без взутт|босой|босая', 'o'],
+    ['access', 'scarf|necklace|earring|bracelet|hat\\b|cap\\b|belt|glove|glasses|watch|ring\\b|choker|pendant|шарф|намист|сережк|браслет|капелюх|шапк|пояс|рукавич|окуляр|годинник|кулон|серьг|ожерель|кольц|очки|часы', 'o'],
+    ['shirt', 'shirt|blouse|t-?shirt|tee\\b|tank|camisole|top\\b|сорочк|рубашк|блуз|майк|футболк|топ\\b', 't'],
+    ['sweater', 'sweater|jumper|cardigan|pullover|hoodie|sweatshirt|knit|светр|свитер|кардиган|худі|кофт|толстовк', 't'],
+    ['coat', 'coat|jacket|blazer|пальт|куртк|піджак|жакет|плащ|пиджак', 't'],
+    ['bra', 'bra\\b|bikini top|ліф|бюстгальтер|лифчик', 't'],
+    ['dress', 'dress|gown|robe|kimono|nightgown|negligee|chemise|jumpsuit|romper|bodysuit|overalls|сукн|плать|халат|комбінезон|комбинезон|кімоно|кимоно|body\\b|боді', 'tb'],
+    ['jeans', 'jeans|джинс', 'b'], ['trousers', 'trousers|pants|slacks|leggings|culottes|штан|брюк|легінс|лосин', 'b'],
+    ['skirt', 'skirt|спідниц|юбк', 'b'], ['shorts', 'shorts|шорти|шорты', 'b'], ['panties', 'panties|briefs|thong|underwear|boxers|bikini bottom|трус|білизн|белье|стринг', 'b'],
+  ].map(([n, re, f]) => [n, new RegExp('(?<![\\p{L}])(?:' + re + ')', 'iu'), f]);
+  const classes = p => CLS.filter(c => c[1].test(String(p)));
+  const hasCyr = t => /[Ѐ-ӿ]/.test(String(t || ''));
   const COLOR = /^(a|an|the|her|his|some|white|black|red|blue|green|yellow|pink|purple|grey|gray|brown|beige|navy|cream|golden|silver|dark|light|long|short|thin|thick|soft|loose|tight|small|large|big|old|new|plain|simple|silk|silky|cotton|linen|wool|woolen|knit|knitted|leather|lace|denim|satin|velvet)$/i;
-  const head = t => { const w = String(t).toLowerCase().replace(/[^a-z\u0400-\u04ff' -]/g, ' ').split(/\s+/).filter(x => x && !COLOR.test(x)); return w.length ? w[w.length - 1] : ''; };
-  const sameThing = (a, b) => { const ha = head(a), hb = head(b); if (!ha || !hb) return false; if (ha === hb || String(b).toLowerCase().includes(ha) || String(a).toLowerCase().includes(hb)) return true; return SYN.some(r => r.test(ha) && r.test(hb)); };
+  const head = t => { const w = String(t).toLowerCase().replace(/[^a-zЀ-ӿ' -]/g, ' ').split(/\s+/).filter(x => x && !COLOR.test(x)); return w.length ? w[w.length - 1] : ''; };
+  const FOOTWEAR = new Set(['shoes', 'socks', 'barefoot']);
+  function sameThing(a, b) {
+    const ca = classes(a).map(c => c[0]), cb = classes(b).map(c => c[0]);
+    if (ca.length && cb.length) return ca.some(x => cb.includes(x)) || (ca.every(x => FOOTWEAR.has(x)) && cb.every(x => FOOTWEAR.has(x)) && !(ca.includes('socks') !== cb.includes('socks') && false));
+    const ha = head(a), hb = head(b); if (!ha || !hb) return false;
+    return ha === hb || String(b).toLowerCase().includes(ha) || String(a).toLowerCase().includes(hb);
+  }
   function parsePieces(text) {
     const t = String(text || '').replace(/\s+/g, ' ').trim();
     if (!t || nudity(t) === 'naked') return [];
-    return t.split(/\s*(?:,|;|\band\b|\bwith\b|\bplus\b)\s*/i).map(x => x.replace(/^[()\s]+|[()\s.]+$/g, '').trim()).filter(x => x && !/^(no|without|topless|bottomless|barefoot|bare)\b/i.test(x) && !/^(a|an|the)$/i.test(x)).slice(0, 14);
+    const parts = t.split(/\s*(?:,|;|\band\b|\bwith\b|\bplus\b|(?<![\p{L}])(?:і|та|и)(?![\p{L}]))\s*/iu).map(x => x.replace(/^[()\s]+|[()\s.]+$/g, '').trim()).filter(x => x && !/^(no|without|topless|bottomless|bare)\b/i.test(x) && !/^(a|an|the)$/i.test(x));
+    return parts.map(x => /^(barefoot|босоніж|босиком|без взуття)$/iu.test(x) ? 'barefoot' : x).slice(0, 14);
   }
-  // nudity from the pieces: '' | 'topless' | 'bottomless' | 'naked'. A piece the code does not know counts as «unknown»: then it infers nothing.
+  // nudity from the pieces: '' | 'topless' | 'bottomless' | 'naked'. A piece the code does not know is «unknown»: then it infers nothing.
   function bareState(pieces) {
     if (!pieces.length) return 'naked';
-    let top = false, bot = false, other = 0;
-    for (const p of pieces) { if (W_TOP.test(p)) top = true; if (W_BOT.test(p)) bot = true; if (W_OTHER.test(p)) other++; else if (!W_TOP.test(p) && !W_BOT.test(p)) return ''; }
+    let top = false, bot = false;
+    for (const p of pieces) { const cs = classes(p); if (!cs.length) return ''; for (const c of cs) { if (c[2].includes('t')) top = true; if (c[2].includes('b')) bot = true; } }
     return top && bot ? '' : !top && !bot ? 'naked' : !top ? 'topless' : 'bottomless';
   }
   function piecesText(pieces) {
@@ -56,15 +75,30 @@ const Pictures = (function () {
     const s = bareState(pieces);
     return pieces.join(', ') + (s === 'naked' ? ', otherwise completely naked' : s === 'topless' ? ', topless' : s === 'bottomless' ? ', bottomless' : '');
   }
-  // apply what a reply said: { wear, off: [..], on: [..] } to the list; returns a new list
+  // apply what a reply said: { wear, off: [..], on: [..] } to the list; returns a new list. Taking the last shoes off leaves her barefoot.
   function applyTags(pieces, tg) {
     let out = tg && tg.wear ? parsePieces(tg.wear) : pieces.slice();
+    const hadShoes = out.some(p => classes(p).some(c => c[0] === 'shoes'));
     for (const o of (tg && tg.off) || []) {
-      if (/^(all|everything|all (of )?(my|her) clothes|all clothes|nothing)$/i.test(o.trim())) { out = []; continue; }
+      if (/^(all|everything|all (of )?(my|her) clothes|all clothes|nothing|усе|все|все вбрання)$/iu.test(o.trim())) { out = []; continue; }
       for (const part of parsePieces(o)) out = out.filter(p => !sameThing(part, p));
     }
-    for (const o of (tg && tg.on) || []) for (const part of parsePieces(o)) { out = out.filter(p => !(sameThing(part, p) && !/^(scarf|necklace|ring|bracelet|earrings?)$/i.test(head(part)))); out.push(part); }
+    for (const o of (tg && tg.on) || []) for (const part of parsePieces(o)) {
+      out = out.filter(p => !(sameThing(part, p) && !/^(scarf|necklace|ring|bracelet|earrings?|шарф|намисто)$/i.test(head(part))));
+      if (!out.includes(part)) out.push(part);
+    }
+    const shoesNow = out.some(p => classes(p).some(c => c[0] === 'shoes')), bare = out.some(p => classes(p).some(c => c[0] === 'barefoot'));
+    if (out.length && hadShoes && !shoesNow && !bare && !(tg && tg.wear)) out.push('barefoot');
+    if (shoesNow && bare) out = out.filter(p => !classes(p).some(c => c[0] === 'barefoot'));
     return out.slice(0, 14);
+  }
+  // Cyrillic pieces → English, one short call (the picture model understands English only): asked of a chat model, returns the same list
+  function translateAsk(pieces) {
+    return [{ role: 'system', content: 'Translate each clothing item to a short plain English phrase (colour, material, cut kept). Answer with JSON only: {"items": [the same number of strings, same order]}. Keep "barefoot" as "barefoot".' }, { role: 'user', content: JSON.stringify(pieces) }];
+  }
+  function parseTranslation(raw, n) {
+    const m = String(raw || '').match(/\{[\s\S]*\}/); if (!m) return null;
+    try { const a = JSON.parse(m[0]).items; if (!Array.isArray(a) || a.length !== n) return null; const out = a.map(x => cleanOne(x, 120)); return out.every(x => x && !unsafe(x)) ? out : null; } catch (e) { return null; }
   }
   // her in other clothes, from her reference picture: the same woman. `wear` is free text (her usual clothes, or what the chat set)
   function outfitDraft(c, wear, o) {
@@ -75,7 +109,7 @@ const Pictures = (function () {
     const nud = nudity(what), ex = !!o.explicit;
     if ((nud || SHEER.test(what)) && !ex) return { ok: false, why: nud ? 'Nude pictures need 18+ on and a picture model on your PC (ComfyUI / KoboldCpp).' : 'Outfit pictures show ordinary clothing only.' };
     const age = Math.max(18, Math.floor(Number(c && c.age) || 18));
-    return { ok: true, nude: ex && !!nud, prompt: `The same adult woman (${age} years old) as in the reference image: keep exactly her face, hair, skin, body and proportions. ${nud === 'naked' ? 'Now she is completely naked, no clothes at all.' : 'Now she wears: ' + what + (nud ? ' (' + nud + ')' : '') + ' Shoes that suit the clothes.'} ` +
+    return { ok: true, nude: ex && !!nud, prompt: `The same adult woman (${age} years old) as in the reference image: keep exactly her face, hair, skin, body and proportions. ${nud === 'naked' ? 'Now she is completely naked, no clothes at all.' : 'Now she wears: ' + what + (nud ? ' (' + nud + ')' : '') + (/barefoot/i.test(what) ? ' She is barefoot: bare feet, no shoes, no socks, even if the reference shows shoes.' : ' Shoes that suit the clothes.')} ` +
       'The same pose, stance and camera angle as in the reference, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
   // the same look twice costs nothing: a stable key from the face and the words
@@ -376,7 +410,7 @@ const Pictures = (function () {
   function clothesCheckAsk(pieces, reply) {
     return [{ role: 'system', content: 'You track what an adult woman wears. She currently wears exactly: ' + (pieces.length ? pieces.map(p => '"' + p + '"').join(', ') : 'nothing') + '. ' +
         'Read her reply and report only REAL changes that happened in it (not wishes, offers, questions or things she only talks about). Barefoot means shoes and socks are off. ' +
-        'Answer with JSON only: {"off": [pieces she took off, written exactly as listed], "on": [short English description of each piece she put on], "wear": null, or a full English description only if she changed into a whole different outfit}. If nothing changed: {"off":[],"on":[],"wear":null}.' },
+        'Answer with JSON only (English words only): {"off": [pieces she took off, written exactly as listed], "on": [short English description of each piece she put on; for bare feet say "barefoot"], "wear": null, or a full English description only if she changed into a whole different outfit}. If nothing changed: {"off":[],"on":[],"wear":null}.' },
       { role: 'user', content: String(reply || '').slice(0, 1500) }];
   }
   function parseClothesCheck(raw) {
@@ -495,6 +529,6 @@ const Pictures = (function () {
   // does this provider keep her face when she changes clothes (takes a reference picture)?
   const takesRef = st => st.picProvider === 'openrouter' || st.picProvider === 'comfy' || (st.picProvider === 'kobold' && (KPIC.presets[st.picPreset || 'kontext'] || {}).ref !== false);
 
-  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, explicitOk, nudity, clothesCheckAsk, parseClothesCheck, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
+  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, explicitOk, nudity, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Pictures;

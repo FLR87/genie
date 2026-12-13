@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.4 — Pieces: Ukrainian words, barefoot, English list
+A Ukrainian «босоніж» piece did not remove the boots and the picture model kept the reference's boots.
+
 ## 0.9.3 — Clothes safety net
 Owner's play: «сидить босоніж», no tag, no picture. Keyword trigger + one reading call.
 

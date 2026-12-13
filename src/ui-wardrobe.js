@@ -190,5 +190,5 @@
       }
     };
   }
-  $('bwar').onclick = () => { sel = selItem = null; ask = ''; picked.clear(); render(); };
+  $('bwar').onclick = () => { sel = selItem = null; ask = ''; picked.clear(); render(); if (U.worn().some(Pictures.hasCyr)) U.translateWorn().then(() => { if (!sel && !selItem && $('w-file')) render(true); }); };
 })();

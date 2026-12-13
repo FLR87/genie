@@ -516,7 +516,7 @@ test('worn pieces: one piece off / on keeps the rest, nudity follows the pieces'
   const p = P.parsePieces('a white shirt, jeans and ankle boots'); assert.deepStrictEqual(p, ['a white shirt', 'jeans', 'ankle boots']);
   assert.deepStrictEqual(P.applyTags(p, { off: ['shirt'] }), ['jeans', 'ankle boots']); assert(/topless/.test(P.piecesText(P.applyTags(p, { off: ['shirt'] }))));
   assert(/bottomless/.test(P.piecesText(P.applyTags(p, { off: ['jeans'] })))); assert(/otherwise completely naked/.test(P.piecesText(P.applyTags(p, { off: ['shirt', 'jeans'] }))));
-  assert.strictEqual(P.piecesText(P.applyTags(p, { off: ['everything'] })), 'nothing, completely naked'); assert.deepStrictEqual(P.applyTags(p, { off: ['shoes'], on: ['a red scarf'] }), ['a white shirt', 'jeans', 'a red scarf']);
+  assert.strictEqual(P.piecesText(P.applyTags(p, { off: ['everything'] })), 'nothing, completely naked'); assert.deepStrictEqual(P.applyTags(p, { off: ['shoes'], on: ['a red scarf'] }), ['a white shirt', 'jeans', 'a red scarf', 'barefoot']);   // the last shoes off leave her barefoot
   assert.deepStrictEqual(P.applyTags(p, { wear: 'a green dress, sandals' }), ['a green dress', 'sandals']); assert.strictEqual(P.bareState(['a cosy thing']), '');
   assert.strictEqual(P.nudity(P.piecesText(P.applyTags(p, { off: ['shirt'] }))), 'topless');
 });
@@ -530,6 +530,15 @@ test('clothes safety net: prose about clothes is detected, the answer is parsed 
   const q = P.chooseAsk ? P.clothesCheckAsk(['jeans', 'ankle boots'], 'x') : null; assert(/"jeans", "ankle boots"/.test(q[0].content));
   assert.deepStrictEqual(P.parseClothesCheck('{"off":["ankle boots"],"on":[],"wear":null}'), { off: ['ankle boots'], on: [], wear: '' });
   assert.strictEqual(P.parseClothesCheck('{"off":[],"on":[],"wear":null}'), null); assert.deepStrictEqual(P.parseClothesCheck('{"off":["a girl, 13 years old"],"on":[],"wear":null}'), null);
+});
+
+test('worn pieces: Ukrainian words match, barefoot is a piece the picture prompt understands', () => {
+  const u = P.parsePieces('біла сорочка, темно-сині джинси та коричневі чоботи'); assert.strictEqual(u.length, 3);
+  assert.deepStrictEqual(P.applyTags(u, { off: ['чоботи'] }), ['біла сорочка', 'темно-сині джинси', 'barefoot']); assert.deepStrictEqual(P.applyTags(u, { off: ['сорочка'] }).length, 2);
+  assert.deepStrictEqual(P.applyTags(['white shirt', 'jeans'], { on: ['босоніж'] }), ['white shirt', 'jeans', 'barefoot']);
+  assert.deepStrictEqual(P.applyTags(['jeans', 'barefoot'], { on: ['brown sandals'] }), ['jeans', 'brown sandals']);
+  assert(/bare feet, no shoes/.test(P.outfitDraft(jin, 'white shirt, jeans, barefoot').prompt) && !/Shoes that suit/.test(P.outfitDraft(jin, 'white shirt, jeans, barefoot').prompt));
+  assert(P.hasCyr('сорочка') && !P.hasCyr('shirt')); assert.deepStrictEqual(P.parseTranslation('{"items":["white shirt","jeans"]}', 2), ['white shirt', 'jeans']); assert.strictEqual(P.parseTranslation('{"items":["x"]}', 2), null);
 });
 
 (async () => {

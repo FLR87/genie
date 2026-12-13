@@ -120,9 +120,18 @@
   U.faceHook = c => { const f = faceOf(c); return f ? f.thumb || f.src : null; };
   // 0.7: a change of clothes in the reply: ask (a button under the chat), draw by itself on her own PC, or nothing
   U.onWear = t => {
-    const tg = typeof t === 'string' ? { wear: t } : t, pcs = Pictures.applyTags(pieces(), tg), text = Pictures.piecesText(pcs);
-    ls.setItem(U.wearKey(), text); ls.setItem(piecesKey(), JSON.stringify(pcs)); wearChanged();
+    const tg = typeof t === 'string' ? { wear: t } : t;
+    return finishWear(Pictures.applyTags(pieces(), tg));
   };
+  // the list is kept in English (the picture model reads English only): Cyrillic pieces are translated once, then the change is announced
+  async function finishWear(pcs) {
+    if (pcs.some(Pictures.hasCyr)) {
+      const s = U.st;
+      try { if (!(s.provider === 'openrouter' && !Core.canSpend(ls, s))) { const r = await U.llm().complete(Pictures.translateAsk(pcs), { maxTokens: 300, temperature: 0 }); Core.addSpend(ls, r.cost, 'other'); const en = Pictures.parseTranslation(r.text, pcs.length); if (en) pcs = en; } } catch (e) { /* keep as it is */ }
+    }
+    ls.setItem(U.wearKey(), Pictures.piecesText(pcs)); ls.setItem(piecesKey(), JSON.stringify(pcs)); wearChanged();
+  }
+  U.translateWorn = async () => { const p = pieces(); if (p.some(Pictures.hasCyr)) await finishWear(p, true); };
   U.worn = pieces;
   // she wrote a change of clothes but no hidden tag: one short call reads the change out of the reply
   U.checkClothes = async text => {
@@ -132,7 +141,7 @@
       Core.addSpend(ls, r.cost, 'other'); const tg = Pictures.parseClothesCheck(r.text); if (tg) U.onWear({ wear: tg.wear || null, off: tg.off, on: tg.on });
     } catch (e) { /* quiet: it is only a safety net */ }
   };
-  U.setPieces = arr => { ls.setItem(U.wearKey(), Pictures.piecesText(arr)); ls.setItem(piecesKey(), JSON.stringify(arr)); wearChanged(); };
+  U.setPieces = arr => finishWear(arr);
   function wearChanged() {
     const st = U.st, mode = st.outfitPics || 'ask'; if (mode === 'off' || check(true)) return;
     const c = U.card(), key = Pictures.outfitKey(faceKey(c), wearNow() || c.appearance);
