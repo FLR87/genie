@@ -1,6 +1,6 @@
 # STATUS — Genie
 
-Build: **0.7.1** (explicit pictures on top of the finished spec 0.1–0.5).
+Build: **0.8.0** (explicit pictures on top of the finished spec 0.1–0.5).
 
 ## Done
 - Repo skeleton: `build.js` (dist/genie.html + site/), CI as before, tests.
@@ -23,6 +23,8 @@ Build: **0.7.1** (explicit pictures on top of the finished spec 0.1–0.5).
 - 0.7.0: outfit pictures follow her clothes: setting «When she changes clothes» ask (default; a button «Draw her in this» under the chat) / auto (her own PC only, OpenRouter still asks) / off; replaces the old draw-ahead checkbox (migrated to auto). Ukrainian replies with Russian words (`russianLeak`) are rewritten once by one extra cheap call (`cleanUkrainian`, cost counted); only in Ukrainian mode, never on aborted / cut replies.
 
 - 0.7.1: pictures hold their place in the chat. A photo / selfie is a message with `pending` (saved with the chat); the sheet closes at once, drawing runs in the background with Cancel; closing the page or locking the phone keeps it: ComfyUI results are picked up by prompt id after a reload (`comfyResult` now ignores network blips), anything else shows «interrupted» + Try again. Pending messages are never sent to the model.
+
+- 0.8.0 wardrobe (`src/ui-wardrobe.js`, header 👗): per-character `genie.wardrobe.<id>`: items (name, category, description, optional picture) and outfit slots (name, description, picture, ★ favourite, 🔒 lock). Slots appear by themselves when a new look is drawn (`U.onLook`, one per combination, cap 60). Reserved: Usual, and Naked (only with 18+ AND a local provider). Fill from a picture or from her render with the vision model (`Pictures.clothesPrompt/parseClothes`); mix several items into an outfit; item pictures go to the picture model as extra references. 18+ no longer has a photo switch: `Pictures.nudity(what she wears)` decides, nude renders need `explicitOk`; otherwise refused with a clear message. She is told what she wears in the tail (`opt.wear`).
 
 ## Next
 Nothing planned. First thing: play with a real OpenRouter key and a real ComfyUI and fix what shows up («small fixes from the owner's play»). Ideas that need approval: voice, interface languages (see `docs/IDEAS.md`).

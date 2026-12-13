@@ -77,7 +77,7 @@
   U.onWear = w => {
     setWear(w); const st = U.st, mode = st.outfitPics || 'ask'; if (mode === 'off' || check(true)) return;
     const c = U.card(), key = Pictures.outfitKey(faceKey(c), wearNow() || c.appearance);
-    if (!refOf(c) || !Pictures.outfitDraft(c, wearNow() || c.appearance).ok || pics.some(p => p.kind === 'look' && p.key === key)) return;
+    if (!refOf(c) || !Pictures.outfitDraft(c, wearNow() || c.appearance, { explicit: Pictures.explicitOk(st) }).ok || pics.some(p => p.kind === 'look' && p.key === key)) return;
     if (mode === 'auto' && (st.picProvider === 'comfy' || st.picProvider === 'kobold')) return ahead(true);
     U.note('👗 ' + c.name + ' changed clothes.', false, ['outfit', 'Draw her in this' + (Pictures.provider(st).paid ? ' (~$0.02)' : '')]);
   };
@@ -90,11 +90,11 @@
     if (!force || aheadBusy || job) return loud && U.note('Another picture is being drawn.', true);
     const why = check(true); if (why) return loud && U.note(why, true);
     if (loud && !Core.canSpendPic(ls, st)) return U.note('Daily spending limit reached.', true);
-    const ref = refOf(c), w = wearNow() || c.appearance, d = Pictures.outfitDraft(c, w);
+    const ref = refOf(c), w = wearNow() || c.appearance, d = Pictures.outfitDraft(c, w, { explicit: Pictures.explicitOk(st) });
     if (!ref || !d.ok) return;
     const key = Pictures.outfitKey(faceKey(c), w); if (pics.some(p => p.kind === 'look' && p.key === key)) return;
     aheadBusy = true; if (loud) U.note('Drawing her in this… (it appears in her picture, tap the bubble)');
-    try { const r = await draw(d.prompt, [ref]); const p = { id: uid(), card: c.id, kind: 'look', src: r.src, key, wear: w, t: Date.now() }; pics.push(p); await put(p); if (loud) U.note('Done: tap her bubble to see her.'); }
+    try { const r = await draw(d.prompt, [ref], undefined, { nude: d.nude }); const p = { id: uid(), card: c.id, kind: 'look', src: r.src, key, wear: w, t: Date.now() }; pics.push(p); await put(p); if (U.onLook) U.onLook(p); if (loud) U.note('Done: tap her bubble to see her.'); }
     catch (e) { if (loud) U.note('Drawing failed: ' + e.message, true); }
     aheadBusy = false;
   }
@@ -114,12 +114,12 @@
     $('pv-draw').onclick = async () => {
       const text = $('pv-wear').value.trim(), why = check(true); if (why) return say(why, true);
       const ref = refOf(c); if (!ref) return say('Make her face first (Faces and looks).', true);
-      const d = Pictures.outfitDraft(c, text); if (!d.ok) return say(d.why, true);
+      const d = Pictures.outfitDraft(c, text, { explicit: Pictures.explicitOk(U.st) }); if (!d.ok) return say(d.why, true);
       setWear(text === (c.appearance || '').trim() ? '' : text);
       const key = Pictures.outfitKey(faceKey(c), text);
       if (pics.some(p => p.kind === 'look' && p.key === key)) return picView('Already drawn.');
       job = { cancelled: false }; $('pv-draw').disabled = true; $('pv-cancel').hidden = false; say('Drawing… this can take a while.');
-      try { const r = await draw(d.prompt, [ref]); if (!job.cancelled) { const p = { id: uid(), card: c.id, kind: 'look', src: r.src, key, wear: text, t: Date.now() }; pics.push(p); await put(p); } }
+      try { const r = await draw(d.prompt, [ref], undefined, { nude: d.nude }); if (!job.cancelled) { const p = { id: uid(), card: c.id, kind: 'look', src: r.src, key, wear: text, t: Date.now() }; pics.push(p); await put(p); if (U.onLook) U.onLook(p); } }
       catch (e) { job = null; return picView(e.message); }
       const was = job; job = null; picView(was.cancelled ? 'Cancelled.' : 'Done.');
     };

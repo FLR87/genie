@@ -110,10 +110,12 @@ const assert = require('assert');
   await p.evaluate(() => { GenieUI.st.picProvider = 'openrouter'; });
   const before = await p.locator('.pimg').count(); await p.click('button[data-a="pretry"]'); await p.waitForFunction(n => document.querySelectorAll('.pimg').length === n + 1, before, { timeout: 8000 });
   assert.strictEqual(await p.locator('button[data-a="pretry"]').count(), 0);
-  // explicit button: only with 18+ and a local picture provider (here: openrouter, so it is hidden)
+  // 18+ is not a switch in the photo sheet any more: the state (what she wears) decides. A naked state without 18+ + local is refused.
   await p.click('#bcam'); assert.strictEqual(await p.locator('[data-nk]').count(), 0); await p.click('#x');
-  await p.evaluate(() => { GenieUI.st.adult = true; GenieUI.st.picProvider = 'comfy'; }); await p.click('#bcam'); assert.strictEqual(await p.locator('[data-nk]').count(), 2); await p.click('#x');
-  await p.evaluate(() => { GenieUI.st.adult = false; GenieUI.st.picProvider = 'openrouter'; });
+  await p.evaluate(() => { localStorage.setItem('genie.wear.jin', 'nothing, completely naked'); }); const nb = bodies.length;
+  await p.click('#bcam'); await p.click('#ph-go'); await p.waitForSelector('button[data-a="pretry"]', { timeout: 5000 }); assert.strictEqual(bodies.length, nb);   // refused: no 18+ / no local provider
+  assert(/nude pictures need 18\+/.test(await p.evaluate(() => document.body.textContent)));
+  await p.evaluate(() => { localStorage.removeItem('genie.wear.jin'); });
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.photo ok');
 })().catch(e => { console.error(e); process.exit(1); });
 // several characters + Kindroid paste
@@ -138,4 +140,29 @@ const assert = require('assert');
   await p.click('#hname'); const rm = p.locator('[data-rmc]').nth(1); await rm.click(); await rm.click(); await p.waitForTimeout(500);
   assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('genie.cards')).length), 2);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.cards ok');
+})().catch(e => { console.error(e); process.exit(1); });
+// wardrobe (0.8): slots appear with new looks, items, mix, wear now, delete, reserved slots
+(async () => {
+  const PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 400, height: 800 } })).newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message)); let n = 0;
+  await p.route('https://openrouter.ai/api/v1/images', r => { n++; r.fulfill({ json: { data: [{ b64_json: PX }], usage: { cost: 0.02 } } }); });
+  await p.goto('file://' + require('path').join(__dirname, '../dist/genie.html')); await p.waitForSelector('#bubble');
+  await p.evaluate(() => { GenieUI.st.picProvider = 'openrouter'; localStorage.setItem('genie.apikey', 'sk-test'); });
+  await p.click('#bwar'); assert.strictEqual(await p.locator('[data-o]').count(), 1);   // Usual only: Naked needs 18+ and a local provider
+  await p.click('#w-new-o'); await p.fill('#o-desc', 'a navy wrap dress and white sneakers'); await p.fill('#o-name', 'Navy'); await p.click('[data-oa="save"]');
+  await p.click('[data-oa="draw"]'); await p.waitForFunction(() => document.querySelector('#sheetbox img'), null, { timeout: 8000 }); assert.strictEqual(n, 1);
+  await p.click('[data-oa="wear"]'); assert.strictEqual(await p.evaluate(() => localStorage.getItem('genie.wear.jin')), 'a navy wrap dress and white sneakers');
+  await p.click('#x'); assert.strictEqual(await p.locator('[data-o]').count(), 2);
+  // items and a mix
+  await p.click('[data-tab="items"]'); await p.click('#w-new-i'); await p.fill('#i-name', 'Red scarf'); await p.selectOption('#i-cat', 'accessory'); await p.fill('#i-desc', 'a long red wool scarf'); await p.click('[data-ia="save"]'); await p.click('#x');
+  await p.check('[data-pick]'); await p.click('#w-mix'); assert(/long red wool scarf/.test(await p.inputValue('#o-desc')));
+  await p.click('[data-oa="fav"]'); await p.click('[data-oa="lock"]'); await p.click('[data-oa="del"]'); assert(/locked/i.test(await p.textContent('#say')));
+  await p.click('[data-oa="lock"]'); await p.click('[data-oa="del"]'); await p.click('[data-oa="del"]'); assert.strictEqual(await p.locator('[data-o]').count(), 2);
+  // a look drawn elsewhere (picture view) becomes a slot by itself, the same look twice does not
+  await p.click('#x'); await p.click('#bubble'); await p.fill('#pv-wear', 'a black leather jacket'); await p.click('#pv-draw'); await p.waitForTimeout(1200); assert.strictEqual(n, 2);
+  await p.click('#x'); await p.click('#bwar'); assert.strictEqual(await p.locator('[data-o]').count(), 3);
+  // naked: a reserved slot, only with 18+ and a local provider
+  await p.click('#x'); await p.evaluate(() => { GenieUI.st.adult = true; GenieUI.st.picProvider = 'comfy'; }); await p.click('#bwar'); assert.strictEqual(await p.locator('[data-o="naked"]').count(), 1);
+  assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.wardrobe ok');
 })().catch(e => { console.error(e); process.exit(1); });

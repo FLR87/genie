@@ -23,14 +23,24 @@ const Pictures = (function () {
     return { ok: true, prompt: `Full-body photo of an adult woman, ${age} years old; ${ageLook(age)}. ${PIC_FACE}Looks: ${looks.slice(0, LIMITS.looks)} She wears a simple ${col} bikini. ` + PIC_POSE + PIC_CAM +
       'Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
+  // what her clothes text says about nudity: the state decides, not a switch ('naked' | 'topless' | 'bottomless' | '')
+  function nudity(t) {
+    t = String(t || '');
+    if (/\b(naked|nude|nothing on|no clothes|completely undressed|fully undressed|in the nude|bare[- ]skinned)\b|wearing nothing(?!\s+(but|except))|nothing at all|гола|голий|гол[аи]я|без одягу|без одежды/iu.test(t) && !/\b(not|isn't|without)\s+(naked|nude)\b/i.test(t)) return /\b(topless)\b/i.test(t) && !/\b(naked|nude|nothing)\b/i.test(t) ? 'topless' : 'naked';
+    if (/\btopless\b|без верху|без ліфа|без лифа/iu.test(t)) return 'topless';
+    if (/\bbottomless\b|без низу|без трусиків/iu.test(t)) return 'bottomless';
+    return '';
+  }
   // her in other clothes, from her reference picture: the same woman. `wear` is free text (her usual clothes, or what the chat set)
-  function outfitDraft(c, wear) {
+  function outfitDraft(c, wear, o) {
+    o = o || {};
     const what = String(wear || (c && c.appearance) || '').replace(/\s+/g, ' ').trim().slice(0, 500);
     if (!what) return { ok: false, why: 'Say what she wears first.' };
     if (!checkText(what).ok || isMinor(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
-    if (SHEER.test(what)) return { ok: false, why: 'Outfit pictures show ordinary clothing only.' };
+    const nud = nudity(what), ex = !!o.explicit;
+    if ((nud || SHEER.test(what)) && !ex) return { ok: false, why: nud ? 'Nude pictures need 18+ on and a picture model on your PC (ComfyUI / KoboldCpp).' : 'Outfit pictures show ordinary clothing only.' };
     const age = Math.max(18, Math.floor(Number(c && c.age) || 18));
-    return { ok: true, prompt: `The same adult woman (${age} years old) as in the reference image: keep exactly her face, hair, skin, body and proportions. Now she wears: ${what} Shoes that suit the clothes. ` +
+    return { ok: true, nude: ex && !!nud, prompt: `The same adult woman (${age} years old) as in the reference image: keep exactly her face, hair, skin, body and proportions. ${nud === 'naked' ? 'Now she is completely naked, no clothes at all.' : 'Now she wears: ' + what + (nud ? ' (' + nud + ')' : '') + ' Shoes that suit the clothes.'} ` +
       'The same pose, stance and camera angle as in the reference, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
   // the same look twice costs nothing: a stable key from the face and the words
@@ -334,8 +344,9 @@ const Pictures = (function () {
     if (!c || !(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
     const age = Math.floor(Number(c.age)), what = String(o.wear || c.appearance || '').replace(/\s+/g, ' ').trim().slice(0, 400);
     if (!what) return { ok: false, why: 'Say what she wears first.' };
-    const ex = !!o.explicit;   // the caller passes it only when explicitOk(settings)
-    if (unsafe(what) || (!ex && SHEER.test(what))) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
+    const ex = !!o.explicit, nud = nudity(what);   // ex: the caller passes it only when explicitOk(settings); nudity comes from what she wears now
+    if (unsafe(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
+    if ((nud || SHEER.test(what)) && !ex) return { ok: false, why: nud ? 'She is undressed now: nude pictures need 18+ on and a picture model on your PC.' : 'Her clothes contain content that is not allowed.' };
     let capt = '';
     if (o.pair) {
       const looks = String(o.userLooks || '').replace(/\s+/g, ' ').trim().slice(0, 400);
@@ -345,7 +356,8 @@ const Pictures = (function () {
     }
     const pose = o.pose || `A relaxed natural pose, a warm slight smile, ${o.pair ? 'the two of them close together, looking at the camera' : 'looking at the camera'}.`;
     const setting = o.setting || `a cosy place, ${dayLight(Number.isFinite(o.hour) ? o.hour : 19)}`;
-    return { ok: true, nude: ex, male: ex && !!o.pair, solo: !o.pair, prompt: `The same adult woman as in the reference image (${age} years old): keep exactly her face, hair, skin, body and proportions. ${ex && o.nude ? 'She is naked.' : 'She wears: ' + what + '.'}${capt} ` +
+    const bare = ex && (!!nud || !!o.nude);
+    return { ok: true, nude: bare, male: bare && !!o.pair, solo: !o.pair, prompt: `The same adult woman as in the reference image (${age} years old): keep exactly her face, hair, skin, body and proportions. ${nud === 'naked' || (ex && o.nude) ? 'She is naked.' : 'She wears: ' + what + (nud ? ' (' + nud + ')' : '') + '.'}${capt} ` +
       `Pose: ${pose} ${PHOTO_SIZES[o.aspect] || PHOTO_SIZES['2:3']}. Setting: ${setting}. ` + (o.pair ? '' : 'Only she is in the photo, alone; no other person anywhere in the frame. ') +
       'Candid realistic photo, sharp detailed face with clear natural eyes, natural skin texture, no text, no watermark.' };
   }
@@ -376,6 +388,21 @@ const Pictures = (function () {
     let j; try { j = JSON.parse(m[0]); } catch (e) { return null; }
     return { desc: String(j.desc || '').replace(/\s+/g, ' ').trim().slice(0, EYES.desc), kind: EYES.kinds.includes(j.kind) ? j.kind : 'other', person: !!j.person, explicit: !!j.explicit, minor: !!j.minor };
   }
+  // wardrobe: a vision model names the clothes in a picture (a garment, or what she wears in a render)
+  const CATS = ['top', 'bottom', 'dress', 'outerwear', 'underwear', 'legwear', 'shoes', 'accessory'];
+  function clothesPrompt() {
+    return 'You describe CLOTHES in a picture for a wardrobe list. Answer with JSON only: {"name": a short English name (2-4 words, e.g. "white linen shirt"), "category": one of ' + CATS.join(' | ') +
+      ', "desc": one English sentence (at most 30 words): colours, material, cut, and everything the picture shows being worn or lying there, no body or face description, ' +
+      '"explicit": true if it shows nudity or sexual content, "minor": true if anyone in it may be under 18}. Never name or identify any person. If there are no clothes, answer {"desc": ""}.';
+  }
+  function parseClothes(raw) {
+    const m = String(raw || '').match(/\{[\s\S]*\}/); if (!m) return null;
+    try {
+      const j = JSON.parse(m[0]), r = { name: cleanOne(j.name, 40), cat: CATS.includes(j.category) ? j.category : 'top', desc: cleanOne(j.desc, 300), explicit: !!j.explicit, minor: !!j.minor };
+      if (!r.desc || r.minor || unsafe(r.desc) || unsafe(r.name)) return null;
+      return r;
+    } catch (e) { return null; }
+  }
   function eyesOk(e, adult) {
     if (!e || !e.desc) return { ok: false, why: 'unread' };
     if (e.minor || !checkText(e.desc).ok) return { ok: false, why: 'blocked' };
@@ -404,6 +431,6 @@ const Pictures = (function () {
   // does this provider keep her face when she changes clothes (takes a reference picture)?
   const takesRef = st => st.picProvider === 'openrouter' || st.picProvider === 'comfy' || (st.picProvider === 'kobold' && (KPIC.presets[st.picPreset || 'kontext'] || {}).ref !== false);
 
-  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, explicitOk, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
+  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, explicitOk, nudity, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Pictures;

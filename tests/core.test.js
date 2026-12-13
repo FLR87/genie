@@ -474,6 +474,26 @@ test('Ukrainian reply with Russian words is rewritten once; clean one is not tou
   calls = 0; const r3 = await C.generate({ llm, card: jin, st: st(), msgs: conv('Hello') }); assert.strictEqual(calls, 1);
 });
 
+// ---- wardrobe (0.8)
+test('wardrobe: nudity is read from what she wears, the state decides', () => {
+  assert.strictEqual(P.nudity('nothing, completely naked'), 'naked'); assert.strictEqual(P.nudity('jeans only, topless'), 'topless'); assert.strictEqual(P.nudity('a red dress'), '');
+  assert.strictEqual(P.nudity('wearing nothing but a towel'), ''); assert.strictEqual(P.nudity('not naked, in a robe'), '');
+  assert(!P.photoDraft(jin, { wear: 'nothing, completely naked' }).ok);   // 18+ alone does not undress her, and no 18+ no nude
+  const d = P.photoDraft(jin, { wear: 'nothing, completely naked', explicit: true }); assert(d.ok && d.nude && /naked/.test(d.prompt));
+  const dr = P.photoDraft(jin, { wear: 'a red dress', explicit: true }); assert(dr.ok && !dr.nude && /She wears: a red dress/.test(dr.prompt));
+  assert(!P.outfitDraft(jin, 'nothing, completely naked').ok); const o = P.outfitDraft(jin, 'nothing, completely naked', { explicit: true }); assert(o.ok && o.nude && /naked/.test(o.prompt));
+  assert(!P.outfitDraft(jin, 'a naked girl, 15 years old', { explicit: true }).ok);
+});
+test('wardrobe: clothes JSON from a vision model is parsed and filtered', () => {
+  const r = P.parseClothes('{"name":"white shirt","category":"top","desc":"A white linen shirt, long sleeves.","explicit":false,"minor":false}');
+  assert.deepStrictEqual([r.name, r.cat], ['white shirt', 'top']); assert.strictEqual(P.parseClothes('{"desc":"a schoolgirl uniform, 12 years old"}'), null);
+  assert.strictEqual(P.parseClothes('{"desc":"x","minor":true}'), null); assert.strictEqual(P.parseClothes('{"name":"x","category":"weird","desc":"a hat"}').cat, 'top');
+});
+test('prompt: what she wears now goes in the tail, not in the opening', () => {
+  const a = C.buildMessages(jin, st(), conv('hi'), { wear: 'a green robe' }), b = C.buildMessages(jin, st(), conv('hi'));
+  assert(/wearing: a green robe/.test(a[a.length - 1].content)); assert.strictEqual(a[0].content, b[0].content);
+});
+
 (async () => {
   let fail = 0;
   for (const [name, fn] of tests) { try { await fn(); n++; } catch (e) { fail++; console.log('FAIL', name, '\n  ', e.message); } }

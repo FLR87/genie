@@ -14,13 +14,14 @@
     const p = PS().get(z.dataset.zoom); if (p) { $('zoom').querySelector('img').src = p.src; $('zoom').classList.add('on'); }
   });
 
-  async function shrink(src, side, q) {   // keeps the stored / sent picture small
+  async function shrink(src, side, q) {   // (exported below as U.shrink)   // keeps the stored / sent picture small
     return new Promise(ok => { const im = new Image(); im.onload = () => { const k = Math.min(1, side / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/jpeg', q)); }; im.onerror = () => ok(src); im.src = src; });
   }
   const llm = () => Core.makeLLM(U.st, { key: U.getKey(), token: U.ls.getItem('genie.localtoken') || '' });
+  U.shrink = shrink; U.llm = llm;
 
   // ---------- 📷 photo of the moment ----------
-  let aspect = '2:3', pair = false, naked = false;
+  let aspect = '2:3', pair = false;
   function photoSheet(msg) {
     const st = U.st, gal = PS().all().filter(p => p.kind === 'photo' || p.kind === 'selfie').slice().reverse();
     const cost = st.picProvider === 'openrouter' ? 'About $0.02 for the picture' : st.picProvider === 'off' || !st.picProvider ? 'Pictures are off: pick a provider in Picture settings' : 'Free, on your PC';
@@ -29,7 +30,7 @@
       <label class="f">Size</label><div class="btns">${[['1:1', 'Square'], ['2:3', 'Tall'], ['3:2', 'Wide']].map(([v, l]) => `<button data-as="${v}" class="${aspect === v ? 'pri' : ''}">${l}</button>`).join('')}</div>
       <label class="f">Who is in it</label><div class="btns"><button data-pr="0" class="${pair ? '' : 'pri'}">Solo</button><button data-pr="1" class="${pair ? 'pri' : ''}">The two of us</button></div>
       ${pair ? `<p class="hint">Your look comes from Picture settings → Your appearance${st.userLooks ? '' : ' (empty: a plain default)'}.</p>` : ''}
-      ${Pictures.explicitOk(st) ? `<label class="f">Adult</label><div class="btns"><button data-nk="0" class="${naked ? '' : 'pri'}">Dressed</button><button data-nk="1" class="${naked ? 'pri' : ''}">Explicit (18+)</button></div><p class="hint">Drawn on your PC only. Adults only; the hard bans always apply.</p>` : ''}
+      <p class="hint">Now: <b>${esc(PS().wearNow() || U.card().appearance || '—')}</b>. Change it in the 👗 Wardrobe.${Pictures.explicitOk(st) ? ' 18+ is on: if she is undressed, the picture can be explicit.' : ''}</p>
       <p class="hint">${cost}${pair || st.provider === 'openrouter' ? '; the idea for the pose is one short chat call' : ''}.</p>
       <div class="msgline" id="say">${esc(msg || '')}</div>
       <div class="btns"><button class="pri" id="ph-go">Take the photo</button><button id="ph-cancel" hidden>Cancel</button></div>
@@ -37,7 +38,7 @@
     $('x').onclick = U.closeSheet;
     const box = $('sheetbox');
     box.onclick = async e => { const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
-      if (d.as) { aspect = d.as; photoSheet(); } if (d.pr) { pair = d.pr === '1'; photoSheet(); } if (d.nk) { naked = d.nk === '1'; photoSheet(); }
+      if (d.as) { aspect = d.as; photoSheet(); } if (d.pr) { pair = d.pr === '1'; photoSheet(); }
       if (d.rm) { await PS().remove(d.rm); photoSheet(); } };
     $('ph-go').onclick = take;
   }
@@ -72,7 +73,7 @@
             let ask = { pose: '', setting: '', caption: '' };
             try { const q = await llm().complete(Pictures.photoAsk(c, lines(), { pair: p.pair, explicit: p.ex, lang: Core.REPLY_LANG[s.replyLang] || '', when: new Date().toString().slice(0, 21) }), { maxTokens: 260, temperature: 0.8 });
               Core.addSpend(ls, q.cost, 'picture'); ask = Pictures.parsePhoto(q.text, p.ex) || ask; } catch (e) { /* defaults */ }
-            const d = Pictures.photoDraft(c, { aspect: p.aspect, pair: p.pair, explicit: p.ex, nude: p.ex, pose: ask.pose, setting: ask.setting, wear: PS().wearNow() || c.appearance, hour: new Date().getHours(), userSex: s.userSex, userLooks: s.userLooks });
+            const d = Pictures.photoDraft(c, { aspect: p.aspect, pair: p.pair, explicit: p.ex, pose: ask.pose, setting: ask.setting, wear: PS().wearNow() || c.appearance, hour: new Date().getHours(), userSex: s.userSex, userLooks: s.userLooks });
             if (!d.ok) throw new Error(d.why);
             Object.assign(p, { prompt: d.prompt, caption: ask.caption, nude: d.nude, male: d.male, solo: d.solo });
           }
@@ -109,7 +110,7 @@
     if (st.provider === 'openrouter' && !Core.canSpend(ls, st)) return say('Daily spending limit reached.', true);
     if (!PS().refOf(c)) return say('Make her face first (Faces and looks).', true);
     if (PS().busy()) return say('Another picture is being drawn: wait for it, or cancel it in the chat.', true);
-    const m = placeholder(c, { kind: 'photo', aspect, pair, ex: naked && Pictures.explicitOk(st), step: 'Starting…' });
+    const m = placeholder(c, { kind: 'photo', aspect, pair, ex: Pictures.explicitOk(st), step: 'Starting…' });
     U.closeSheet(); runPending(m);
   }
 

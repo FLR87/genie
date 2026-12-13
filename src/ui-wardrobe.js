@@ -1,0 +1,174 @@
+/* Genie wardrobe: items (garments), outfits (slots with a description and a picture of her in it), what she wears now.
+   Stored per character in `genie.wardrobe.<id>`: { items: [{ id, name, cat, desc, pic }], outfits: [{ id, name, desc, items, pic, drawn, fav, lock }] }.
+   Two reserved outfits are not stored: Usual (her card's clothes) and Naked (only with 18+ on and a picture model on the player's PC). */
+(function () {
+  'use strict';
+  const U = window.GenieUI, { $, esc, ls } = U, PS = () => U.pics, st = () => U.st, MAXO = 60;
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  const KEY = () => 'genie.wardrobe.' + U.card().id;
+  const load = () => { try { const j = JSON.parse(ls.getItem(KEY())) || {}; return { items: j.items || [], outfits: j.outfits || [] }; } catch (e) { return { items: [], outfits: [] }; } };
+  const save = w => ls.setItem(KEY(), JSON.stringify(w));
+  const okey = o => Pictures.outfitKey(PS().faceKey(U.card()), o.desc);
+  const lookOf = o => (o.pic && PS().get(o.pic)) || PS().all().find(p => p.kind === 'look' && p.key === okey(o)) || null;
+  const reserved = () => { const c = U.card(), r = [{ id: 'usual', name: 'Usual', desc: c.appearance || '', reserved: true }]; if (Pictures.explicitOk(st())) r.push({ id: 'naked', name: 'Naked', desc: 'nothing, completely naked', reserved: true }); return r; };
+  const all = w => reserved().concat(w.outfits);
+  const wearNow = () => PS().wearNow() || U.card().appearance || '';
+  const say = (t, bad) => U.say(t, bad);
+  let tab = 'outfits', sel = null, selItem = null, picked = new Set(), msg = '', ask = '', fileMode = null;
+
+  // a new picture of her in some clothes becomes a slot by itself (one slot per combination)
+  U.onLook = p => {
+    const w = load(); if (all(w).some(o => okey(o) === p.key)) return;
+    w.outfits.push({ id: uid(), name: 'Look ' + (w.outfits.length + 1), desc: p.wear, pic: p.id, drawn: p.wear });
+    while (w.outfits.length > MAXO) { const i = w.outfits.findIndex(o => !o.fav && !o.lock); if (i < 0) break; w.outfits.splice(i, 1); }
+    save(w);
+  };
+
+  const readFile = f => new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); });
+  // a vision model names the clothes in a picture: { name, cat, desc }
+  async function see(src, forRender) {
+    const s = st(); if (s.provider === 'openrouter' && !U.getKey()) throw new Error('Add your OpenRouter key in Settings first.');
+    if (!Core.canSpend(ls, s)) throw new Error('Daily spending limit reached.');
+    const small = await U.shrink(src, Pictures.EYES.side, 0.8);
+    const r = await U.llm().complete([{ role: 'system', content: Pictures.clothesPrompt() }, { role: 'user', content: [{ type: 'text', text: 'The picture:' }, { type: 'image_url', image_url: { url: small } }] }],
+      { maxTokens: 220, temperature: 0.2, model: s.provider === 'openrouter' ? (s.eyesModel || Pictures.EYES.model) : undefined });
+    Core.addSpend(ls, r.cost, 'eyes');
+    const e = Pictures.parseClothes(r.text);
+    if (!e) throw new Error('The clothes could not be read from that picture.' + (s.provider === 'openrouter' ? ' Try again, or pick another vision model in Picture settings.' : ' The model on your PC may not see pictures.'));
+    if (e.explicit && !s.adult) throw new Error('That picture is 18+: turn 18+ on in Settings.');
+    return e;
+  }
+
+  // ---------- actions ----------
+  function wear(o) {
+    if (Pictures.nudity(o.desc) && !Pictures.explicitOk(st())) { msg = 'That look needs 18+ on and a picture model on your PC.'; return render(true); }
+    ls.setItem(U.wearKey(), o.id === 'usual' ? '' : o.desc);
+    msg = 'She now wears: ' + o.name + '.'; render(true);
+  }
+  async function draw(o) {
+    const c = U.card(), s = st(), why = PS().check(true); if (why) return say(why, true);
+    const ref = PS().refOf(c); if (!ref) return say('Make her face first (Faces and looks).', true);
+    const d = Pictures.outfitDraft(c, o.desc, { explicit: Pictures.explicitOk(s) }); if (!d.ok) return say(d.why, true);
+    if (PS().busy()) return say('Another picture is being drawn.', true);
+    const w = load(), items = (o.items || []).map(id => w.items.find(i => i.id === id)).filter(i => i && i.pic).slice(0, 2);
+    const prompt = d.prompt + (items.length ? ' Also wear the garments shown in the additional reference pictures (image 2' + (items.length > 1 ? ', image 3' : '') + ').' : '');
+    say('Drawing… this can take a while.');
+    let err = '';
+    await PS().run(async () => {
+      try {
+        const r = await PS().draw(prompt, [ref].concat(items.map(i => i.pic)), undefined, { nude: d.nude });
+        const p = { id: PS().uid(), card: c.id, kind: 'look', src: r.src, key: okey(o), wear: o.desc, t: Date.now() }; await PS().add(p);
+        const w2 = load(), o2 = w2.outfits.find(x => x.id === o.id); if (o2) { o2.pic = p.id; o2.drawn = o.desc; save(w2); } else U.onLook(p);
+      } catch (e) { err = e.message; }
+    });
+    msg = err || 'Done.'; render(true, err);
+  }
+  async function fromFile(file) {
+    if (!file || !fileMode) return; const m = fileMode; fileMode = null;
+    if (!/^image\//.test(file.type)) return say('This file is not a picture.', true);
+    say('Reading the picture…');
+    try {
+      const src = await readFile(file), e = await see(src), w = load();
+      if (m.kind === 'new') { const it = { id: uid(), name: e.name || 'Item', cat: e.cat, desc: e.desc, pic: await U.shrink(src, 512, 0.8) }; w.items.push(it); save(w); selItem = it.id; msg = 'Added from the picture.'; }
+      else if (m.kind === 'item') { const it = w.items.find(i => i.id === m.id); if (it) { Object.assign(it, { name: it.name || e.name, cat: e.cat, desc: e.desc, pic: await U.shrink(src, 512, 0.8) }); if (!it.name) it.name = e.name; save(w); } msg = 'Filled from the picture.'; }
+      else if (m.kind === 'outfit') { const o = w.outfits.find(x => x.id === m.id); if (o) { o.desc = e.desc; if (/^Look \d+$/.test(o.name) && e.name) o.name = e.name; save(w); } msg = 'Description taken from the picture. Draw her in it when you like.'; }
+    } catch (e) { msg = e.message; return render(true, true); }
+    render(true);
+  }
+  async function describeRender(o) {
+    const l = lookOf(o); if (!l) return say('There is no picture yet.', true);
+    if (Pictures.nudity(o.desc) && st().provider === 'openrouter') return say('Her chat model is in the cloud: nude pictures are not sent there.', true);
+    say('Reading her picture…');
+    try { const e = await see(l.src), w = load(), o2 = w.outfits.find(x => x.id === o.id); if (o2) { o2.desc = e.desc; o2.drawn = e.desc; o2.pic = l.id; save(w); } msg = 'Description taken from the picture.'; }
+    catch (e) { msg = e.message; return render(true, true); }
+    render(true);
+  }
+
+  // ---------- screens ----------
+  const thumb = (src, extra) => src ? `<img loading="lazy" decoding="async" src="${src}" alt="" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;display:block;${extra || ''}">`
+    : `<div style="width:100%;aspect-ratio:2/3;border-radius:10px;border:1px dashed #6d5a8a;display:flex;align-items:center;justify-content:center;color:#8a7da8;font-size:12px;${extra || ''}">no picture</div>`;
+  function head(back) {
+    return `<div class="btns"><button id="x">← ${back ? 'Back' : 'Close'}</button></div><h3>Wardrobe</h3><div class="msgline" id="say">${esc(msg)}</div>`;
+  }
+  function render(keepMsg, bad) {
+    const w = load(); if (!keepMsg) msg = '';
+    let html;
+    if (sel) html = outfitView(w, all(w).find(o => o.id === sel));
+    else if (selItem) html = itemView(w, w.items.find(i => i.id === selItem));
+    else html = listView(w);
+    U.sheet(html + '<input type="file" id="w-file" accept="image/*" hidden>');
+    if (bad) say(msg, true); else if (msg) say(msg);
+    wire(w);
+  }
+  function listView(w) {
+    const outs = all(w), now = wearNow(), c = U.card();
+    const body = tab === 'outfits'
+      ? `<p class="hint">Every new picture of her in new clothes becomes a slot here. Tap a slot to wear it, draw it or edit it.</p>
+         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">${outs.map(o => { const l = lookOf(o), on = o.desc === now || (o.id === 'usual' && !PS().wearNow());
+           return `<div data-o="${o.id}" style="cursor:pointer">${thumb(l && l.src, on ? 'outline:2px solid #e0a96d;' : '')}<div class="hint" style="margin-top:2px">${esc(o.name)}${o.fav ? ' ★' : ''}${o.lock ? ' 🔒' : ''}${o.reserved ? ' ·' : ''}</div></div>`; }).join('')}</div>
+         <div class="btns"><button id="w-new-o">+ Empty slot</button></div><p class="hint">${w.outfits.length}/${MAXO} slots</p>`
+      : `<p class="hint">Garments you keep. Tick some and make an outfit from them. A garment with a picture is shown to the picture model as a reference.</p>
+         ${w.items.map(i => `<div style="display:flex;gap:8px;align-items:center;margin:6px 0;border-bottom:1px solid #2a2340;padding-bottom:6px"><input type="checkbox" data-pick="${i.id}" ${picked.has(i.id) ? 'checked' : ''}>
+           <div data-i="${i.id}" style="display:flex;gap:8px;align-items:center;flex:1;cursor:pointer">${i.pic ? `<img src="${i.pic}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:8px">` : ''}<div><b>${esc(i.name)}</b> <span class="hint">${esc(i.cat)}</span><div class="hint">${esc(i.desc)}</div></div></div></div>`).join('') || '<p class="hint">No garments yet.</p>'}
+         <div class="btns"><button id="w-new-i">+ New item</button><button id="w-pic-i">+ From a picture</button><button class="pri" id="w-mix" ${picked.size ? '' : 'disabled'}>Make an outfit from ${picked.size} selected</button></div>`;
+    return head() + `<p class="hint">${esc(c.name)} wears now: <b>${esc(now || '—')}</b></p><div class="btns"><button data-tab="outfits" class="${tab === 'outfits' ? 'pri' : ''}">Outfits</button><button data-tab="items" class="${tab === 'items' ? 'pri' : ''}">Items</button></div>` + body;
+  }
+  function outfitView(w, o) {
+    if (!o) { sel = null; return listView(w); }
+    const l = lookOf(o), stale = l && o.drawn && o.drawn !== o.desc, ex = Pictures.explicitOk(st());
+    return head(true) + `<div style="max-width:260px;margin:0 auto">${thumb(l && l.src)}</div>${stale ? '<p class="hint">The description changed since this picture: draw her again.</p>' : ''}
+      <label class="f">Name</label><input id="o-name" value="${esc(o.name)}" ${o.reserved ? 'disabled' : ''}>
+      <label class="f">What she wears</label><textarea id="o-desc" rows="3" ${o.reserved ? 'disabled' : ''}>${esc(o.desc)}</textarea>
+      <div class="btns"><button class="pri" data-oa="wear">Wear now</button><button data-oa="draw">${l ? 'Draw again' : 'Draw her in this'}</button></div>
+      ${o.reserved ? '' : `<div class="btns"><button data-oa="save">Save text</button><button data-oa="file">From a picture…</button><button data-oa="render" ${l ? '' : 'disabled'}>Text from her picture</button></div>
+      <div class="btns"><button data-oa="fav">${o.fav ? '★ Favourite' : '☆ Favourite'}</button><button data-oa="lock">${o.lock ? '🔒 Locked' : '🔓 Lock'}</button><button data-oa="del">${ask === o.id ? 'Tap again to delete' : '🗑 Delete'}</button></div>`}
+      ${o.id === 'naked' && !ex ? '<p class="hint">Needs 18+ and a picture model on your PC.</p>' : ''}`;
+  }
+  function itemView(w, i) {
+    if (!i) { selItem = null; return listView(w); }
+    return head(true) + (i.pic ? `<div style="max-width:200px;margin:0 auto"><img src="${i.pic}" alt="" style="width:100%;border-radius:10px"></div>` : '') +
+      `<label class="f">Name</label><input id="i-name" value="${esc(i.name)}">
+      <label class="f">Category</label><select id="i-cat">${Pictures.CATS.map(c => `<option ${c === i.cat ? 'selected' : ''}>${c}</option>`).join('')}</select>
+      <label class="f">Description</label><textarea id="i-desc" rows="3">${esc(i.desc)}</textarea>
+      <div class="btns"><button class="pri" data-ia="save">Save</button><button data-ia="file">From a picture…</button><button data-ia="del">${ask === i.id ? 'Tap again to delete' : '🗑 Delete'}</button></div>`;
+  }
+  function wire(w) {
+    const box = $('sheetbox'); $('x').onclick = () => { if (sel || selItem) { sel = selItem = null; ask = ''; render(); } else U.closeSheet(); };
+    $('w-file').onchange = e => { fromFile(e.target.files[0]); e.target.value = ''; };
+    box.onclick = async e => {
+      const t = e.target.closest('button, [data-o], [data-i], [data-pick]'); if (!t) return; const d = t.dataset;
+      if (d.pick) { t.checked ? picked.add(d.pick) : picked.delete(d.pick); return render(true); }
+      if (d.tab) { tab = d.tab; return render(); }
+      if (d.o) { sel = d.o; ask = ''; return render(); }
+      if (d.i) { selItem = d.i; ask = ''; return render(); }
+      const ww = load();
+      if (t.id === 'w-new-o') { const o = { id: uid(), name: 'Slot ' + (ww.outfits.length + 1), desc: 'a simple outfit' }; ww.outfits.push(o); save(ww); sel = o.id; return render(); }
+      if (t.id === 'w-new-i') { const i = { id: uid(), name: 'New item', cat: 'top', desc: '' }; ww.items.push(i); save(ww); selItem = i.id; return render(); }
+      if (t.id === 'w-pic-i') { fileMode = { kind: 'new' }; return $('w-file').click(); }
+      if (t.id === 'w-mix') {
+        const its = ww.items.filter(i => picked.has(i.id)); if (!its.length) return;
+        const o = { id: uid(), name: 'Mix ' + (ww.outfits.length + 1), desc: its.map(i => i.desc || i.name).join('; '), items: its.map(i => i.id) };
+        ww.outfits.push(o); save(ww); picked.clear(); sel = o.id; tab = 'outfits'; return render();
+      }
+      if (d.oa) {
+        const o = all(ww).find(x => x.id === sel), real = ww.outfits.find(x => x.id === sel);
+        if (d.oa === 'wear') return wear(o);
+        if (d.oa === 'draw') { if (real) { const n = $('o-desc').value.trim(), nm = $('o-name').value.trim(); if (n) real.desc = n; if (nm) real.name = nm; save(ww); o.desc = real.desc; } return draw(o); }
+        if (d.oa === 'file') { fileMode = { kind: 'outfit', id: sel }; return $('w-file').click(); }
+        if (d.oa === 'render') return describeRender(o);
+        if (!real) return;
+        if (d.oa === 'save') { const n = $('o-desc').value.trim(), nm = $('o-name').value.trim(); if (!n || !Core.checkText(n).ok) { msg = 'That text is empty or not allowed.'; return render(true, true); } real.desc = n; if (nm) real.name = nm; save(ww); msg = 'Saved.'; return render(true); }
+        if (d.oa === 'fav') { real.fav = !real.fav; save(ww); return render(true); }
+        if (d.oa === 'lock') { real.lock = !real.lock; save(ww); return render(true); }
+        if (d.oa === 'del') { if (real.lock) { msg = 'It is locked.'; return render(true, true); } if (ask !== sel) { ask = sel; return render(true); } ww.outfits = ww.outfits.filter(x => x.id !== sel); save(ww); sel = null; ask = ''; return render(); }
+      }
+      if (d.ia) {
+        const i = ww.items.find(x => x.id === selItem); if (!i) return;
+        if (d.ia === 'file') { fileMode = { kind: 'item', id: i.id }; return $('w-file').click(); }
+        if (d.ia === 'save') { const n = $('i-desc').value.trim(); if (!Core.checkText(n).ok || Core.checkText($('i-name').value).ok === false) { msg = 'That text is not allowed.'; return render(true, true); } Object.assign(i, { name: $('i-name').value.trim() || 'Item', cat: $('i-cat').value, desc: n }); save(ww); msg = 'Saved.'; return render(true); }
+        if (d.ia === 'del') { if (ask !== i.id) { ask = i.id; return render(true); } ww.items = ww.items.filter(x => x.id !== i.id); ww.outfits.forEach(o => { if (o.items) o.items = o.items.filter(id => id !== i.id); }); save(ww); picked.delete(i.id); selItem = null; ask = ''; return render(); }
+      }
+    };
+  }
+  $('bwar').onclick = () => { sel = selItem = null; ask = ''; picked.clear(); render(); };
+})();

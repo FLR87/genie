@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.7.1';
+const BUILD = '0.8.0';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -141,9 +141,9 @@ const LANG_PURE = {
   Russian: ', only: correct Russian in every word, the actions in *asterisks* too. Never mix in Ukrainian.',
   English: ', only, the actions in *asterisks* too.',
 };
-function tailText(c, st, msgs, now, memText) {
+function tailText(c, st, msgs, now, memText, wear) {
   const d = now ? new Date(now) : new Date();
-  const lines = [memText || '', MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, (LENGTHS[st.length] || LENGTHS.auto).line,
+  const lines = [memText || '', wear ? `Right now you are wearing: ${String(wear).slice(0, 400)}. Stay consistent with it until you change clothes.` : '', MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, (LENGTHS[st.length] || LENGTHS.auto).line,
     st.adult ? 'Adult content (18+): ON. Explicit content between adults is allowed in Companion, Roleplay and Story when the moment calls for it. The hard limits still hold.'
       : 'Adult content (18+): OFF. Keep it tender; let intimacy fade to black. Nothing explicit.',
     st.autoSelfie && st.autoSelfie !== 'off' ? `Selfies: allowed, ${st.autoSelfie === 'sometimes' ? 'now and then' : 'rarely'}, only when it truly fits.` : 'Selfies: not allowed now; do not use [selfie:].',
@@ -168,7 +168,7 @@ function buildMessages(c, st, history, opt = {}) {
   h = h.reduce((a, m) => { const l = a[a.length - 1]; if (l && l.role === m.role) l.content += '\n\n' + m.content; else a.push(Object.assign({}, m)); return a; }, []);
   while (h.length && h[0].role === 'assistant') h.shift();
   if (!h.length || h[h.length - 1].role === 'assistant') h.push({ role: 'user', content: opt.userLine || GOON_LINE });
-  const tail = tailText(c, st, history, opt.now, opt.memText);
+  const tail = tailText(c, st, history, opt.now, opt.memText, opt.wear);
   const last = h[h.length - 1];
   h[h.length - 1] = { role: 'user', content: last.content + '\n\n[Note for you, not part of his message:\n' + tail + ']' };
   return [{ role: 'system', content: opening(c, st.userName) }].concat(h);
@@ -435,14 +435,14 @@ async function cleanUkrainian(llm, text, signal) {
   const t = String(r.text || '').trim();
   return t && t.length > text.length * 0.5 && t.length < text.length * 2 && !russianLeak(t) && checkText(t).ok ? { text: t, cost: r.cost || 0 } : { text: '', cost: r.cost || 0 };
 }
-async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, now, prep }) {
+async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, now, prep, wear }) {
   let hist = msgs.slice();
   const lastMsg = hist[hist.length - 1];
   if (mode === 'regen' && lastMsg && lastMsg.role === 'assistant') hist.pop();
   const lastUser = lastOf(hist, 'user');
   if (lastUser && (mode === 'send') && !checkText(textOf(lastUser)).ok) return { text: blockedLine(), cost: 0, blocked: true };
   if (prep) hist = prep.history;
-  const messages = buildMessages(card, st, hist, { now, memText: prep && prep.memText, contextChars: prep && prep.contextChars, minHistory: prep && prep.minHistory, userLine: mode === 'open' ? OPEN_LINE : undefined });
+  const messages = buildMessages(card, st, hist, { now, wear, memText: prep && prep.memText, contextChars: prep && prep.contextChars, minHistory: prep && prep.minHistory, userLine: mode === 'open' ? OPEN_LINE : undefined });
   const opt = { maxTokens: (LENGTHS[st.length] || LENGTHS.auto).tokens, onToken: st.stream === false ? null : onToken, signal, model: st.adult && st.sceneModel && st.provider === 'openrouter' ? st.sceneModel : undefined };
   const res = await llm.complete(messages, opt);
   const pw = parseTags(parseReply(res.text, card.name));

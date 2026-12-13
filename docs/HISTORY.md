@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.8.0 — Wardrobe
+Owner's design: items and outfit slots, reserved Usual / Naked, 18+ only permits, the state of her clothes decides nudity. Layers, her initiative and «She chooses» follow in 0.9.
+
 ## 0.7.1 — Picture queue in the chat
 Owner: leaving the photo menu or locking the phone lost the picture. Now a placeholder message (`m.pending`) is added at once (as in SpaceDream), saved with the chat, resumed on load (`U.resumePending`), retried with a button. Tests: ui.photo covers the placeholder and the retry after reload.
 
