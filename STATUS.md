@@ -1,6 +1,6 @@
 # STATUS — Genie
 
-Build: **0.5.0** (stage 0.5 «Polish»; all stages of the spec are built).
+Build: **0.6.0** (explicit pictures on top of the finished spec 0.1–0.5).
 
 ## Done
 - Repo skeleton: `build.js` (dist/genie.html + site/), CI as before, tests.
@@ -18,8 +18,10 @@ Build: **0.5.0** (stage 0.5 «Polish»; all stages of the spec are built).
 
 - 0.5.0: several characters (tap her name in the header: Talk / Duplicate / New / delete; each has its own chat, memory, pictures, wear), Kindroid paste import in the character editor (`parseKindroidText`), PWA (manifest, icons, service worker with network-first cache; only on the Pages site). Tests: 57 core, browser `tests/ui.chat.js` (incl. cards).
 
+- 0.6.0: explicit (18+) pictures. `Pictures.explicitOk(st)` = 18+ on AND picProvider comfy / kobold (never OpenRouter). Photo sheet gets a Dressed / Explicit (18+) switch (only then); explicit = naked, ComfyUI anatomy LoRAs and the negative prompt without «nudity» are used (plumbing from SpaceDream). Auto-selfie may be explicit only under the same rule. Pose idea may be intimate. Hard bans and adult-age checks unchanged. Outfit / face pictures stay ordinary clothing.
+
 ## Next
-Nothing planned. First thing: play with a real OpenRouter key and a real ComfyUI and fix what shows up («small fixes from the owner's play»). Ideas that need approval: explicit (18+) pictures (plumbing unused in `pictures.js`), voice, interface languages (see `docs/IDEAS.md`).
+Nothing planned. First thing: play with a real OpenRouter key and a real ComfyUI and fix what shows up («small fixes from the owner's play»). Ideas that need approval: voice, interface languages (see `docs/IDEAS.md`).
 
 ## Known issues
 - Default OpenRouter model `deepseek/deepseek-v4-flash` ($0.09/$0.18 per 1M, checked 2026-12-13): not tried with a real key yet.
@@ -29,6 +31,6 @@ Nothing planned. First thing: play with a real OpenRouter key and a real ComfyUI
 - Outfit pictures are drawn on request (button in the picture view); the `[wear:]` tag only sets the text, no automatic drawing yet.
 - Bubble is a simple port (drag + snap + tap), not SpaceDream's peek / ghost behaviour. Face crop for the bubble is a fixed top-of-picture square.
 - Picture code is tested on mocks only (no real OpenRouter / ComfyUI / KoboldCpp yet).
-- Photo / selfie / eyes are tested on mocks only. Pair photo and selfie refuse sexual words (no explicit pictures yet). Export files hold chat messages but not picture data (a picture message then shows «not on this device»).
+- Photo / selfie / eyes are tested on mocks only. Pair photo and selfie refuse sexual words unless explicit pictures are allowed (18+ and a local provider); explicit is untried on a real ComfyUI / KoboldCpp. Export files hold chat messages but not picture data (a picture message then shows «not on this device»).
 - A duplicate of Jin has no built-in avatar (the built-in face belongs to id `jin`); make its face in Faces and looks. Deleting a character wipes its chat, memory and pictures from this device.
 - PWA install and offline use not tried on a phone yet.

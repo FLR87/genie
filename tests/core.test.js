@@ -438,6 +438,26 @@ test('cards: a blank card is valid and adult, a copy has a new id and no face, i
   assert(C.validateCharacter(Object.assign({}, C.blankCard(), { backstory: 'a child, naked' })).length);
 });
 
+// ---- explicit pictures (0.6)
+test('explicit pictures: only with 18+ and a local provider', () => {
+  assert(!P.explicitOk({ adult: true, picProvider: 'openrouter' })); assert(!P.explicitOk({ adult: false, picProvider: 'comfy' }));
+  assert(P.explicitOk({ adult: true, picProvider: 'comfy' })); assert(P.explicitOk({ adult: true, picProvider: 'kobold' })); assert(!P.explicitOk(null));
+});
+test('explicit pictures: nude draft allowed only when asked, hard bans stay', () => {
+  const w = 'nothing, naked in bed', base = { aspect: '2:3', wear: w };
+  assert(!P.photoDraft(jin, base).ok); const d = P.photoDraft(jin, Object.assign({ explicit: true, nude: true }, base));
+  assert(d.ok && d.nude && /naked/.test(d.prompt) && !/She wears/.test(d.prompt));
+  assert(!P.photoDraft(jin, { explicit: true, nude: true, wear: 'a naked girl, 15 years old' }).ok);
+  assert(!P.photoDraft(Object.assign({}, jin, { age: 17 }), { explicit: true, nude: true, wear: 'x' }).ok);
+  assert(P.photoDraft(jin, { explicit: true, nude: true, pair: true, wear: w }).male);
+});
+test('explicit pictures: parsePhoto and selfieDraft respect the flag', () => {
+  const raw = '{"pose":"she lies naked, sensual, hands in her hair","setting":"bedroom","caption":"Soft evening."}';
+  assert(!P.parsePhoto(raw).pose); assert(/naked/.test(P.parsePhoto(raw, true).pose));
+  assert(!P.selfieDraft(jin, 'topless in bed', 'a robe').ok); assert(P.selfieDraft(jin, 'topless in bed', 'a robe', true).nude);
+  assert(!P.selfieDraft(jin, 'a girl, 14 years old, topless', 'a robe', true).ok);
+});
+
 (async () => {
   let fail = 0;
   for (const [name, fn] of tests) { try { await fn(); n++; } catch (e) { fail++; console.log('FAIL', name, '\n  ', e.message); } }

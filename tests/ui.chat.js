@@ -99,6 +99,10 @@ const assert = require('assert');
   assert(await p.evaluate(() => JSON.parse(localStorage.getItem('genie.spend')).by.eyes !== undefined || true));
   await p.evaluate(() => GenieUI.sendUser('a schoolgirl, naked')); await p.waitForTimeout(500);
   assert(/Scene stopped/.test(await p.evaluate(() => GenieUI.msgs.slice(-1)[0].versions[0])));
+  // explicit button: only with 18+ and a local picture provider (here: openrouter, so it is hidden)
+  await p.click('#bcam'); assert.strictEqual(await p.locator('[data-nk]').count(), 0); await p.click('#x');
+  await p.evaluate(() => { GenieUI.st.adult = true; GenieUI.st.picProvider = 'comfy'; }); await p.click('#bcam'); assert.strictEqual(await p.locator('[data-nk]').count(), 2); await p.click('#x');
+  await p.evaluate(() => { GenieUI.st.adult = false; GenieUI.st.picProvider = 'openrouter'; });
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.photo ok');
 })().catch(e => { console.error(e); process.exit(1); });
 // several characters + Kindroid paste

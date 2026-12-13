@@ -39,9 +39,9 @@
     if (needRef && !Pictures.takesRef(st)) return 'This picture model takes no reference picture, so it cannot keep her face in new clothes.';
     return '';
   }
-  async function draw(prompt, refs, seed) {
+  async function draw(prompt, refs, seed, extra) {
     const P = Pictures.provider(U.st);
-    const r = await P.draw({ prompt, refs, seed, aspect: '2:3', onQueued: id => { if (job) job.comfyId = id; } }, keys());
+    const r = await P.draw({ prompt, refs, seed, aspect: (extra && extra.aspect) || '2:3', nude: !!(extra && extra.nude && Pictures.explicitOk(U.st)), male: !!(extra && extra.male), solo: !extra || extra.solo !== false, onQueued: id => { if (job) job.comfyId = id; } }, keys());
     if (r.cost) Core.addSpend(ls, r.cost, 'picture'); else if (P.paid) Core.addSpend(ls, 0.02, 'picture');
     return r;
   }

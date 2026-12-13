@@ -20,7 +20,7 @@
   const llm = () => Core.makeLLM(U.st, { key: U.getKey(), token: U.ls.getItem('genie.localtoken') || '' });
 
   // ---------- 📷 photo of the moment ----------
-  let aspect = '2:3', pair = false;
+  let aspect = '2:3', pair = false, naked = false;
   function photoSheet(msg) {
     const st = U.st, gal = PS().all().filter(p => p.kind === 'photo' || p.kind === 'selfie').slice().reverse();
     const cost = st.picProvider === 'openrouter' ? 'About $0.02 for the picture' : st.picProvider === 'off' || !st.picProvider ? 'Pictures are off: pick a provider in Picture settings' : 'Free, on your PC';
@@ -29,6 +29,7 @@
       <label class="f">Size</label><div class="btns">${[['1:1', 'Square'], ['2:3', 'Tall'], ['3:2', 'Wide']].map(([v, l]) => `<button data-as="${v}" class="${aspect === v ? 'pri' : ''}">${l}</button>`).join('')}</div>
       <label class="f">Who is in it</label><div class="btns"><button data-pr="0" class="${pair ? '' : 'pri'}">Solo</button><button data-pr="1" class="${pair ? 'pri' : ''}">The two of us</button></div>
       ${pair ? `<p class="hint">Your look comes from Picture settings → Your appearance${st.userLooks ? '' : ' (empty: a plain default)'}.</p>` : ''}
+      ${Pictures.explicitOk(st) ? `<label class="f">Adult</label><div class="btns"><button data-nk="0" class="${naked ? '' : 'pri'}">Dressed</button><button data-nk="1" class="${naked ? 'pri' : ''}">Explicit (18+)</button></div><p class="hint">Drawn on your PC only. Adults only; the hard bans always apply.</p>` : ''}
       <p class="hint">${cost}${pair || st.provider === 'openrouter' ? '; the idea for the pose is one short chat call' : ''}.</p>
       <div class="msgline" id="say">${esc(msg || '')}</div>
       <div class="btns"><button class="pri" id="ph-go">Take the photo</button><button id="ph-cancel" hidden>Cancel</button></div>
@@ -36,7 +37,7 @@
     $('x').onclick = U.closeSheet;
     const box = $('sheetbox');
     box.onclick = async e => { const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
-      if (d.as) { aspect = d.as; photoSheet(); } if (d.pr) { pair = d.pr === '1'; photoSheet(); }
+      if (d.as) { aspect = d.as; photoSheet(); } if (d.pr) { pair = d.pr === '1'; photoSheet(); } if (d.nk) { naked = d.nk === '1'; photoSheet(); }
       if (d.rm) { await PS().remove(d.rm); photoSheet(); } };
     $('ph-go').onclick = take;
   }
@@ -45,6 +46,7 @@
     const why = PS().check(true); if (why) return say(why, true);
     if (st.provider === 'openrouter' && !Core.canSpend(ls, st)) return say('Daily spending limit reached.', true);
     const ref = PS().refOf(c); if (!ref) return say('Make her face first (Faces and looks).', true);
+    const ex = naked && Pictures.explicitOk(st);
     $('ph-go').disabled = true; $('ph-cancel').hidden = false;
     let err = '';
     await PS().run(async job => {
@@ -53,14 +55,14 @@
         let ask = { pose: '', setting: '', caption: '' };
         {
           say('Thinking of the pose…');
-          try { const r = await llm().complete(Pictures.photoAsk(c, lines(), { pair, lang: Core.REPLY_LANG[st.replyLang] || '', when: new Date().toString().slice(0, 21) }), { maxTokens: 260, temperature: 0.8 });
-            Core.addSpend(ls, r.cost, 'picture'); ask = Pictures.parsePhoto(r.text) || ask; } catch (e) { /* defaults */ }
+          try { const r = await llm().complete(Pictures.photoAsk(c, lines(), { pair, explicit: ex, lang: Core.REPLY_LANG[st.replyLang] || '', when: new Date().toString().slice(0, 21) }), { maxTokens: 260, temperature: 0.8 });
+            Core.addSpend(ls, r.cost, 'picture'); ask = Pictures.parsePhoto(r.text, ex) || ask; } catch (e) { /* defaults */ }
         }
-        const d = Pictures.photoDraft(c, { aspect, pair, pose: ask.pose, setting: ask.setting, wear: PS().wearNow() || c.appearance, hour: new Date().getHours(), userSex: st.userSex, userLooks: st.userLooks });
+        const d = Pictures.photoDraft(c, { aspect, pair, explicit: ex, nude: ex, pose: ask.pose, setting: ask.setting, wear: PS().wearNow() || c.appearance, hour: new Date().getHours(), userSex: st.userSex, userLooks: st.userLooks });
         if (!d.ok) { err = d.why; return; }
         if (job.cancelled) return;
         say('Drawing… this can take a while.');
-        const r = await PS().draw(d.prompt, [ref]);
+        const r = await PS().draw(d.prompt, [ref], undefined, Object.assign({}, d, { aspect }));
         if (job.cancelled) return;
         const p = { id: PS().uid(), card: c.id, kind: 'photo', src: await shrink(r.src, 1280, 0.9), caption: ask.caption, aspect, pair, t: Date.now() };
         p.thumb = await shrink(p.src, 360, 0.8); await PS().add(p);
@@ -75,11 +77,11 @@
   U.onSelfie = async scene => {
     const st = U.st, c = U.card();
     if (selfieBusy || PS().busy() || !Pictures.selfieAllowed(ls, st) || PS().check(true) || !PS().refOf(c)) return;
-    const d = Pictures.selfieDraft(c, scene, PS().wearNow() || c.appearance); if (!d.ok) return;
+    const d = Pictures.selfieDraft(c, scene, PS().wearNow() || c.appearance, Pictures.explicitOk(st)); if (!d.ok) return;
     selfieBusy = true; Pictures.selfieNote(ls);
     try {
       U.note('📷 ' + c.name + ' is taking a selfie…');
-      const r = await PS().draw(d.prompt, [PS().refOf(c)]);
+      const r = await PS().draw(d.prompt, [PS().refOf(c)], undefined, d);
       const p = { id: PS().uid(), card: c.id, kind: 'selfie', src: await shrink(r.src, 1280, 0.9), caption: scene, t: Date.now() };
       p.thumb = await shrink(p.src, 360, 0.8); await PS().add(p);
       const m = Core.newMsg('assistant', '📷 ' + scene); m.pic = p.id; U.addMsg(m); U.renderAll();

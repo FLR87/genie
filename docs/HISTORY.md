@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.6.0 — Explicit pictures
+Approved by the owner. `explicitOk` gate (18+ and local provider), `photoDraft` / `selfieDraft` / `parsePhoto` / `photoAsk` take an explicit flag, `provider.draw` passes nude / anatomy / male / solo to ComfyUI and nude to KoboldCpp; photo sheet switch. Tests: 60 core, ui.photo covers the switch.
+
 ## 0.5.0 — Polish
 Several characters (list, New, Duplicate, delete with full wipe), Kindroid paste (`parseKindroidText` ported), PWA manifest + icons + service worker written by `build.js`.
 
