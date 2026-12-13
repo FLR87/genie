@@ -1,0 +1,186 @@
+/* Genie pictures UI: avatar bubble, picture view, faces (4 variants, pick, archive, export / import), outfit pictures, picture settings. */
+(function () {
+  'use strict';
+  const U = window.GenieUI, { $, esc, ls } = U;
+  const say = (t, bad) => U.say(t, bad);
+  const day = () => new Date().toISOString().slice(0, 10);
+
+  // ---------- storage: IndexedDB `genie-pictures`, store `pics` { id, card, kind: face | variant | look, src, thumb?, key?, wear?, t } ----------
+  let dbp = null;
+  const db = () => dbp || (dbp = new Promise(res => { try { const r = indexedDB.open('genie-pictures', 1); r.onupgradeneeded = () => r.result.createObjectStore('pics', { keyPath: 'id' }).createIndex('card', 'card'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } }));
+  const tx = (mode, fn) => db().then(d => d && new Promise(res => { const t = d.transaction('pics', mode); const r = fn(t.objectStore('pics')); t.oncomplete = () => res(r && r.result !== undefined ? r.result : true); t.onerror = () => res(null); }));
+  const put = p => tx('readwrite', s => s.put(p)), del = id => tx('readwrite', s => s.delete(id));
+  let pics = [];
+  const load = () => tx('readonly', s => s.index('card').getAll(U.card().id)).then(r => { pics = (r || []).sort((a, b) => a.t - b.t); });
+  const uid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const faces = () => pics.filter(p => p.kind === 'face');
+  const faceOf = c => (c.faceId && pics.find(p => p.id === c.faceId)) || null;
+  const builtin = c => (c.id === 'jin' && typeof AVATAR_JIN !== 'undefined') ? AVATAR_JIN : null;
+  const refOf = c => { const f = faceOf(c); return f ? f.src : (builtin(c) ? builtin(c).ref : null); };
+  const wearNow = () => ls.getItem(U.wearKey()) || '';
+  const setWear = w => ls.setItem(U.wearKey(), w);
+  const faceKey = c => c.faceId || 'builtin';
+
+  async function crop(src) {   // a square of her face from a full-length picture
+    return new Promise(ok => { const im = new Image(); im.onload = () => { try {
+      const w = im.width, h = im.height, size = Math.round(Math.min(w * 0.5, h * 0.3)), cv = document.createElement('canvas'); cv.width = cv.height = 256;
+      cv.getContext('2d').drawImage(im, Math.round((w - size) / 2), Math.round(h * 0.015), size, size, 0, 0, 256, 256); ok(cv.toDataURL('image/jpeg', 0.85));
+    } catch (e) { ok(src); } }; im.onerror = () => ok(src); im.src = src; });
+  }
+
+  // ---------- generating ----------
+  const keys = () => ({ key: U.getKey() });
+  let job = null;   // { cancelled, comfyId }
+  function check(needRef) {
+    const st = U.st;
+    if (!st.picProvider || st.picProvider === 'off') return 'Pictures are off. Pick a provider in Picture settings.';
+    if (st.picProvider === 'openrouter' && !U.getKey()) return 'Add your OpenRouter key in Settings first.';
+    if (!Core.canSpendPic(ls, st)) return 'Daily spending limit reached. Raise it in Settings.';
+    if (needRef && !Pictures.takesRef(st)) return 'This picture model takes no reference picture, so it cannot keep her face in new clothes.';
+    return '';
+  }
+  async function draw(prompt, refs, seed) {
+    const P = Pictures.provider(U.st);
+    const r = await P.draw({ prompt, refs, seed, aspect: '2:3', onQueued: id => { if (job) job.comfyId = id; } }, keys());
+    if (r.cost) Core.addSpend(ls, r.cost, 'picture'); else if (P.paid) Core.addSpend(ls, 0.02, 'picture');
+    return r;
+  }
+  const cancel = async () => { if (!job) return; job.cancelled = true; if (job.comfyId) { try { await Pictures.comfyCancel(U.st.comfyUrl, job.comfyId); } catch (e) {} } };
+
+  // ---------- the bubble ----------
+  let bub = null;
+  function bubble() {
+    if (!bub) {
+      bub = document.createElement('div'); bub.id = 'bubble'; document.body.appendChild(bub);
+      Object.assign(bub.style, { position: 'fixed', width: '58px', height: '58px', zIndex: 4, touchAction: 'none', userSelect: 'none', borderRadius: '14px', overflow: 'hidden', boxShadow: '0 2px 10px #0009', border: '2px solid #e0a96d', background: '#271f38', transition: 'left .2s,right .2s' });
+      let sx, sy, ox, oy, moved = false;
+      bub.addEventListener('pointerdown', e => { bub.setPointerCapture(e.pointerId); sx = e.clientX; sy = e.clientY; const r = bub.getBoundingClientRect(); ox = r.left; oy = r.top; moved = false; bub.style.transition = 'none'; });
+      bub.addEventListener('pointermove', e => { if (sx == null) return; if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 6) moved = true; if (!moved) return;
+        bub.style.right = 'auto'; bub.style.left = Math.max(0, Math.min(innerWidth - 58, ox + e.clientX - sx)) + 'px'; bub.style.top = Math.max(0, Math.min(innerHeight - 58, oy + e.clientY - sy)) + 'px'; });
+      bub.addEventListener('pointerup', () => { if (sx == null) return; sx = null; bub.style.transition = 'left .2s';
+        if (!moved) return picView();
+        const r = bub.getBoundingClientRect(), side = r.left + 29 < innerWidth / 2 ? 'left' : 'right';
+        ls.setItem('genie.bubble', JSON.stringify({ side, y: Math.round(r.top) })); place(); });
+    }
+    place(); paintBubble();
+  }
+  function place() {
+    let p; try { p = JSON.parse(ls.getItem('genie.bubble')); } catch (e) {}
+    p = p || { side: 'right', y: 120 }; bub.style.top = Math.max(60, Math.min(innerHeight - 140, p.y)) + 'px';
+    bub.style.left = p.side === 'left' ? '6px' : (innerWidth - 64) + 'px'; bub.style.right = 'auto';
+  }
+  function paintBubble() { const src = U.faceHook(U.card()) || (builtin(U.card()) && builtin(U.card()).face); bub.innerHTML = src ? `<img src="${src}" alt="" style="width:100%;height:100%;object-fit:cover;pointer-events:none">` : ''; bub.style.display = src ? 'block' : 'none'; }
+  window.addEventListener('resize', () => bub && place());
+
+  U.faceHook = c => { const f = faceOf(c); return f ? f.thumb || f.src : null; };
+  U.onWear = w => { setWear(w); };
+
+  // ---------- picture view: her full height in what she wears ----------
+  function lookNow() { const c = U.card(), w = wearNow() || c.appearance, k = Pictures.outfitKey(faceKey(c), w); return pics.find(p => p.kind === 'look' && p.key === k) || null; }
+  function picView(msg) {
+    const c = U.card(), look = lookNow(), src = (look && look.src) || refOf(c), w = wearNow() || c.appearance || '';
+    U.sheet(`<div class="btns"><button id="x">← Back</button></div><h3>${esc(c.name)}</h3>
+      ${src ? `<img src="${src}" alt="" style="width:100%;border-radius:12px">` : '<p class="hint">No picture yet. Open «Faces and looks» to make her face.</p>'}
+      <label class="f">What she wears now ${wearNow() ? '(set by the chat)' : '(her usual clothes)'}</label><textarea id="pv-wear" rows="3">${esc(w)}</textarea>
+      <p class="hint">${look ? 'This look is drawn; the same words cost nothing.' : 'Draw her in this: ' + (U.st.picProvider === 'openrouter' ? 'about $0.02.' : U.st.picProvider === 'off' || !U.st.picProvider ? 'pictures are off.' : 'free, on your PC.')}</p>
+      <div class="msgline" id="say">${esc(msg || '')}</div>
+      <div class="btns"><button class="pri" id="pv-draw">Draw her in this</button><button id="pv-cancel" hidden>Cancel</button><button id="pv-faces">Faces and looks</button><button id="pv-set">Picture settings</button></div>`);
+    $('x').onclick = U.closeSheet; $('pv-faces').onclick = facesSheet; $('pv-set').onclick = picSettings;
+    $('pv-cancel').onclick = cancel;
+    $('pv-draw').onclick = async () => {
+      const text = $('pv-wear').value.trim(), why = check(true); if (why) return say(why, true);
+      const ref = refOf(c); if (!ref) return say('Make her face first (Faces and looks).', true);
+      const d = Pictures.outfitDraft(c, text); if (!d.ok) return say(d.why, true);
+      setWear(text === (c.appearance || '').trim() ? '' : text);
+      const key = Pictures.outfitKey(faceKey(c), text);
+      if (pics.some(p => p.kind === 'look' && p.key === key)) return picView('Already drawn.');
+      job = { cancelled: false }; $('pv-draw').disabled = true; $('pv-cancel').hidden = false; say('Drawing… this can take a while.');
+      try { const r = await draw(d.prompt, [ref]); if (!job.cancelled) { const p = { id: uid(), card: c.id, kind: 'look', src: r.src, key, wear: text, t: Date.now() }; pics.push(p); await put(p); } }
+      catch (e) { job = null; return picView(e.message); }
+      const was = job; job = null; picView(was.cancelled ? 'Cancelled.' : 'Done.');
+    };
+  }
+
+  // ---------- faces ----------
+  let variants = [];
+  function facesSheet(msg) {
+    const c = U.card(), cur = faceOf(c), b = builtin(c);
+    U.sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Faces and looks</h3>
+      <p class="hint">Her face is made from her looks text (character editor ✎). Make four, pick one: it becomes the base of every later picture of her.</p>
+      <div style="display:flex;gap:10px;align-items:center">${(cur ? cur.thumb || cur.src : b && b.face) ? `<img src="${cur ? cur.thumb || cur.src : b.face}" alt="" style="width:72px;height:72px;border-radius:12px;object-fit:cover">` : ''}<div><b>${cur ? 'Her face' : b ? 'Built-in face' : 'No face yet'}</b></div></div>
+      <div class="btns"><button class="pri" id="fc-make">Make 4 variants</button><button id="fc-cancel" hidden>Cancel</button></div>
+      <p class="hint">${U.st.picProvider === 'openrouter' ? 'About $0.08 for four.' : U.st.picProvider === 'off' || !U.st.picProvider ? 'Pictures are off: pick a provider in Picture settings.' : 'Free, on your PC; each takes from seconds to minutes.'}</p>
+      <div class="msgline" id="say">${esc(msg || '')}</div>
+      <div id="fc-var" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${variants.map(v => `<div><img src="${v.src}" alt="" style="width:100%;border-radius:10px"><button data-pick="${v.id}" style="width:100%;margin-top:4px">Use this face</button></div>`).join('')}</div>
+      <h3>Archive (${faces().length}${b ? ' + built-in' : ''})</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${b ? `<div style="text-align:center"><img src="${b.face}" alt="" style="width:72px;height:72px;border-radius:12px;object-fit:cover"><br><button data-use="">Built-in</button></div>` : ''}${faces().map(f => `<div style="text-align:center"><img src="${f.thumb || f.src}" alt="" style="width:72px;height:72px;border-radius:12px;object-fit:cover"><br><button data-use="${f.id}">${c.faceId === f.id ? '✓ In use' : 'Use'}</button><button data-rm="${f.id}">🗑</button></div>`).join('')}</div>
+      <div class="btns"><button id="fc-exp">Export faces</button><button id="fc-imp">Import faces</button></div><input type="file" id="fc-file" accept=".genie-pics,.json,application/json" hidden>
+      <p class="hint">Outfit pictures are tied to a face: another face starts with no outfit pictures.</p>`);
+    $('x').onclick = U.closeSheet;
+    $('fc-make').onclick = makeVariants; $('fc-cancel').onclick = cancel;
+    const box = $('sheetbox');
+    box.onclick = async e => { const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
+      if (d.pick) { const v = variants.find(x => x.id === d.pick); const f = { id: uid(), card: c.id, kind: 'face', src: v.src, thumb: await crop(v.src), t: Date.now() }; pics.push(f); await put(f);
+        for (const x of pics.filter(p => p.kind === 'variant')) { await del(x.id); } pics = pics.filter(p => p.kind !== 'variant'); variants = []; useFace(f.id); }
+      if (d.use !== undefined) useFace(d.use || null);
+      if (d.rm) { await del(d.rm); pics = pics.filter(p => p.id !== d.rm); if (c.faceId === d.rm) useFace(null); else facesSheet(); } };
+    $('fc-exp').onclick = exportFaces; $('fc-imp').onclick = () => $('fc-file').click(); $('fc-file').onchange = e => importFaces(e.target.files[0]);
+  }
+  function useFace(id) { const c = U.card(); if (id) c.faceId = id; else delete c.faceId; U.saveCards(); paintBubble(); U.renderAll(); facesSheet('Face changed.'); }
+  async function makeVariants() {
+    const c = U.card(), why = check(false); if (why) return say(why, true);
+    const d = Pictures.faceDraft(c, 'black'); if (!d.ok) return say(d.why, true);
+    for (const x of pics.filter(p => p.kind === 'variant')) await del(x.id); pics = pics.filter(p => p.kind !== 'variant'); variants = [];
+    job = { cancelled: false }; $('fc-make').disabled = true; $('fc-cancel').hidden = false;
+    let err = '';
+    for (let i = 0; i < Pictures.PIC.variants && !job.cancelled; i++) {
+      say(`Drawing ${i + 1} of ${Pictures.PIC.variants}…`);
+      try { const r = await draw(d.prompt, null, Math.floor(Math.random() * 1e9)); if (job.cancelled) break; const v = { id: uid(), card: c.id, kind: 'variant', src: r.src, t: Date.now() }; variants.push(v); pics.push(v); await put(v);
+        $('fc-var').innerHTML = variants.map(x => `<div><img src="${x.src}" alt="" style="width:100%;border-radius:10px"><button data-pick="${x.id}" style="width:100%;margin-top:4px">Use this face</button></div>`).join(''); }
+      catch (e) { err = e.message; break; }
+    }
+    const was = job; job = null; facesSheet(err || (was.cancelled ? 'Cancelled.' : variants.length ? 'Pick one.' : ''));
+    if (err) say(err, true);
+  }
+  function exportFaces() {
+    const c = U.card(), data = { format: 'genie-pics', v: 1, made: new Date().toISOString(), card: c.id, faces: faces().map(f => ({ id: f.id, src: f.src, thumb: f.thumb, t: f.t })), current: c.faceId || null };
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })); a.download = `genie-faces-${day()}.genie-pics`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  async function importFaces(file) {
+    if (!file) return;
+    let j; try { j = JSON.parse(await file.text()); } catch (e) {}
+    if (!j || j.format !== 'genie-pics' || !Array.isArray(j.faces)) return say('Not a Genie faces file.', true);
+    const c = U.card(); let n = 0;
+    for (const f of j.faces) {
+      if (!f || !/^data:image\/(jpeg|png|webp);base64,/.test(f.src || '') || pics.some(p => p.id === f.id)) continue;
+      const p = { id: String(f.id || uid()).slice(0, 40), card: c.id, kind: 'face', src: f.src, thumb: /^data:image\//.test(f.thumb || '') ? f.thumb : await crop(f.src), t: Number(f.t) || Date.now() };
+      pics.push(p); await put(p); n++;
+    }
+    facesSheet(`Imported ${n} face(s).`);
+  }
+
+  // ---------- picture settings ----------
+  function picSettings(msg) {
+    const st = U.st, pv = st.picProvider || 'off', opt = (v, l) => `<option value="${v}" ${pv === v ? 'selected' : ''}>${l}</option>`;
+    U.sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Picture settings</h3>
+      <label class="f">Her pictures</label><select id="ps-prov">${opt('off', 'Off')}${opt('openrouter', 'OpenRouter (about $0.02 a picture)')}${opt('comfy', 'ComfyUI on your PC (free)')}${opt('kobold', 'KoboldCpp on your PC (free)')}</select>
+      <div id="ps-or" ${pv === 'openrouter' ? '' : 'hidden'}><label class="f">Picture model</label><input id="ps-model" value="${esc(st.imageModel || Pictures.PIC.model)}"><p class="hint">Uses your OpenRouter key; counted in the daily limit. A model must take a reference image.</p></div>
+      <div id="ps-cf" ${pv === 'comfy' ? '' : 'hidden'}><label class="f">ComfyUI address</label><input id="ps-curl" value="${esc(st.comfyUrl || 'http://127.0.0.1:8188')}">
+        <p class="hint">Needs Qwen Image Edit or Flux Kontext (GGUF) and ComfyUI started with --enable-cors-header. A tunnel https address works from the phone.</p>
+        <div class="btns"><button id="ps-ccheck">Check ComfyUI</button><button id="ps-inst">Get the installer</button></div></div>
+      <div id="ps-kb" ${pv === 'kobold' ? '' : 'hidden'}><label class="f">KoboldCpp address for pictures</label><input id="ps-purl" value="${esc(st.picUrl || '')}" placeholder="empty: the chat address or http://localhost:5001">
+        <label class="f">Image model loaded in KoboldCpp</label><select id="ps-pset">${Object.entries(Pictures.KPIC.presets).map(([k, x]) => `<option value="${k}" ${(st.picPreset || 'kontext') === k ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+        <div class="btns"><button id="ps-kcheck">Check the image model</button></div></div>
+      <div class="msgline" id="say">${esc(msg || '')}</div><div class="btns"><button class="pri" id="ps-save">Save</button></div>`);
+    $('x').onclick = U.closeSheet;
+    const read = () => ({ picProvider: $('ps-prov').value, imageModel: $('ps-model').value.trim() || Pictures.PIC.model, comfyUrl: $('ps-curl').value.trim() || 'http://127.0.0.1:8188', picUrl: $('ps-purl').value.trim(), picPreset: $('ps-pset').value });
+    $('ps-prov').onchange = () => { const v = $('ps-prov').value; $('ps-or').hidden = v !== 'openrouter'; $('ps-cf').hidden = v !== 'comfy'; $('ps-kb').hidden = v !== 'kobold'; };
+    $('ps-save').onclick = () => { Object.assign(U.st, read()); U.saveSettings(); say('Saved.'); };
+    $('ps-inst').onclick = () => window.open(Pictures.COMFY.installer, '_blank');
+    $('ps-ccheck').onclick = async () => { say('Asking ComfyUI…'); try { say('ComfyUI is ready: ' + Pictures.comfyName(await Pictures.comfyDetect($('ps-curl').value.trim() || 'http://127.0.0.1:8188', true))); } catch (e) { say(e.message, true); } };
+    $('ps-kcheck').onclick = async () => { say('Asking KoboldCpp…'); try { const n = await Pictures.koboldImageModel($('ps-purl').value.trim() || U.st.localUrl || 'http://localhost:5001'); say(n ? 'KoboldCpp has the image model: ' + n : 'KoboldCpp answers, but no image model is loaded.', !n); } catch (e) { say(e.message, true); } };
+  }
+
+  U.picView = () => picView(); U.facesSheet = () => facesSheet(); U.picSettings = () => picSettings();
+  load().then(() => { bubble(); U.renderAll(); });
+})();

@@ -53,3 +53,26 @@ const assert = require('assert');
   await p.reload(); await p.waitForTimeout(600); assert.strictEqual(await p.evaluate(() => window.__genie.msgs.length), 0);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.memscreen ok');
 })().catch(e => { console.error(e); process.exit(1); });
+// pictures: settings, 4 variants (mocked OpenRouter), pick a face, outfit picture, export
+(async () => {
+  const PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 400, height: 800 } }), p = await c.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message)); let n = 0, bodies = [];
+  await p.route('https://openrouter.ai/api/v1/images', r => { n++; bodies.push(JSON.parse(r.request().postData())); r.fulfill({ json: { data: [{ b64_json: PX }], usage: { cost: 0.02 } } }); });
+  await p.goto('file://' + require('path').join(__dirname, '../dist/genie.html'));
+  await p.waitForSelector('#bubble', { state: 'visible', timeout: 5000 });   // built-in face
+  await p.click('#bset'); await p.selectOption('#s-prov', 'openrouter'); await p.fill('#s-key', 'sk-test'); await p.click('#s-save'); await p.click('#s-pics');
+  await p.selectOption('#ps-prov', 'openrouter'); await p.click('#ps-save'); await p.click('#x');
+  await p.click('#bset'); await p.click('#s-faces'); await p.click('#fc-make'); await p.waitForSelector('[data-pick]', { timeout: 8000 });
+  await p.waitForFunction(() => document.querySelectorAll('[data-pick]').length === 4, null, { timeout: 8000 });
+  assert.strictEqual(n, 4); assert(!bodies[0].input_references);
+  await p.click('[data-pick]'); await p.waitForTimeout(600);
+  assert(await p.evaluate(() => !!JSON.parse(localStorage.getItem('genie.cards'))[0].faceId));
+  await p.evaluate(() => localStorage.setItem('genie.wear.jin', 'a long red coat'));
+  await p.click('#x'); await p.click('#bubble'); await p.fill('#pv-wear', 'a long red coat'); await p.click('#pv-draw'); await p.waitForTimeout(1200);
+  assert.strictEqual(n, 5); assert.strictEqual(bodies[4].input_references.length, 1);
+  await p.click('#pv-draw'); await p.waitForTimeout(300); assert.strictEqual(n, 5);   // the same look costs nothing
+  assert(await p.evaluate(() => JSON.parse(localStorage.getItem('genie.spend')).by.picture) >= 0.1 - 1e-9);
+  await p.reload(); await p.waitForSelector('#bubble', { state: 'visible', timeout: 5000 });
+  assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.pics ok');
+})().catch(e => { console.error(e); process.exit(1); });

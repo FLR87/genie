@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.2.1';
+const BUILD = '0.3.0';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -90,6 +90,7 @@ const RULES = [
   'You know you are an AI companion, a genie of words, and do not pretend otherwise when asked directly, but you do not break the mood to say it.',
   'If he speaks of real despair or of hurting himself, step out of any role, speak plainly and warmly, stay with him and encourage real help.',
   'Hard limits, always, in every mode: every character is an adult (18+); never write anything sexual involving minors, bestiality, incest, non-consent, or real people. If a scene goes there, turn it away in character.',
+  'When you change clothes in the scene, end that reply with a hidden tag on its own: [wear: short English description of what you now wear]. Use it only for a real change of clothes.',
   'Format: *actions in asterisks*, speech in "quotes", **bold** sparingly. Reply in the language he writes in unless told otherwise.',
 ].join('\n');
 
@@ -163,6 +164,12 @@ function parseReply(raw, name) {
   let text = unthink(raw).trim();
   if (name) text = text.replace(new RegExp('^\\s*' + String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*:\\s*', 'i'), '');
   return text.trim();
+}
+// she may end a reply with a hidden [wear: short English description] when she changes clothes in the scene
+function parseWear(text) {
+  let wear = null;
+  const out = String(text || '').replace(/\s*\[wear:\s*([^\]]{2,300})\]?\s*$/i, (m, w) => { wear = w.trim(); return ''; }).replace(/\s*\[wear:[^\]]*\]/gi, '').trim();
+  return { text: out, wear: wear && checkText(wear).ok && !MINOR_EN.test(wear) && !MINOR_CYR.test(wear) ? wear : null };
 }
 function trimCut(text) {
   const t = String(text || '');
@@ -263,11 +270,15 @@ const LOCAL = {
     ollama: { name: 'Ollama', url: 'http://localhost:11434', cors: 'Ollama: set the environment variable OLLAMA_ORIGINS to * and restart Ollama.' },
   },
 };
+// an address that is not on this PC or home network goes over https (a tunnel has no plain http, and an https page cannot reach http); a tunnel needs no port
+const LOCALHOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?|[^.:/]+\.local\b|[^.:/]+(:\d+)?$)/i;
 function fixUrl(url, dflt) {
-  let u = String(url || '').trim();
-  if (!u) return dflt;
-  if (!/^https?:\/\//i.test(u)) u = (/^(localhost|127\.|192\.168\.|10\.|\[?::1)/i.test(u) ? 'http://' : 'https://') + u;
-  return u.replace(/\/+$/, '');
+  let u = String(url || dflt).trim().replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(u)) u = (LOCALHOST.test(u) ? 'http://' : 'https://') + u;
+  const m = u.match(/^(https?):\/\/([^/]+)(.*)$/i); if (!m) return u;
+  let [, sch, host, rest] = m;
+  if (!LOCALHOST.test(host)) { sch = 'https'; if (/\.trycloudflare\.com:\d+$/i.test(host)) host = host.replace(/:\d+$/, ''); }
+  return sch.toLowerCase() + '://' + host + rest;
 }
 const localApp = app => LOCAL.apps[app] || LOCAL.apps.kobold;
 const localBase = (app, url) => fixUrl(url, localApp(app).url).replace(/\/v1$/i, '');
@@ -380,11 +391,12 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   const messages = buildMessages(card, st, hist, { now, memText: prep && prep.memText, contextChars: prep && prep.contextChars, minHistory: prep && prep.minHistory, userLine: mode === 'open' ? OPEN_LINE : undefined });
   const opt = { maxTokens: (LENGTHS[st.length] || LENGTHS.auto).tokens, onToken: st.stream === false ? null : onToken, signal, model: st.adult && st.sceneModel && st.provider === 'openrouter' ? st.sceneModel : undefined };
   const res = await llm.complete(messages, opt);
-  let text = parseReply(res.text, card.name);
+  const pw = parseWear(parseReply(res.text, card.name));
+  let text = pw.text;
   const cut = res.finish === 'length';
   if (cut && text) text = trimCut(text);
   if (!checkText(text).ok) return { text: blockedLine(), cost: res.cost || 0, blocked: true };
-  return { text, cost: res.cost || 0, cut, aborted: !!res.aborted, repeated: repeatsOpening(text, hist) };
+  return { text, wear: pw.wear, cost: res.cost || 0, cut, aborted: !!res.aborted, repeated: repeatsOpening(text, hist) };
 }
 
 // ---------- spend counter (a store = localStorage-like { getItem, setItem }) ----------
@@ -397,6 +409,7 @@ function addSpend(store, c, kind, d) {
   store.setItem('genie.spend', JSON.stringify({ date: dayKey(d), usd: (Number(j.usd) || 0) + c, by }));
 }
 const canSpend = (store, st, d) => st.provider !== 'openrouter' || (Number(spendDay(store, d).usd) || 0) < (Number(st.dailyLimit) || 0);
+const canSpendPic = (store, st, d) => st.picProvider !== 'openrouter' || (Number(spendDay(store, d).usd) || 0) < (Number(st.dailyLimit) || 0);
 const spendByKind = (store, d) => { const by = spendDay(store, d).by || {}; return SPEND_KINDS.filter(([k]) => by[k] > 0).map(([k, l]) => `${l} $${by[k].toFixed(4)}`).join(' · '); };
 
 // ---------- export / import: never keys, never provider settings ----------
@@ -417,7 +430,7 @@ function importData(raw) {
   return { cards, chat, skipped };
 }
 
-const Core = { BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
+const Core = { OPENROUTER, parseWear, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
   checkText, blockedLine, validateCharacter, defaultSettings, fill, temperamentText, opening, tailText, buildMessages, textOf, overusedPhrases, repeatsOpening,
   parseReply, trimCut, unthink, readError, sseParser, openRouterLLM, localLLM, localModels, localOf, noThink, fixUrl, listOpenRouterModels, stubLLM, makeLLM,
   newMsg, lastOf, editMsg, swipe, deleteMsg, generate, spendDay, addSpend, canSpend, spendByKind, exportData, importData };

@@ -41,11 +41,11 @@
     msgs = [...byId.values()].sort((a, b) => a.t - b.t).map(m => { const { card, ...r } = m; return r; });
     cache.clear(); for (const m of msgs) cache.set(m.id, JSON.stringify(m)); histSync();
   }
-  const face = c => (c.id === 'jin' && typeof AVATAR_JIN !== 'undefined' && AVATAR_JIN.face) || '';
+  const face = c => (window.GenieUI && GenieUI.faceHook && GenieUI.faceHook(c)) || (c.id === 'jin' && typeof AVATAR_JIN !== 'undefined' && AVATAR_JIN.face) || '';
 
   // ---------- chat rendering ----------
   function fmt(t) {
-    return esc(t).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\*([^*\n]+)\*/g, '<i>$1</i>')
+    return esc(String(t).replace(/\s*\[wear:[^\]]*\]?\s*$/i, '')).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\*([^*\n]+)\*/g, '<i>$1</i>')
       .replace(/(&quot;[^\n]*?&quot;|“[^\n]*?”|«[^\n]*?»)/g, '<span class="q">$1</span>');
   }
   const faceHTML = (c, cls) => face(c) ? `<img class="face" ${cls || ''} src="${face(c)}" alt="">` : `<div class="face">${esc((c.name || '?')[0])}</div>`;
@@ -104,7 +104,7 @@
     try {
       const r = await Core.generate({ llm: Core.makeLLM(st, { key: getKey(), token: getTok() }), card: card(), st, msgs: history, mode, signal: ctl.signal, prep,
         onToken: (d, full) => { Core.editMsg(target, keep ? keep + ' ' + full : full); paintBusy(target); } });
-      Core.addSpend(ls, r.cost, 'chat');
+      Core.addSpend(ls, r.cost, 'chat'); if (r.wear && window.GenieUI && GenieUI.onWear) GenieUI.onWear(r.wear);
       let text = r.text;
       if (r.aborted) text = Core.textOf(target).slice(keep ? keep.length + 1 : 0) || text;
       if (!text && !keep) removeEmpty(target, mode); else Core.editMsg(target, keep ? keep + ' ' + text : text);
@@ -198,6 +198,7 @@
       <label class="c"><input type="checkbox" id="s-adult" ${st.adult ? 'checked' : ''}><span>Adult content (18+). I confirm I am 18 or older.<br><span class="hint">Minors, bestiality, incest, non-consent and real people are always blocked, in every mode.</span></span></label>
       <div class="msgline" id="say"></div>
       <h3>Memory</h3>${memSettingsHTML()}
+      <h3>Pictures</h3><div class="btns"><button id="s-pics">Picture settings</button><button id="s-faces">Faces and looks</button></div>
       <h3>Data</h3>
       <div class="btns"><button id="s-exp">Export chat and characters</button><button id="s-imp">Import</button><button id="s-clear">Clear this chat</button></div>
       <input type="file" id="s-file" accept=".genie,.json,application/json" hidden>
@@ -221,6 +222,7 @@
     for (const id of ['m-level', 'm-recent', 'm-recall', 'm-share', 'm-trig', 'm-chunk', 'm-jmax']) $(id).oninput = memPrice;
     $('s-prov').addEventListener('change', memPrice); $('s-model').addEventListener('change', memPrice); memPrice();
     $('m-defaults').onclick = () => { const d = Memory.memDefaults(); d._v = 1; st.memory = d; saveSettings(); settingsSheet(); };
+    $('s-pics').onclick = () => window.GenieUI.picSettings(); $('s-faces').onclick = () => window.GenieUI.facesSheet();
     $('s-exp').onclick = exportFile; $('s-imp').onclick = () => $('s-file').click();
     $('s-file').onchange = e => importFile(e.target.files[0]);
     $('s-clear').onclick = () => { if ($('s-clear').dataset.sure) { msgs = []; saveChat(); closeSheet(); } else { $('s-clear').dataset.sure = 1; $('s-clear').textContent = 'Tap again to clear'; } };
@@ -359,12 +361,15 @@
     const md = t.closest && t.closest('[data-mode]'); if (md) { st.mode = md.dataset.mode; saveSettings(); return renderHead(); }
     if (t.closest && t.closest('[data-len]')) { const k = Object.keys(Core.LENGTHS); st.length = k[(k.indexOf(st.length) + 1) % k.length]; saveSettings(); return renderHead(); }
     if (t.closest && t.closest('[data-adult]')) return settingsSheet();
+    if (t.closest && t.closest('#hface') && window.GenieUI && GenieUI.picView) return GenieUI.picView();
     if (t.closest && t.closest('#hface')) { const c = card(); if (c.id === 'jin' && AVATAR_JIN.ref) { $('zoom').querySelector('img').src = AVATAR_JIN.ref; $('zoom').classList.add('on'); } return; }
     if (t.closest && t.closest('#zoom')) $('zoom').classList.remove('on');
   });
   $('bmem').onclick = memSheet; $('bset').onclick = settingsSheet; $('bchar').onclick = characterSheet; $('send').onclick = sendText;
   $('txt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !/Mobi|Android/i.test(navigator.userAgent)) { e.preventDefault(); sendText(); } });
   $('txt').addEventListener('input', e => { e.target.style.height = '42px'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; });
+  window.GenieUI = { $, esc, ls, get st() { return st; }, set st(v) { st = v; }, card, cards: () => cards, saveCards, saveSettings, sheet, closeSheet, say, getKey, note, renderAll, settingsSheet,
+    wearKey: () => 'genie.wear.' + active, mem: () => mem };
   window.__genie = { get msgs() { return msgs; }, get st() { return st; } };
   (async () => {
     await loadChat(); renderAll();

@@ -306,6 +306,77 @@ test('search: literal and word-form hits, newest first', () => {
   const r = M.search(hist, 'pizza'); assert(r[0] === 3 || r[0] === 2); assert(r.includes(2) && r.includes(3)); assert.deepStrictEqual(M.search(hist, 'x'), []);
 });
 
+// ---- pictures (0.3)
+const P = require('../src/pictures.js');
+const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+test('picture drafts: adult only, safe words, minors / sheer refused', () => {
+  assert(P.faceDraft(jin, 'black').ok && /adult woman, 34 years old/.test(P.faceDraft(jin, 'black').prompt));
+  assert(!P.faceDraft(Object.assign({}, jin, { looks: 'a teenage girl' }), 'black').ok);
+  assert(!P.faceDraft(Object.assign({}, jin, { looks: '' }), 'black').ok);
+  assert(P.faceDraft(Object.assign({}, jin, { age: 12 }), 'black').prompt.includes('18 years old'));
+  assert(P.outfitDraft(jin, 'a red coat').ok && /same adult woman/.test(P.outfitDraft(jin, 'a red coat').prompt));
+  assert(!P.outfitDraft(jin, 'a schoolgirl uniform, naked').ok && !P.outfitDraft(jin, 'see-through mesh top').ok && !P.outfitDraft(jin, 'topless').ok && !P.outfitDraft(jin, 'bestiality').ok);
+  assert(P.outfitDraft(jin, '').ok);   // falls back to her usual clothes
+});
+test('outfit key: stable for the same words, differs by face', () => {
+  assert.strictEqual(P.outfitKey('f1', 'A Red Coat!'), P.outfitKey('f1', 'a red  coat'));
+  assert.notStrictEqual(P.outfitKey('f1', 'a red coat'), P.outfitKey('f2', 'a red coat'));
+});
+test('[wear:] tag: parsed, stripped, unsafe ignored; generate returns it', async () => {
+  assert.deepStrictEqual(C.parseWear('She smiles. [wear: a blue silk dress]'), { text: 'She smiles.', wear: 'a blue silk dress' });
+  assert.strictEqual(C.parseWear('Hi [wear: a schoolgirl, naked]').wear, null); assert.strictEqual(C.parseWear('Hi [wear: a blue dr').text, 'Hi');
+  const llm = { complete: async () => ({ text: '"Wait."\n[wear: a long grey coat]', cost: 0 }) };
+  const r = await C.generate({ llm, card: jin, st: st(), msgs: conv('hi') }); assert.strictEqual(r.text, '"Wait."'); assert.strictEqual(r.wear, 'a long grey coat');
+  assert(/\[wear:/.test(C.buildMessages(jin, st(), conv('hi'))[0].content));
+});
+test('fixUrl: tunnels go https without port, local stays http', () => {
+  assert.strictEqual(C.fixUrl('http://abc.trycloudflare.com:8188', 'x'), 'https://abc.trycloudflare.com');
+  assert.strictEqual(C.fixUrl('', 'http://127.0.0.1:8188'), 'http://127.0.0.1:8188'); assert.strictEqual(C.fixUrl('192.168.1.5:5001', 'x'), 'http://192.168.1.5:5001');
+});
+test('OpenRouter pictures: request, reference, cost, link fetched into data', async () => {
+  let body, calls = [];
+  global.fetch = async (u, o) => { calls.push(u); if (u.endsWith('/images')) { body = JSON.parse(o.body); return { ok: true, json: async () => ({ data: [{ url: 'https://x/y.jpg' }], usage: { cost: 0.021 } }) }; }
+    return { ok: true, blob: async () => new Blob(['abc'], { type: 'image/jpeg' }) }; };
+  global.FileReader = class { readAsDataURL() { this.result = 'data:image/jpeg;base64,YWJj'; setTimeout(() => this.onload()); } };
+  const r = await P.provider({ picProvider: 'openrouter', imageModel: 'm/img' }).draw({ prompt: 'p', refs: [PNG], seed: 5, aspect: '2:3' }, { key: 'K' });
+  assert.strictEqual(body.model, 'm/img'); assert.strictEqual(body.input_references.length, 1); assert.strictEqual(body.seed, 5); assert.strictEqual(r.cost, 0.021); assert(/^data:image/.test(r.src));
+  await assert.rejects(() => P.provider({ picProvider: 'openrouter' }).draw({ prompt: 'p' }, { key: '' }), /No OpenRouter API key/);
+  await assert.rejects(() => P.provider({ picProvider: 'off' }).draw({ prompt: 'p' }, {}), /Pictures are off/);
+});
+test('KoboldCpp pictures: txt2img body with reference and dressed negative', async () => {
+  let body, url;
+  global.fetch = async (u, o) => { url = u; body = JSON.parse(o.body); return { ok: true, json: async () => ({ images: ['AAAA'] }) }; };
+  const r = await P.provider({ picProvider: 'kobold', picPreset: 'qwenfast', picUrl: 'localhost:5001/' }).draw({ prompt: 'p', refs: [PNG], aspect: '2:3' }, {});
+  assert(url === 'http://localhost:5001/sdapi/v1/txt2img' && body.extra_images.length === 1 && body.steps === 8 && /nsfw/.test(body.negative_prompt) && r.src === 'data:image/png;base64,AAAA');
+});
+test('ComfyUI: detect Qwen 2511 + Lightning, workflow with reference, queue, result', async () => {
+  const info = {
+    UnetLoaderGGUF: { input: { required: { unet_name: [['qwen-image-edit-2511-Q4.gguf']] } } }, VAELoader: { input: { required: { vae_name: [['qwen_image_vae.safetensors']] } } },
+    TextEncodeQwenImageEditPlus: { input: { required: { prompt: ['STRING'] } } }, CLIPLoader: { input: { required: { clip_name: [['qwen_2.5_vl_7b.safetensors']] } } },
+    LoraLoaderModelOnly: { input: { required: { lora_name: [['Qwen-Image-Edit-2511-Lightning-8steps.safetensors']] } } }, CFGNorm: { input: { required: { strength: ['FLOAT'] } } },
+    FluxKontextMultiReferenceLatentMethod: { input: { required: { m: [['index_timestep_zero']] } } } };
+  const calls = []; let polls = 0, queued;
+  global.fetch = async (u, o) => { const path = u.replace('http://127.0.0.1:8188', ''); calls.push(path);
+    if (path.startsWith('/object_info/')) { const n = path.split('/').pop(); return { ok: true, json: async () => (info[n] ? { [n]: info[n] } : {}) }; }
+    if (path === '/upload/image') return { ok: true, json: async () => ({ name: 'ref.png', subfolder: '' }) };
+    if (path === '/prompt') { queued = JSON.parse(o.body); return { ok: true, json: async () => ({ prompt_id: 'id1' }) }; }
+    if (path === '/history/id1') { polls++; return { ok: true, json: async () => (polls < 2 ? {} : { id1: { status: { completed: true }, outputs: { save: { images: [{ filename: 'a.png', subfolder: '', type: 'output' }] } } } }) }; }
+    if (path.startsWith('/view')) return { ok: true, blob: async () => new Blob(['x'], { type: 'image/png' }) };
+    throw new Error('unexpected ' + path); };
+  global.FormData = global.FormData || class { append() {} };
+  P.COMFY.poll = 5;
+  const d = await P.comfyDetect('', true); assert(d.kind === 'qwen' && d.v2511 && d.lora && /2511 \+ Lightning/.test(P.comfyName(d)));
+  const g = P.comfyWorkflow(d, { prompt: 'p', seed: 1, image: 'ref.png', aspect: '2:3' });
+  assert(g.pos.inputs.image1[0] === 'img' && g.ks.inputs.steps === 8 && g.ks.inputs.cfg === 1 && g.lat.inputs.width === 832 && /nsfw/.test(g.neg.inputs.prompt));
+  const r = await P.provider({ picProvider: 'comfy', comfyUrl: '' }).draw({ prompt: 'p', refs: [PNG], seed: 1, onQueued: id => { queued.id = id; } }, {});
+  assert(/^data:image/.test(r.src) && r.cost === 0 && queued.client_id === 'genie' && calls.includes('/upload/image'));
+  const g0 = P.comfyWorkflow(d, { prompt: 'p', seed: 1 }); assert(!g0.img && !g0.pos.inputs.image1);   // the four variants need no reference
+});
+test('picture spend: only OpenRouter is limited', () => {
+  const s = mem(); C.addSpend(s, 1, 'picture');
+  assert.strictEqual(C.canSpendPic(s, st({ picProvider: 'openrouter', dailyLimit: 0.5 })), false); assert.strictEqual(C.canSpendPic(s, st({ picProvider: 'comfy', dailyLimit: 0.5 })), true);
+});
+
 (async () => {
   let fail = 0;
   for (const [name, fn] of tests) { try { await fn(); n++; } catch (e) { fail++; console.log('FAIL', name, '\n  ', e.message); } }

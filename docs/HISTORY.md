@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.3.0 — Pictures I
+Picture providers ported from SpaceDream (`imageGen`, `koboldImageGen`, `comfyDetect` … `comfyCancel`, `fixUrl` tunnel rules now in core). New: face / outfit prompts, picture view, faces screen, bubble, picture settings, `[wear:]` tag, `canSpendPic`.
+
 ## 0.2.1 — Memory settings and screen
 Settings → Memory with cost hints (`Memory.estimate`), Memory screen, history search (`Memory.search`), Forget everything, «Show earlier» paging of the chat. `recent` / `recall` are `null` = by level (0.2.0 saved 0; migrated on load).
 

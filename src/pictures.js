@@ -1,0 +1,324 @@
+/* Genie pictures: prompts for her face variants and outfits, and the picture providers.
+   Providers ported as is from SpaceDream src/companion.js (OpenRouter /images, KoboldCpp, ComfyUI); prompts rewritten without the game. No DOM. */
+const Pictures = (function () {
+  const _C = typeof Core !== 'undefined' ? Core : require('./core.js');
+  const { readError, fixUrl, OPENROUTER, checkText, MINOR_EN, MINOR_CYR, LIMITS } = _C;
+
+  // ---------- prompts ----------
+  const PIC = { model: 'bytedance-seed/seedream-5-0-flash', resolution: '1K', aspect: '2:3', variants: 4, colors: { black: 'black', white: 'white', red: 'red', blue: 'light-blue' } };
+  const PIC_POSE = 'She stands upright on both straight legs, feet slightly apart, relaxed and at ease: one hip slightly out, one hand resting lightly on her hip, the other arm hanging loosely, calm slight smile, looking at the camera. ';
+  const PIC_CAM = 'Full-length studio portrait taken from about five metres away with a telephoto lens, the camera level with her eyes, straight-on; her whole body in natural proportions, legs long. ';
+  const PIC_FACE = 'Fresh, natural, well-rested face. ';
+  const ageLook = age => { const d = Math.floor(age / 10) * 10, r = age - d, dec = ['', '', 'twenties', 'thirties', 'forties', 'fifties', 'sixties', 'seventies'][Math.min(7, d / 10)] || 'later years';
+    return age < 20 ? 'she looks exactly her age, about twenty' : `she looks exactly her age, in her ${r <= 3 ? 'early' : r <= 6 ? 'mid' : 'late'} ${dec}`; };
+  const isMinor = t => MINOR_EN.test(t) || MINOR_CYR.test(t);
+  const SHEER = /\b(sheer|see-?through|transparent|translucent|mesh|fishnet|crotchless|cupless|open-?cup|pasties|naked|nude|topless)\b|прозор|напівпрозор|полупрозрач|прозрач|сітчаст|сетчат|гола|голий|гол[аи]я/iu;
+  // her face variants: from her looks text, in a plain bikini (the base of every later picture); words are neutral on purpose
+  function faceDraft(c, color) {
+    const looks = String((c && c.looks) || '').replace(/\s+/g, ' ').trim(), age = Math.max(18, Math.floor(Number(c && c.age) || 18));
+    if (!looks) return { ok: false, why: 'Describe her looks first (the character editor).' };
+    if (isMinor(looks)) return { ok: false, why: 'Her looks must describe an adult.' };
+    if (!checkText(looks).ok) return { ok: false, why: 'Her looks contain content that is not allowed.' };
+    const col = PIC.colors[color] || PIC.colors.black;
+    return { ok: true, prompt: `Full-body photo of an adult woman, ${age} years old; ${ageLook(age)}. ${PIC_FACE}Looks: ${looks.slice(0, LIMITS.looks)} She wears a simple ${col} bikini. ` + PIC_POSE + PIC_CAM +
+      'Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
+  }
+  // her in other clothes, from her reference picture: the same woman. `wear` is free text (her usual clothes, or what the chat set)
+  function outfitDraft(c, wear) {
+    const what = String(wear || (c && c.appearance) || '').replace(/\s+/g, ' ').trim().slice(0, 500);
+    if (!what) return { ok: false, why: 'Say what she wears first.' };
+    if (!checkText(what).ok || isMinor(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
+    if (SHEER.test(what)) return { ok: false, why: 'Outfit pictures show ordinary clothing only.' };
+    const age = Math.max(18, Math.floor(Number(c && c.age) || 18));
+    return { ok: true, prompt: `The same adult woman (${age} years old) as in the reference image: keep exactly her face, hair, skin, body and proportions. Now she wears: ${what} Shoes that suit the clothes. ` +
+      'The same pose, stance and camera angle as in the reference, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
+  }
+  // the same look twice costs nothing: a stable key from the face and the words
+  function outfitKey(faceId, wear) { let h = 5381; const s = String(wear || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return faceId + ':' + h.toString(36); }
+
+  // ---------- providers ----------
+  async function imageGen({ key, model, prompt, refs, seed, aspect, resolution }) {   // aspect: '2:3' (default), '1:1', '3:2'
+    if (!key) throw new Error('No OpenRouter API key set.');
+    const body = { model: model || PIC.model, prompt, aspect_ratio: aspect || PIC.aspect, resolution: resolution || PIC.resolution, output_format: 'jpeg' };
+    if (seed != null) body.seed = seed;
+    if (refs && refs.length) body.input_references = refs.map(u => ({ type: 'image_url', image_url: { url: u } }));
+    const r = await fetch(OPENROUTER + '/images', { method: 'POST', headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'X-Title': 'Genie' }, body: JSON.stringify(body) });
+    if (!r.ok) throw await readError(r, 'OpenRouter');
+    const j = await r.json();
+    const d = j && j.data && j.data[0];
+    if (!d) throw new Error('OpenRouter: no picture came back' + (j && j.error ? ': ' + (j.error.message || '') : '.'));
+    let src = d.b64_json ? (String(d.b64_json).startsWith('data:') ? d.b64_json : 'data:image/jpeg;base64,' + d.b64_json) : d.url;
+    if (src && /^https?:/.test(src)) {   // a link: fetch it and keep the picture itself (the link expires)
+      const b = await (await fetch(src)).blob();
+      src = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); });
+    }
+    return { src, cost: Number(j.usage && j.usage.cost) || 0, seed };
+  }
+
+
+  const KPIC = {
+    w: 512, h: 768,
+    negative: 'child, teen, minor, extra limbs, extra fingers, deformed, blurry, text, watermark', dressed: 'nudity, nsfw, naked, topless, nipples',
+    presets: {
+      kontext: { name: 'Flux Kontext', steps: 20, cfg: 1, guidance: 2.5, ref: true },
+      qwen: { name: 'Qwen Image Edit', steps: 20, cfg: 2.5, ref: true },
+      qwenfast: { name: 'Qwen Image Edit + Lightning LoRA', steps: 8, cfg: 1, ref: true },
+      plain: { name: 'A plain model (SDXL, SD 1.5…): no reference', steps: 25, cfg: 6, ref: false },
+    },
+  };
+  function kbase(url) { return fixUrl(url, 'http://localhost:5001').replace(/\/(v1|api|sdapi)(\/.*)?$/, ''); }
+  // nude: 18+ is on (the game decides; the hard bans are checked before any prompt is made)
+  async function koboldImageGen({ url, preset, prompt, refs, seed, nude, aspect }) {
+    const P = KPIC.presets[preset] || KPIC.presets.kontext, wh = { '1:1': [640, 640], '3:2': [768, 512] }[aspect] || [KPIC.w, KPIC.h];
+    const body = { prompt, negative_prompt: KPIC.negative + (nude ? '' : ', ' + KPIC.dressed), width: wh[0], height: wh[1], steps: P.steps, cfg_scale: P.cfg, seed: seed != null ? seed : -1, sampler_name: 'default' };
+    if (P.guidance != null) body.distilled_guidance = P.guidance;
+    if (P.ref && refs && refs.length) body.extra_images = refs.slice(0, 4);
+    let r;
+    try { r = await fetch(kbase(url) + '/sdapi/v1/txt2img', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+    catch (e) { throw new Error('KoboldCpp is not reachable at ' + kbase(url) + '.'); }
+    if (!r.ok) throw await readError(r, 'KoboldCpp');
+    const j = await r.json(), img = j && j.images && j.images[0];
+    if (!img) throw new Error('KoboldCpp drew nothing: is an image model loaded?');
+    return { src: String(img).startsWith('data:') ? img : 'data:image/png;base64,' + img, cost: 0, seed };
+  }
+  // the image model KoboldCpp has loaded ('' when none)
+  async function koboldImageModel(url) {
+    let r;
+    try { r = await fetch(kbase(url) + '/sdapi/v1/sd-models'); } catch (e) { throw new Error('KoboldCpp is not reachable at ' + kbase(url) + '.'); }
+    if (!r.ok) throw await readError(r, 'KoboldCpp');
+    const j = await r.json();
+    return Array.isArray(j) && j[0] ? String(j[0].model_name || j[0].title || '') : '';
+  }
+
+  // 0.13.4: pictures through ComfyUI on the player's PC (the game's own ComfyUI from the SpaceDream installer, or any
+
+  const COMFY = {
+    moreRefs: 2,   // 0.19.2: pictures of things to wear beside her own (Qwen Image Edit takes three images in all)
+    w: 832, h: 1248, sizes: { '1:1': [1024, 1024], '2:3': [832, 1248], '3:2': [1248, 832] }, poll: 1500, timeout: 15 * 60 * 1000,
+    negative: 'child, teen, minor, extra limbs, extra fingers, deformed, blurry, text, watermark',
+    dressed: 'nudity, nsfw, naked, topless, nipples',
+    installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat', anatomy: 1, anatomy2: 0.8, male: 0.9, withMale: 0.5, couple: 1, maleWith: 0.4,
+  };
+  function cbase(url) { return fixUrl(url, 'http://127.0.0.1:8188'); }
+  async function cget(url, path) {
+    let r;
+    try { r = await fetch(cbase(url) + path); } catch (e) { throw new Error('ComfyUI is not reachable at ' + cbase(url) + '. Is it running (with --enable-cors-header)?'); }
+    if (!r.ok) throw await readError(r, 'ComfyUI');
+    return r.json();
+  }
+  // the list of choices of one input of a node ([] when the node is not installed)
+  async function cchoices(url, node, input) {
+    const j = await cget(url, '/object_info/' + node), d = j && j[node];
+    const spec = d && ((d.input.required || {})[input] || (d.input.optional || {})[input]);
+    if (!spec) return null;
+    return Array.isArray(spec[0]) ? spec[0] : spec[1] && Array.isArray(spec[1].options) ? spec[1].options : [];
+  }
+  const pick = (list, re) => (list || []).find(x => re.test(x)) || '';
+  const comfyFound = {};
+  // which pack ComfyUI holds: { kind: 'qwen' | 'kontext', unet, clip / clip1 + clip2, vae, lora, cfgnorm }
+  async function comfyDetect(url, fresh) {
+    const k = cbase(url);
+    if (comfyFound[k] && !fresh) return comfyFound[k];
+    const unets = await cchoices(url, 'UnetLoaderGGUF', 'unet_name');
+    if (unets === null) throw new Error('ComfyUI has no GGUF loader (ComfyUI-GGUF). Use the SpaceDream installer or add that custom node.');
+    const vaes = await cchoices(url, 'VAELoader', 'vae_name') || [];
+    let d = null;
+    // 0.13.11: Qwen Image Edit 2511 first (the 18+ LoRAs are made for it), then any other Qwen Image Edit
+    const qwen = pick(unets, /qwen.*image.*edit.*2511/i) || pick(unets, /qwen.*image.*edit/i), kontext = pick(unets, /kontext/i);
+    if (qwen) {
+      if ((await cchoices(url, 'TextEncodeQwenImageEditPlus', 'prompt')) === null) throw new Error('This ComfyUI is too old for Qwen Image Edit (no TextEncodeQwenImageEditPlus): update it.');
+      const clip = pick(await cchoices(url, 'CLIPLoader', 'clip_name'), /qwen.?2\.5.?vl/i), vae = pick(vaes, /qwen.*vae/i);
+      const v2511 = /2511/.test(qwen), loras = await cchoices(url, 'LoraLoaderModelOnly', 'lora_name') || [];
+      // the Lightning LoRA of the same version (a 2509 one does not fit 2511 and back)
+      const lora = v2511 ? pick(loras, /2511.*lightning|lightning.*2511/i) : pick(loras.filter(x => !/2511/.test(x)), /edit.*lightning|lightning.*edit/i);
+      const cfgnorm = (await cchoices(url, 'CFGNorm', 'strength')) !== null;
+      // 0.13.10-0.13.11: optional 18+ LoRAs (the installer's «18+ LoRAs»), used only for explicit pictures
+      const anatomy = loras.filter(x => /nsfw|nud(e|ity)|sexgod/i.test(x) && !/lightning|penis|couple|hogtied/i.test(x));
+      // 0.15.3 fix (owner: «a man without manhood»): the male anatomy LoRA, only for a pair photo with a naked man
+      const male = loras.find(x => /penis|male.?anatom/i.test(x) && !/female/i.test(x)) || null;
+      const couple = loras.find(x => /couple/i.test(x)) || null;   // 0.15.3 fix (owner): two bodies joined, only for an explicit pair photo
+      // 2511 reads its reference through FluxKontextMultiReferenceLatentMethod (the official template: index_timestep_zero)
+      let refMethod = null;
+      if (v2511) {
+        const j = await cget(url, '/object_info/FluxKontextMultiReferenceLatentMethod'), nd = j && j.FluxKontextMultiReferenceLatentMethod;
+        const req = nd && nd.input && Object.assign({}, nd.input.required, nd.input.optional);
+        const name = req && Object.keys(req).find(n => [].concat(req[n][0], (req[n][1] || {}).options || []).includes('index_timestep_zero'));
+        if (!name) throw new Error('This ComfyUI is too old for Qwen Image Edit 2511 (no FluxKontextMultiReferenceLatentMethod): update it.');
+        refMethod = { name, value: 'index_timestep_zero' };
+      }
+      if (!clip || !vae) throw new Error('Qwen Image Edit is there, but its text encoder (qwen_2.5_vl) or VAE (qwen_image_vae) is missing.');
+      d = { kind: 'qwen', unet: qwen, clip, vae, lora, cfgnorm, anatomy, male, couple, v2511, refMethod };
+    } else if (kontext) {
+      const clips = await cchoices(url, 'DualCLIPLoader', 'clip_name1') || [];
+      const clip1 = pick(clips, /clip_l/i), clip2 = pick(clips, /t5xxl/i), vae = pick(vaes, /^ae\.|flux.*vae|(^|[\\/])ae\.safetensors/i);
+      if (!clip1 || !clip2 || !vae) throw new Error('Flux Kontext is there, but clip_l, t5xxl or the Flux VAE (ae.safetensors) is missing.');
+      d = { kind: 'kontext', unet: kontext, clip1, clip2, vae };
+    } else throw new Error('ComfyUI has no Qwen Image Edit or Flux Kontext model (GGUF) in models/unet.');
+    comfyFound[k] = d;
+    return d;
+  }
+  const lorasOf = d => [].concat(d && d.anatomy || []).filter(Boolean);
+  function comfyName(d) { return d ? (d.kind === 'qwen' ? 'Qwen Image Edit' + (d.v2511 ? ' 2511' : '') + (d.lora ? ' + Lightning' : '') + (lorasOf(d).length ? ' + 18+ LoRA' + (lorasOf(d).length > 1 ? ' x' + lorasOf(d).length : '') : '') + (d.male ? ' + male LoRA' : '') + (d.couple ? ' + couple LoRA' : '') : 'Flux Kontext') + ' · ' + d.unet : ''; }
+  // the workflow in ComfyUI's API format; image: the uploaded reference's name, or none (the four variants)
+  // anatomy: an explicit picture (18+ on the player's PC): the 18+ anatomy LoRA joins in, with its trigger word
+  function comfyWorkflow(d, { prompt, seed, image, images, nude, anatomy, aspect, male, solo }) {
+    const more = (images || []).slice(0, COMFY.moreRefs);   // 0.19.2: pictures 2, 3 (things to wear)
+    const wh = COMFY.sizes[aspect] || [COMFY.w, COMFY.h];
+    const neg = COMFY.negative + (nude ? '' : ', ' + COMFY.dressed), W = wh[0], H = wh[1], sd = seed != null ? seed : Math.floor(Math.random() * 1e9);
+    const g = {}, out = { save: { class_type: 'SaveImage', inputs: { images: ['dec', 0], filename_prefix: 'genie' } } };
+    g.unet = { class_type: 'UnetLoaderGGUF', inputs: { unet_name: d.unet } };
+    g.vae = { class_type: 'VAELoader', inputs: { vae_name: d.vae } };
+    g.lat = { class_type: 'EmptySD3LatentImage', inputs: { width: W, height: H, batch_size: 1 } };
+    if (image) g.img = { class_type: 'LoadImage', inputs: { image } };
+    if (image) more.forEach((m, i) => { g['img' + (i + 2)] = { class_type: 'LoadImage', inputs: { image: m } }; });
+    let model = ['unet', 0], pos, negc, steps, cfg;
+    if (d.kind === 'qwen') {
+      g.clip = { class_type: 'CLIPLoader', inputs: { clip_name: d.clip, type: 'qwen_image', device: 'default' } };
+      if (d.lora) { g.lora = { class_type: 'LoraLoaderModelOnly', inputs: { model, lora_name: d.lora, strength_model: 1 } }; model = ['lora', 0]; }
+      // two LoRAs together each get a little less; 0.15.3 fix (owner: with a man in the picture a female-only LoRA blended the
+      // anatomy): with the male LoRA, the female-only one stays out and the general one is weaker
+      const withMale = !!(nude && anatomy && male && d.male);
+      const l18 = (nude && anatomy ? lorasOf(d) : []).filter(x => !withMale || !/female|sexgod/i.test(x)).concat(withMale ? [d.male] : [], withMale && d.couple && !solo ? [d.couple] : []);   // 0.17.8: a man alone needs no couple LoRA
+      const pow = name => !withMale ? (l18.length > 1 ? COMFY.anatomy2 : COMFY.anatomy) : name === d.couple ? COMFY.couple : name === d.male ? (d.couple && !solo ? COMFY.maleWith : COMFY.male) : COMFY.withMale;
+      l18.forEach((name, i) => { const id = i ? 'lora18_' + i : 'lora18'; g[id] = { class_type: 'LoraLoaderModelOnly', inputs: { model, lora_name: name, strength_model: pow(name) } }; model = [id, 0]; });
+      if (l18.length) prompt = 'nsfw, Nude. ' + prompt;   // their trigger words
+      g.shift = { class_type: 'ModelSamplingAuraFlow', inputs: { model, shift: d.v2511 ? 3.1 : 3 } }; model = ['shift', 0];
+      if (d.cfgnorm) { g.norm = { class_type: 'CFGNorm', inputs: { model, strength: 1 } }; model = ['norm', 0]; }
+      const enc = text => Object.assign({ clip: ['clip', 0], prompt: text, vae: ['vae', 0] }, image ? { image1: ['img', 0] } : {}, ...(image ? more : []).map((m, i) => ({ ['image' + (i + 2)]: ['img' + (i + 2), 0] })));
+      g.pos = { class_type: 'TextEncodeQwenImageEditPlus', inputs: enc(prompt) };
+      g.neg = { class_type: 'TextEncodeQwenImageEditPlus', inputs: enc(neg) };
+      pos = ['pos', 0]; negc = ['neg', 0];
+      if (d.refMethod) {
+        g.posm = { class_type: 'FluxKontextMultiReferenceLatentMethod', inputs: { conditioning: pos, [d.refMethod.name]: d.refMethod.value } };
+        g.negm = { class_type: 'FluxKontextMultiReferenceLatentMethod', inputs: { conditioning: negc, [d.refMethod.name]: d.refMethod.value } };
+        pos = ['posm', 0]; negc = ['negm', 0];
+      }
+      // the official templates: 2509 20 steps / cfg 2.5, 2511 40 / 3; with the 8-step Lightning LoRA 8 / 1
+      steps = d.lora ? 8 : d.v2511 ? 40 : 20; cfg = d.lora ? 1 : d.v2511 ? 3 : 2.5;
+    } else {
+      g.clip = { class_type: 'DualCLIPLoader', inputs: { clip_name1: d.clip1, clip_name2: d.clip2, type: 'flux', device: 'default' } };
+      g.txt = { class_type: 'CLIPTextEncode', inputs: { clip: ['clip', 0], text: prompt } };
+      let c = ['txt', 0];
+      if (image) {
+        g.scale = { class_type: 'FluxKontextImageScale', inputs: { image: ['img', 0] } };
+        g.enc = { class_type: 'VAEEncode', inputs: { pixels: ['scale', 0], vae: ['vae', 0] } };
+        g.ref = { class_type: 'ReferenceLatent', inputs: { conditioning: c, latent: ['enc', 0] } }; c = ['ref', 0];
+        more.forEach((m, i) => {   // 0.19.2: Kontext takes more references chained
+          const n = i + 2;
+          g['scale' + n] = { class_type: 'FluxKontextImageScale', inputs: { image: ['img' + n, 0] } };
+          g['enc' + n] = { class_type: 'VAEEncode', inputs: { pixels: ['scale' + n, 0], vae: ['vae', 0] } };
+          g['ref' + n] = { class_type: 'ReferenceLatent', inputs: { conditioning: c, latent: ['enc' + n, 0] } }; c = ['ref' + n, 0];
+        });
+      }
+      g.guid = { class_type: 'FluxGuidance', inputs: { conditioning: c, guidance: 2.5 } };
+      g.zero = { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['txt', 0] } };
+      pos = ['guid', 0]; negc = ['zero', 0]; steps = 20; cfg = 1;
+    }
+    g.ks = { class_type: 'KSampler', inputs: { model, positive: pos, negative: negc, latent_image: ['lat', 0], seed: sd, steps, cfg, sampler_name: 'euler', scheduler: 'simple', denoise: 1 } };
+    g.dec = { class_type: 'VAEDecode', inputs: { samples: ['ks', 0], vae: ['vae', 0] } };
+    return Object.assign(g, out);
+  }
+  // 0.13.7: a newer ComfyUI may give a node another required widget (the official 2509 template saves CFGNorm with two):
+  // every required input the workflow leaves out gets the default /object_info gives it, so the prompt still validates.
+  function comfyFill(g, info) {
+    for (const n of Object.values(g)) {
+      const d = info[n.class_type], req = d && d.input && d.input.required;
+      if (!req) continue;
+      for (const [k, spec] of Object.entries(req)) {
+        if (k in n.inputs || !Array.isArray(spec)) continue;
+        const o = spec[1] || {};
+        if (o.default !== undefined) n.inputs[k] = o.default;
+        else if (Array.isArray(spec[0]) && spec[0].length) n.inputs[k] = spec[0][0];
+        else if (Array.isArray(o.options) && o.options.length) n.inputs[k] = o.options[0];
+      }
+    }
+    return g;
+  }
+  const comfyInfo = {};
+  async function comfyComplete(url, g) {
+    const k = cbase(url), info = comfyInfo[k] || (comfyInfo[k] = {});
+    for (const t of new Set(Object.values(g).map(n => n.class_type))) {
+      if (info[t] === undefined) { try { info[t] = (await cget(url, '/object_info/' + t))[t] || null; } catch (e) { info[t] = null; } }
+    }
+    return comfyFill(g, info);
+  }
+  function dataBlob(src) {
+    const m = /^data:([^;]+);base64,(.*)$/.exec(src || ''); if (!m) return null;
+    const bin = atob(m[2]), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    return new Blob([a], { type: m[1] });
+  }
+  function blobData(b) { return new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); }); }
+  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect, male, solo, onQueued }) {
+    const d = await comfyDetect(url), base = cbase(url);
+    const up = async src => {
+      const fd = new FormData(), b = dataBlob(src);
+      if (!b) throw new Error('Her reference picture could not be read.');
+      fd.append('image', b, 'genie-ref-' + (b.size % 100000) + '-' + b.size + '.' + (b.type === 'image/png' ? 'png' : 'jpg')); fd.append('overwrite', 'true');
+      const r = await fetch(base + '/upload/image', { method: 'POST', body: fd });
+      if (!r.ok) throw await readError(r, 'ComfyUI upload');
+      const j = await r.json(); return (j.subfolder ? j.subfolder + '/' : '') + j.name;
+    };
+    let image = '';
+    const images = [];
+    if (refs && refs[0]) { image = await up(refs[0]); for (const x of refs.slice(1, 1 + COMFY.moreRefs)) images.push(await up(x)); }   // 0.19.2
+    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, comfyWorkflow(d, { prompt, seed, image, images, nude, anatomy, aspect, male, solo })), client_id: 'genie' }) });
+    if (!r.ok) {
+      let msg = 'ComfyUI error ' + r.status;
+      try { const j = await r.json(); if (j.error) msg += ': ' + (j.error.message || '') + (j.node_errors ? ' ' + JSON.stringify(j.node_errors).slice(0, 300) : ''); } catch (e) {}
+      throw new Error(msg);
+    }
+    const id = (await r.json()).prompt_id;
+    if (onQueued) onQueued(id);   // 0.15.3 fix: the page keeps the id, so a reload can pick the picture up or cancel it
+    return comfyResult(url, id, seed);
+  }
+  // wait for a queued ComfyUI prompt and fetch its picture: { src, cost, seed }
+  async function comfyResult(url, id, seed) {
+    const base = cbase(url), t0 = Date.now();
+    for (;;) {
+      await new Promise(ok => setTimeout(ok, COMFY.poll));
+      const h = (await cget(url, '/history/' + id))[id];
+      if (h) {
+        const st = h.status || {};
+        if (st.status_str === 'error') { const m = (st.messages || []).find(x => x[0] === 'execution_error'); throw new Error('ComfyUI failed' + (m ? ': ' + (m[1].exception_message || '').trim().slice(0, 200) : '.')); }
+        const im = h.outputs && h.outputs.save && h.outputs.save.images && h.outputs.save.images[0];
+        if (im) {
+          const v = await fetch(base + '/view?' + new URLSearchParams({ filename: im.filename, subfolder: im.subfolder || '', type: im.type || 'output' }));
+          if (!v.ok) throw await readError(v, 'ComfyUI');
+          return { src: await blobData(await v.blob()), cost: 0, seed };
+        }
+        if (st.completed) throw new Error('ComfyUI finished without a picture.');
+      }
+      if (Date.now() - t0 > COMFY.timeout) throw new Error('ComfyUI took too long (over 15 minutes).');
+    }
+  }
+  // 0.15.3 fix (owner): stop a picture — out of ComfyUI's queue, or interrupted if it is being drawn now
+  async function comfyCancel(url, id) {
+    const base = cbase(url);
+    let running = false;
+    try { const q = await cget(url, '/queue'); running = (q.queue_running || []).some(x => x[1] === id); } catch (e) {}
+    await fetch(base + '/queue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ delete: [id] }) }).catch(() => {});
+    if (running) await fetch(base + '/interrupt', { method: 'POST' }).catch(() => {});
+    return running;
+  }
+
+  // ---------- one entry point for the chosen provider ----------
+  // st: { picProvider, imageModel, comfyUrl, picUrl, picPreset }; keys: { key }. opt: { prompt, refs, seed, aspect, onQueued }
+  function provider(st) {
+    const p = st.picProvider || 'off';
+    return {
+      name: p,
+      paid: p === 'openrouter',
+      async draw(opt, keys) {
+        if (p === 'openrouter') return imageGen({ key: keys.key, model: st.imageModel || PIC.model, prompt: opt.prompt, refs: opt.refs, seed: opt.seed, aspect: opt.aspect });
+        if (p === 'comfy') return comfyImageGen({ url: st.comfyUrl, prompt: opt.prompt, refs: opt.refs, seed: opt.seed, aspect: opt.aspect, onQueued: opt.onQueued });
+        if (p === 'kobold') return koboldImageGen({ url: st.picUrl || st.localUrl, preset: st.picPreset || 'kontext', prompt: opt.prompt, refs: opt.refs, seed: opt.seed, aspect: opt.aspect });
+        throw new Error('Pictures are off: pick a picture provider in Settings → Pictures.');
+      },
+    };
+  }
+  // does this provider keep her face when she changes clothes (takes a reference picture)?
+  const takesRef = st => st.picProvider === 'openrouter' || st.picProvider === 'comfy' || (st.picProvider === 'kobold' && (KPIC.presets[st.picPreset || 'kontext'] || {}).ref !== false);
+
+  return { PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = Pictures;
