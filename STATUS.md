@@ -1,6 +1,6 @@
 # STATUS — Genie
 
-Build: **0.9.12** (explicit pictures on top of the finished spec 0.1–0.5).
+Build: **0.9.13** (explicit pictures on top of the finished spec 0.1–0.5).
 
 ## Done
 - Repo skeleton: `build.js` (dist/genie.html + site/), CI as before, tests.

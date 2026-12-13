@@ -86,6 +86,7 @@ const Pictures = (function () {
   // apply what a reply said: { wear, off: [..], on: [..] } to the list; returns a new list. Taking the last shoes off leaves her barefoot.
   function applyTags(pieces, tg) {
     let out = tg && tg.wear ? parsePieces(tg.wear) : pieces.slice();
+    const wasBare = pieces.some(p => classes(p).some(c => c[0] === 'barefoot'));
     const hadShoes = out.some(p => classes(p).some(c => c[0] === 'shoes'));
     for (const o of (tg && tg.off) || []) {
       if (/^(all|everything|all (of )?(my|her) clothes|all clothes|nothing|усе|все|все вбрання)$/iu.test(o.trim())) { out = []; continue; }
@@ -97,6 +98,7 @@ const Pictures = (function () {
     }
     const shoesNow = out.some(p => classes(p).some(c => c[0] === 'shoes')), bare = out.some(p => classes(p).some(c => c[0] === 'barefoot'));
     if (out.length && hadShoes && !shoesNow && !bare && !(tg && tg.wear)) out.push('barefoot');
+    if (tg && tg.wear && out.length && wasBare && !shoesNow && !bare) out.push('barefoot');   // a new outfit that names no shoes keeps her barefoot
     if (shoesNow && bare) out = out.filter(p => !classes(p).some(c => c[0] === 'barefoot'));
     return out.slice(0, 14);
   }
@@ -121,8 +123,9 @@ const Pictures = (function () {
     const nud = nudity(what), ex = !!o.explicit;
     if ((nud || SHEER.test(what)) && !ex) return { ok: false, why: nud ? 'Nude pictures need 18+ on and a picture model on your PC (ComfyUI / KoboldCpp).' : 'Outfit pictures show ordinary clothing only.' };
     const age = Math.max(18, Math.floor(Number(c && c.age) || 18));
+    const micro = ex && /(micro|мікро|микро|string|tiny|crochet)[^,.;]{0,30}(bikini|бікіні|бикини)|(bikini|бікіні|бикини)[^,.;]{0,30}(micro|мікро|микро|string)/iu.test(what);
     const sheerParts = ex && !nud ? parsePieces(what).filter(x => SHEER.test(x)) : [], sheer = sheerParts.length > 0;   // sheer cloth is explicit-only; then the picture must really show it
-    return { ok: true, nude: ex && (!!nud || sheer), prompt: `The same adult woman (${age} years old) as in the reference image: keep exactly her face, hair, skin, body and proportions. ${nud === 'naked' ? 'Now she is completely naked, no clothes at all.' : 'Now she wears: ' + what + (nud ? ' (' + nud + ')' : '') + (/barefoot|босоніж|босиком|без взутт/iu.test(what) ? ' She is barefoot: bare feet, no shoes, no socks, even if the reference shows shoes.' : ' Shoes that suit the clothes.')}${sheer ? ' Sheer pieces, EACH of them clearly see-through and NOT opaque, her skin and the outline of her body visible through the whole piece (sleeves included): ' + sheerParts.join('; ') + '.' : ''} Nothing else: no extra jewellery, chains, trims or ornaments beyond what is listed. ` +
+    return { ok: true, nude: ex && (!!nud || sheer), prompt: `The same adult woman (${age} years old) as in the reference image: keep exactly her face, hair, skin, body and proportions. ${nud === 'naked' ? 'Now she is completely naked, no clothes at all.' : 'Now she wears: ' + what + (nud ? ' (' + nud + ')' : '') + (/barefoot|босоніж|босиком|без взутт/iu.test(what) ? ' She is barefoot: bare feet, no shoes, no socks, even if the reference shows shoes.' : ' Shoes that suit the clothes.')}${micro ? ' A MICRO bikini: extremely small, tiny triangle cups that barely cover, thin string ties, a minimal thong-style bottom, minimal coverage with large areas of bare skin, not an ordinary bikini.' : ''}${sheer ? ' Sheer pieces, EACH of them clearly see-through and NOT opaque, her skin and the outline of her body visible through the whole piece (sleeves included): ' + sheerParts.join('; ') + '.' : ''} Nothing else: no extra jewellery, chains, trims or ornaments beyond what is listed. ` +
       'The same pose, stance and camera angle as in the reference, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
   // the same look twice costs nothing: a stable key from the face and the words
@@ -429,7 +432,7 @@ const Pictures = (function () {
   function parseClothesCheck(raw) {
     const m = String(raw || '').match(/\{[\s\S]*\}/); if (!m) return null;
     try {
-      const j = JSON.parse(m[0]), arr = a => (Array.isArray(a) ? a : []).map(x => cleanOne(x, 80)).filter(x => x && !unsafe(x)).slice(0, 6);
+      const j = JSON.parse(m[0]), arr = a => (Array.isArray(a) ? a : []).map(x => cleanOne(x, 200)).filter(x => x && !unsafe(x)).slice(0, 6);
       const r = { off: arr(j.off), on: arr(j.on), wear: j.wear ? cleanOne(j.wear, 300) : '' };
       if (r.wear && unsafe(r.wear)) r.wear = '';
       return r.off.length || r.on.length || r.wear ? r : null;

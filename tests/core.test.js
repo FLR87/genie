@@ -566,3 +566,10 @@ test('clothes safety net: clothes that appear or are replaced without a take-off
   assert(C.clothesChange('Натомість на ній з\'являється крихітне бікіні: два маленькі трикутники тонкої білої тканини.'));
   assert(C.clothesChange('The dress turns into a silk robe.')); assert(!C.clothesChange('Вона усміхається, і з\'являється ямочка на щоці.'));
 });
+test('micro bikini is spelled out only with explicit on; a new outfit without shoes keeps her barefoot', () => {
+  assert(!/MICRO bikini/.test(P.outfitDraft(jin, 'ivory micro bikini').prompt || ''));
+  assert(/MICRO bikini/.test(P.outfitDraft(jin, 'ivory micro bikini, barefoot', { explicit: true }).prompt));
+  assert(P.applyTags(['silk top', 'harem pants', 'barefoot'], { wear: 'ivory micro bikini' }).includes('barefoot'));
+  assert(!P.applyTags(['silk top', 'barefoot'], { wear: 'ivory bikini, white sandals' }).includes('barefoot'));
+  assert(P.parseClothesCheck('{"off":[],"on":["micro bikini in ivory: two tiny triangles of fabric connected by thin strings that cross on the hips"],"wear":null}').on[0].length > 90);
+});

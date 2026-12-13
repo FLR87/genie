@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.13 — Micro bikini, barefoot kept
+Owner: «micro bikini» came out as an ordinary bikini with sandals and a cut-off description. Checked pieces keep 200 chars; a new outfit that names no shoes keeps her barefoot; with explicit on, a micro bikini is spelled out (tiny cups, strings, minimal coverage).
+
 ## 0.9.12 — Clothes that appear
 Owner: she wrote «a tiny bikini appears on her», no tag and no check fired. The net now also reacts to a garment word together with an «appears / turns into / instead» word, and the rules say such changes count.
 
