@@ -1,6 +1,6 @@
 # STATUS — Genie
 
-Build: **0.9.2** (explicit pictures on top of the finished spec 0.1–0.5).
+Build: **0.9.3** (explicit pictures on top of the finished spec 0.1–0.5).
 
 ## Done
 - Repo skeleton: `build.js` (dist/genie.html + site/), CI as before, tests.
@@ -31,6 +31,8 @@ Build: **0.9.2** (explicit pictures on top of the finished spec 0.1–0.5).
 - 0.9.1 picture queue (`run` / `dequeue` in `ui-pics.js`): every picture (photo, selfie, outfit, «She chooses», faces) joins one FIFO line, one drawn at a time, none is refused as «busy». The 🖼 chip (top right) opens the queue: remove any entry, also the one being drawn (ComfyUI is interrupted). A removed photo loses its chat placeholder. The old Cancel buttons are gone (hidden).
 
 - 0.9.2 what she wears is a list of pieces (`genie.worn.<id>`, with `genie.wear.<id>` as its text): she changes ONE piece with hidden `[off: piece]` / `[on: piece]` (several allowed), a whole outfit with `[wear: …]`; the code keeps the rest, derives topless / bottomless / naked from the pieces (`bareState`, `piecesText`) and tells her the exact list in every tail. Wardrobe top shows the pieces as chips (✕ takes off) + «put on». Replaces the 0.9.0 «restate everything» rule.
+
+- 0.9.3 clothes safety net: when a reply talks about clothes (`Core.clothesChange`, UK / RU / EN words such as «босоніж», «зняла», «takes off») but has no `[wear/off/on]` tag, one short call (`clothesCheckAsk` / `parseClothesCheck`, temperature 0, cost counted as «other») reads the real change out of the text and feeds the same flow (pieces, ask / auto drawing).
 
 ## Next
 Nothing planned. First thing: play with a real OpenRouter key and a real ComfyUI and fix what shows up («small fixes from the owner's play»). Ideas that need approval: voice, interface languages (see `docs/IDEAS.md`).

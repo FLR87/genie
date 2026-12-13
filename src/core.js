@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.9.2';
+const BUILD = '0.9.3';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -203,6 +203,9 @@ function parseTags(text) {
   return { text: out.trim(), wear: ok(got.wear), selfie: ok(got.selfie), off: offs.map(ok).filter(Boolean), on: ons.map(ok).filter(Boolean) };
 }
 const parseWear = parseTags;
+// a reply that talks about taking clothes off or putting them on (Ukrainian / Russian / English): the safety net when she forgot the hidden tag
+const CLOTH_CHANGE = /знімає|зняла|скидає|скинула|стягує|стягнула|розстібає|розстебнула|одягає|одягла|вдягає|вдягнула|натягує|натягнула|накидає|накинула|взуває|взула|роззува|роззул|босоніж|босиком|разувается|разулась|снимает|сняла|одевает|надевает|надела|take[sn]? off|took off|slips? off|slipped off|puts? on\b|put on\b|barefoot|unbutton|kicks? off|pulls? off|undress|unzips?/iu;
+const clothesChange = t => CLOTH_CHANGE.test(String(t || ''));
 function trimCut(text) {
   const t = String(text || '');
   let end = -1, m; const re = /[.!?…]+["»”*)]*(?=\s|$)/g;
@@ -391,6 +394,7 @@ function stubLLM(name = 'Jin') {
     async complete(messages, opt = {}) {
       const sys = String(messages[0].content);
       if (/^Look at the picture/.test(sys)) return { text: JSON.stringify({ desc: 'A long dark-red evening dress of soft silk with thin straps.', kind: 'garment', person: false, explicit: false, minor: false }), cost: 0, tokens: 0 };
+      if (/^You track what an adult woman wears/.test(sys)) return { text: '{"off":["ankle boots"],"on":[],"wear":null}', cost: 0, finish: 'stop' };
       if (/^You are a stylist for/.test(sys)) return { text: JSON.stringify({ name: 'Rainy Day', desc: 'A mustard knit sweater, dark green corduroy skirt, brown ankle boots and a grey scarf.' }), cost: 0, finish: 'stop' };
       if (/^You compose a candid photo/.test(sys)) return { text: JSON.stringify({ pose: 'She leans on the window sill and smiles at the camera.', setting: 'a cosy room, warm lamp light', caption: 'A quiet moment together.' }), cost: 0, tokens: 0 };
       const last = messages[messages.length - 1].content, text = pick(last);
@@ -499,7 +503,7 @@ function importData(raw) {
   return { cards, chat, skipped };
 }
 
-const Core = { wardrobeLine, userLang, russianLeak, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
+const Core = { clothesChange, wardrobeLine, userLang, russianLeak, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
   checkText, blockedLine, validateCharacter, defaultSettings, fill, temperamentText, opening, tailText, buildMessages, textOf, overusedPhrases, repeatsOpening,
   parseReply, trimCut, unthink, readError, sseParser, openRouterLLM, localLLM, localModels, localOf, noThink, fixUrl, listOpenRouterModels, stubLLM, makeLLM,
   newMsg, lastOf, editMsg, swipe, deleteMsg, generate, spendDay, addSpend, canSpend, spendByKind, exportData, importData };

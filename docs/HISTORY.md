@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.3 — Clothes safety net
+Owner's play: «сидить босоніж», no tag, no picture. Keyword trigger + one reading call.
+
 ## 0.9.2 — Worn pieces
 Owner: what is on her must not get lost. Structured list instead of one free text; one-piece tags; chips in the wardrobe.
 

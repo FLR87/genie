@@ -525,6 +525,13 @@ test('worn pieces: [off:] and [on:] tags are parsed and stripped', () => {
   assert.deepStrictEqual(C.parseTags('x [off: a girl, 13 years old]').off, []);
 });
 
+test('clothes safety net: prose about clothes is detected, the answer is parsed and kept safe', () => {
+  assert(C.clothesChange('Вона сидить на дивані по-домашньому, босоніж.')); assert(C.clothesChange('*takes off her coat*')); assert(C.clothesChange('Она сняла свитер')); assert(!C.clothesChange('Вона п\'є чай і посміхається.'));
+  const q = P.chooseAsk ? P.clothesCheckAsk(['jeans', 'ankle boots'], 'x') : null; assert(/"jeans", "ankle boots"/.test(q[0].content));
+  assert.deepStrictEqual(P.parseClothesCheck('{"off":["ankle boots"],"on":[],"wear":null}'), { off: ['ankle boots'], on: [], wear: '' });
+  assert.strictEqual(P.parseClothesCheck('{"off":[],"on":[],"wear":null}'), null); assert.deepStrictEqual(P.parseClothesCheck('{"off":["a girl, 13 years old"],"on":[],"wear":null}'), null);
+});
+
 (async () => {
   let fail = 0;
   for (const [name, fn] of tests) { try { await fn(); n++; } catch (e) { fail++; console.log('FAIL', name, '\n  ', e.message); } }

@@ -372,6 +372,22 @@ const Pictures = (function () {
       return r.pose || r.caption ? r : null;
     } catch (e) { return null; }
   }
+  // the safety net: she described a change of clothes in prose but forgot the hidden tag; one short call reads it out
+  function clothesCheckAsk(pieces, reply) {
+    return [{ role: 'system', content: 'You track what an adult woman wears. She currently wears exactly: ' + (pieces.length ? pieces.map(p => '"' + p + '"').join(', ') : 'nothing') + '. ' +
+        'Read her reply and report only REAL changes that happened in it (not wishes, offers, questions or things she only talks about). Barefoot means shoes and socks are off. ' +
+        'Answer with JSON only: {"off": [pieces she took off, written exactly as listed], "on": [short English description of each piece she put on], "wear": null, or a full English description only if she changed into a whole different outfit}. If nothing changed: {"off":[],"on":[],"wear":null}.' },
+      { role: 'user', content: String(reply || '').slice(0, 1500) }];
+  }
+  function parseClothesCheck(raw) {
+    const m = String(raw || '').match(/\{[\s\S]*\}/); if (!m) return null;
+    try {
+      const j = JSON.parse(m[0]), arr = a => (Array.isArray(a) ? a : []).map(x => cleanOne(x, 80)).filter(x => x && !unsafe(x)).slice(0, 6);
+      const r = { off: arr(j.off), on: arr(j.on), wear: j.wear ? cleanOne(j.wear, 300) : '' };
+      if (r.wear && unsafe(r.wear)) r.wear = '';
+      return r.off.length || r.on.length || r.wear ? r : null;
+    } catch (e) { return null; }
+  }
   // «She chooses»: a random outfit from different categories, fitted to the season, the time and the mood. cats: from pickCats
   const pickCats = rnd => { const r = rnd || Math.random, base = r() < 0.3 ? ['dress'] : ['top', 'bottom']; base.push(['outerwear', 'legwear', 'accessory'][Math.floor(r() * 3)], 'shoes'); return base; };
   function chooseAsk(c, o) {
@@ -479,6 +495,6 @@ const Pictures = (function () {
   // does this provider keep her face when she changes clothes (takes a reference picture)?
   const takesRef = st => st.picProvider === 'openrouter' || st.picProvider === 'comfy' || (st.picProvider === 'kobold' && (KPIC.presets[st.picPreset || 'kontext'] || {}).ref !== false);
 
-  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, explicitOk, nudity, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
+  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, explicitOk, nudity, clothesCheckAsk, parseClothesCheck, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Pictures;

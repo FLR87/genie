@@ -124,6 +124,14 @@
     ls.setItem(U.wearKey(), text); ls.setItem(piecesKey(), JSON.stringify(pcs)); wearChanged();
   };
   U.worn = pieces;
+  // she wrote a change of clothes but no hidden tag: one short call reads the change out of the reply
+  U.checkClothes = async text => {
+    const s = U.st; if (s.provider === 'openrouter' && !Core.canSpend(ls, s)) return;
+    try {
+      const r = await U.llm().complete(Pictures.clothesCheckAsk(pieces(), text), { maxTokens: 160, temperature: 0 });
+      Core.addSpend(ls, r.cost, 'other'); const tg = Pictures.parseClothesCheck(r.text); if (tg) U.onWear({ wear: tg.wear || null, off: tg.off, on: tg.on });
+    } catch (e) { /* quiet: it is only a safety net */ }
+  };
   U.setPieces = arr => { ls.setItem(U.wearKey(), Pictures.piecesText(arr)); ls.setItem(piecesKey(), JSON.stringify(arr)); wearChanged(); };
   function wearChanged() {
     const st = U.st, mode = st.outfitPics || 'ask'; if (mode === 'off' || check(true)) return;

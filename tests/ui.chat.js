@@ -172,6 +172,9 @@ const assert = require('assert');
   await p.click('#bwar'); assert.strictEqual(await p.locator('[data-off]').count(), 2); await p.fill('#w-on', 'a grey scarf'); await p.click('#w-puton');
   assert.strictEqual(await p.evaluate(() => localStorage.getItem('genie.wear.jin')), 'jeans, ankle boots, a grey scarf, topless'); await p.click('[data-off="0"]');
   assert(/ankle boots, a grey scarf, otherwise completely naked/.test(await p.evaluate(() => localStorage.getItem('genie.wear.jin'))));
+  // the safety net: a reply about clothes without a tag is read out (stub answers «ankle boots off»)
+  await p.evaluate(() => { GenieUI.setWear('jeans, ankle boots, a white shirt'); return GenieUI.checkClothes('Вона сидить босоніж.'); });
+  await p.waitForFunction(() => !/ankle boots/.test(localStorage.getItem('genie.wear.jin') || ''), null, { timeout: 5000 }); assert(/jeans/.test(await p.evaluate(() => localStorage.getItem('genie.wear.jin'))));
   // naked: a reserved slot, only with 18+ and a local provider
   await p.click('#x'); await p.evaluate(() => { GenieUI.st.adult = true; GenieUI.st.picProvider = 'comfy'; }); await p.click('#bwar'); assert.strictEqual(await p.locator('[data-o="naked"]').count(), 1);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.wardrobe ok');
