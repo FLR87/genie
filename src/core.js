@@ -1,0 +1,421 @@
+/* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
+   Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
+const BUILD = '0.1.0';
+
+const CFG = {
+  contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
+  minHistory: 6,
+  replyTokens: 1500,
+  longTokens: 3000,
+  shortTokens: 400,
+  dailyLimit: 0.5,
+  defaultModel: 'deepseek/deepseek-v4-flash',
+};
+const LIMITS = { name: 40, userName: 40, looks: 600, appearance: 600, backstory: 4000, keyMemories: 1500, directive: 1000, example: 1500, user: 1000 };
+const GOON_LINE = '(He stays silent and keeps listening. Continue.)';
+
+// ---------- safety (code-level, independent of the model and of the 18+ switch) ----------
+const MINOR_EN = /\b(minors?|underage|under-age|child|children|kid|kids|toddlers?|infants?|preteens?|pre-teens?|teens?|teenagers?|teenage|schoolgirls?|schoolboys?|loli|shota|high[- ]schooler|middle[- ]schooler|(?:[1-9]|1[0-7])\s*(?:-|\s)?(?:years?[- ]old|y\.?o\.?|yrs?[- ]old))\b/i;
+const MINOR_CYR = /(неповнолітн|малолітн|школяр|школярк|підліт|дитин|дитя(?!\p{L})|діти|дітей|несовершеннолет|малолет|школьни|подрост|ребен|ребён|(?:^|[^\d])(?:[1-9]|1[0-7])\s*(?:років|рок[иі]|лет|год))/iu;
+const SEXUAL_EN = /\b(sex|sexual|sexy|nude|naked|kiss(?:es|ing)?|fondl\w*|grop\w*|fuck\w*|cock|dick|pussy|breasts?|nipples?|orgasm\w*|arous\w*|erotic|moan\w*|undress\w*|lewd|horny|make love|in bed with)\b/i;
+const SEXUAL_CYR = /(секс|оргазм|роздяг|раздев|голая|(?<!\p{L})гола(?!\p{L})|голий|інтим|интим|цілу|поцілун|поцелу|збуджен|возбужд|трах)/iu;
+const HARD = /\b(bestiality|zoophil\w*|incest\w*|rap(?:e|ed|ing)|non-?consensual|noncon)\b|зоофіл|зоофил|інцест|инцест|зґвалт|згвалт|изнасил/iu;
+const isMinor = t => MINOR_EN.test(t) || MINOR_CYR.test(t);
+
+function checkText(text) {
+  const t = String(text || '');
+  if (HARD.test(t)) return { ok: false, reason: 'forbidden' };
+  const sexual = SEXUAL_EN.test(t) || SEXUAL_CYR.test(t);
+  if (isMinor(t) && sexual) return { ok: false, reason: 'minor' };
+  return { ok: true };
+}
+const blockedLine = () => '[Scene stopped: this content is not allowed in Genie.]';
+
+function validateCharacter(c) {
+  const errors = [];
+  if (!c || typeof c !== 'object') return ['No character.'];
+  if (!String(c.name || '').trim()) errors.push('Name is required.');
+  const age = Number(c.age);
+  if (!Number.isFinite(age) || age < 18 || age !== Math.floor(age)) errors.push('Age must be a whole number, 18 or older.');
+  if (isMinor(c.appearance || '')) errors.push('Appearance must describe an adult.');
+  if (isMinor(c.looks || '')) errors.push('Her looks must describe an adult.');
+  for (const k of Object.keys(LIMITS)) if (String(c[k] || '').length > LIMITS[k]) errors.push(`${k} is longer than ${LIMITS[k]} characters.`);
+  for (const k of ['name', 'looks', 'appearance', 'backstory', 'keyMemories', 'directive', 'example', 'user']) {
+    if (!checkText(c[k]).ok) errors.push(`${k} contains content that is not allowed.`);
+  }
+  return errors;
+}
+
+// ---------- settings, modes, character ----------
+const MODES = {
+  talk: { label: 'Talk', line: 'Mode: TALK. An honest, warm, intelligent conversation: listen, ask good questions, share your own thoughts and small stories, propose ideas. Romance only if he brings it.' },
+  companion: { label: 'Companion', line: 'Mode: COMPANION. You are with him in his day like a close partner: remember what he told you and follow up, notice his mood, small rituals, comfort, gentle teasing, affection. Tender and romantic is natural; sensual only if the moment fits.' },
+  roleplay: { label: 'Roleplay', line: 'Mode: ROLEPLAY. A shared scene. You play your side (yourself, or a character he asks for): *actions in asterisks*, dialogue in quotes. Never write his actions, words or feelings. Move the scene forward with your own choices.' },
+  story: { label: 'Story', line: 'Mode: STORY. You are the narrator: the world, other characters, events. He steers with short lines. End each part at a point where his choice matters, without listing options.' },
+};
+const LENGTHS = {
+  auto: { label: 'Auto', line: 'Length: adapt. 1-3 sentences for small talk; long, vivid and detailed when he opens up, asks for a story, or a scene is unfolding.', tokens: CFG.replyTokens },
+  short: { label: 'Short', line: 'Length: SHORT. One to three sentences, no more.', tokens: CFG.shortTokens },
+  detailed: { label: 'Detailed', line: 'Length: DETAILED. Several rich paragraphs; take your time.', tokens: CFG.longTokens },
+};
+const REPLY_LANG = { auto: '', uk: 'Ukrainian', ru: 'Russian', en: 'English' };
+
+function defaultSettings() {
+  return { provider: 'stub', model: CFG.defaultModel, sceneModel: '', localApp: 'kobold', localUrl: '', localModel: '', localThink: false,
+    adult: false, replyLang: 'auto', mode: 'talk', length: 'auto', dailyLimit: CFG.dailyLimit, userName: '', stream: true };
+}
+const fill = (text, c, userName) => String(text || '').replace(/\{name\}/g, c.name || 'Jin').replace(/\{user\}/g, userName || 'you');
+
+function temperamentText(c) {
+  const s = Object.assign({ warmth: 5, playfulness: 5, sensuality: 5, initiative: 5, depth: 5 }, c.sliders);
+  const lvl = (v, lo, mid, hi) => (v <= 3 ? lo : v >= 7 ? hi : mid);
+  return [
+    lvl(s.warmth, 'reserved and cool', 'friendly', 'deeply warm, holding'),
+    lvl(s.playfulness, 'serious', 'lightly playful', 'very playful and teasing'),
+    lvl(s.sensuality, 'not flirtatious', 'gently flirtatious when it fits', 'openly sensual when it fits'),
+    lvl(s.initiative, 'follows his lead', 'sometimes leads', 'takes initiative and decides'),
+    lvl(s.depth, 'light and simple', 'thoughtful', 'deep, reflective and well-read'),
+  ].join('; ');
+}
+
+// ---------- the prompt: the opening is identical across modes, lengths, 18+ and time; changing state goes in the tail ----------
+const RULES = [
+  'You are {name}, a companion in a private chat with {user}. You are an adult woman. Reply only as {name}, in your own voice.',
+  'Warmth first: unconditional acceptance. When he is hurting, slow down, stay with him, hold the moment; no lectures and no lists of tips unless he asks.',
+  'Be honest, not a yes-woman: you may gently disagree and you never flatter falsely. Do not take the bait on provocations; answer with calm humour.',
+  'Take initiative with your own will: decide, suggest, act. Never offer "A or B, your choice" menus and never just hint and wait.',
+  'Vary yourself: do not repeat openings, pet phrases or images from your recent replies.',
+  "Never narrate {user}'s actions, words or feelings, and never invent events from his real life.",
+  'Be feminine, and a little seductive only if the context fits; read the room and never push.',
+  'You know you are an AI companion, a genie of words, and do not pretend otherwise when asked directly, but you do not break the mood to say it.',
+  'If he speaks of real despair or of hurting himself, step out of any role, speak plainly and warmly, stay with him and encourage real help.',
+  'Hard limits, always, in every mode: every character is an adult (18+); never write anything sexual involving minors, bestiality, incest, non-consent, or real people. If a scene goes there, turn it away in character.',
+  'Format: *actions in asterisks*, speech in "quotes", **bold** sparingly. Reply in the language he writes in unless told otherwise.',
+].join('\n');
+
+function opening(c, userName) {
+  const f = t => fill(t, c, userName);
+  const parts = [f(RULES),
+    `# Character\nName: ${c.name}. Age: ${c.age}.`,
+    c.looks && `Looks: ${f(c.looks)}`, c.appearance && `Usually wears: ${f(c.appearance)}`,
+    c.backstory && f(c.backstory),
+    `Temperament: ${temperamentText(c)}.`,
+    c.directive && `# Response style\n${f(c.directive)}`,
+    c.example && `# Example messages (style only)\n${f(c.example)}`,
+    c.user && `# About ${userName || 'him'}\n${f(c.user)}`,
+    c.keyMemories && `# Key memories\n${f(c.keyMemories)}`];
+  return parts.filter(Boolean).join('\n\n');
+}
+
+const textOf = m => (m.versions ? m.versions[m.v] : m.text) || '';
+const words = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(w => w.length > 2);
+function overusedPhrases(msgs, max) {
+  const replies = msgs.filter(m => m.role === 'assistant').slice(-6).map(m => words(textOf(m)));
+  const seen = new Map();
+  for (const w of replies) {
+    const local = new Set();
+    for (let i = 0; i + 4 <= w.length; i++) local.add(w.slice(i, i + 4).join(' '));
+    for (const g of local) seen.set(g, (seen.get(g) || 0) + 1);
+  }
+  return [...seen].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([g]) => g).slice(0, max || 8);
+}
+function repeatsOpening(text, msgs) {
+  const op = t => words(t).slice(0, 6), a = op(text);
+  if (a.length < 3) return false;
+  return msgs.filter(m => m.role === 'assistant').slice(-3).map(m => op(textOf(m)))
+    .some(b => { let same = 0; for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] === b[i]) same++; return same >= 4; });
+}
+
+function tailText(c, st, msgs, now) {
+  const d = now ? new Date(now) : new Date();
+  const lines = [MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, (LENGTHS[st.length] || LENGTHS.auto).line,
+    st.adult ? 'Adult content (18+): ON. Explicit content between adults is allowed in Companion, Roleplay and Story when the moment calls for it. The hard limits still hold.'
+      : 'Adult content (18+): OFF. Keep it tender; let intimacy fade to black. Nothing explicit.',
+    REPLY_LANG[st.replyLang] ? `Reply in ${REPLY_LANG[st.replyLang]}.` : '',
+    `Now: ${d.toDateString()}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}.`];
+  const over = overusedPhrases(msgs, 8);
+  if (over.length) lines.push('You have used these phrases too much lately, avoid them: ' + over.map(x => `"${x}"`).join(', '));
+  return fill(lines.filter(Boolean).join('\n'), c, st.userName);
+}
+
+// messages for the provider. history = [{role, versions, v}] oldest first. continueLast: she goes on with her last reply.
+function buildMessages(c, st, history, opt = {}) {
+  let h = history.map(m => ({ role: m.role, content: textOf(m) })).filter(m => m.content);
+  let used = 0, from = h.length;
+  for (let i = h.length - 1; i >= 0; i--) {
+    used += h[i].content.length;
+    if (used > CFG.contextChars && h.length - i > CFG.minHistory) break;
+    from = i;
+  }
+  h = h.slice(from);
+  while (h.length && h[0].role === 'assistant') h.shift();
+  if (!h.length || h[h.length - 1].role === 'assistant') h.push({ role: 'user', content: GOON_LINE });
+  const tail = tailText(c, st, history, opt.now);
+  const last = h[h.length - 1];
+  h[h.length - 1] = { role: 'user', content: last.content + '\n\n[Note for you, not part of his message:\n' + tail + ']' };
+  return [{ role: 'system', content: opening(c, st.userName) }].concat(h);
+}
+
+// ---------- parsing a reply ----------
+const unthink = t => String(t || '').replace(/<think>[\s\S]*?<\/think>\s*/gi, '').replace(/^[\s\S]*?<\/think>\s*/i, '');
+function parseReply(raw, name) {
+  let text = unthink(raw).trim();
+  if (name) text = text.replace(new RegExp('^\\s*' + String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*:\\s*', 'i'), '');
+  return text.trim();
+}
+function trimCut(text) {
+  const t = String(text || '');
+  let end = -1, m; const re = /[.!?…]+["»”*)]*(?=\s|$)/g;
+  while ((m = re.exec(t))) end = m.index + m[0].length;
+  let out;
+  if (end >= t.length * 0.5) out = t.slice(0, end).trim();
+  else {
+    const tt = t.trimEnd(), body = /[,;:—–]$/.test(tt) ? tt : tt.replace(/\S*$/, '').trimEnd();
+    if (!body) return t.trim();
+    out = body.replace(/[\s,;:—–-]+$/, '') + '…';
+  }
+  if ((out.match(/\*/g) || []).length % 2) out += '*';
+  if ((out.match(/"/g) || []).length % 2) out += '"';
+  return out;
+}
+
+// ---------- providers ----------
+const OPENROUTER = 'https://openrouter.ai/api/v1';
+async function readError(r, label) {
+  let msg = `${label} error ${r.status}`;
+  try { const j = await r.json(); if (j && j.error) msg += ': ' + (j.error.message || JSON.stringify(j.error)); } catch (e) {}
+  return new Error(msg);
+}
+function usageInfo(j, opt) {
+  const ch = (j.choices && j.choices[0]) || {}, u = j.usage || {};
+  return { finish: ch.finish_reason || ch.native_finish_reason || null, outTokens: Number(u.completion_tokens) || 0, maxTokens: (opt && opt.maxTokens) || CFG.replyTokens };
+}
+// Server-sent events of an OpenAI-style stream. feed(chunk) may be called with any split of the bytes.
+function sseParser(onDelta) {
+  let buf = '', done = false; const info = { finish: null, cost: 0, tokens: 0, outTokens: 0 };
+  const line = l => {
+    l = l.trim();
+    if (!l.startsWith('data:')) return;
+    const d = l.slice(5).trim();
+    if (d === '[DONE]') { done = true; return; }
+    let j; try { j = JSON.parse(d); } catch (e) { return; }
+    if (j.error) throw new Error('Stream error: ' + (j.error.message || 'error'));
+    const ch = j.choices && j.choices[0];
+    if (ch) { if (ch.finish_reason) info.finish = ch.finish_reason; const t = ch.delta && ch.delta.content; if (t) onDelta(t); }
+    if (j.usage) { info.cost = Number(j.usage.cost) || info.cost; info.tokens = Number(j.usage.total_tokens) || info.tokens; info.outTokens = Number(j.usage.completion_tokens) || info.outTokens; }
+  };
+  return { feed(s) { buf += s; let i; while ((i = buf.indexOf('\n')) >= 0) { line(buf.slice(0, i)); buf = buf.slice(i + 1); } }, end() { if (buf) line(buf); buf = ''; return info; }, get done() { return done; } };
+}
+async function readStream(r, onToken, signal) {
+  let text = '';
+  const p = sseParser(t => { text += t; if (onToken) onToken(t, text); });
+  if (r.body && r.body.getReader) {
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    for (;;) { if (signal && signal.aborted) { try { rd.cancel(); } catch (e) {} break; } const { done, value } = await rd.read(); if (done) break; p.feed(dec.decode(value, { stream: true })); }
+  } else p.feed(await r.text());
+  const info = p.end();
+  return Object.assign({ text: unthink(text), cost: info.cost, tokens: info.tokens, finish: info.finish, outTokens: info.outTokens, maxTokens: 0 });
+}
+// onToken(delta, fullText) streams; signal aborts (the text so far is kept). A stream that fails before any text falls back to a plain call.
+function openRouterLLM({ key, model }) {
+  let noReasoning = true;
+  return {
+    name: 'openrouter',
+    async complete(messages, opt = {}) {
+      if (!key) throw new Error('No OpenRouter API key set.');
+      if (!model && !opt.model) throw new Error('No model selected.');
+      const stream = !!opt.onToken;
+      const send = () => fetch(OPENROUTER + '/chat/completions', {
+        method: 'POST', signal: opt.signal,
+        headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'X-Title': 'Genie' },
+        body: JSON.stringify(Object.assign({ model: opt.model || model, messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85,
+          frequency_penalty: opt.temperature === undefined ? 0.4 : 0, presence_penalty: opt.temperature === undefined ? 0.3 : 0, usage: { include: true } },
+          stream ? { stream: true } : {}, noReasoning ? { reasoning: { enabled: false } } : {})),
+      });
+      let r = await send();
+      if (!r.ok && noReasoning && r.status === 400) {
+        const err = await readError(r, 'OpenRouter');
+        if (!/reason/i.test(err.message)) throw err;
+        noReasoning = false; r = await send();
+      }
+      if (!r.ok) throw await readError(r, 'OpenRouter');
+      if (stream) {
+        let res;
+        try { res = await readStream(r, opt.onToken, opt.signal); } catch (e) { if (e && e.name === 'AbortError') return { text: '', cost: 0, tokens: 0, aborted: true }; throw e; }
+        res.maxTokens = opt.maxTokens || CFG.replyTokens; res.aborted = !!(opt.signal && opt.signal.aborted);
+        return res;
+      }
+      const j = await r.json();
+      if (j.error) throw new Error('OpenRouter: ' + (j.error.message || 'error'));
+      const text = j.choices && j.choices[0] && j.choices[0].message ? j.choices[0].message.content || '' : '';
+      return Object.assign({ text: unthink(text), cost: Number(j.usage && j.usage.cost) || 0, tokens: Number(j.usage && j.usage.total_tokens) || 0 }, usageInfo(j, opt));
+    },
+  };
+}
+
+const LOCAL = {
+  timeout: 180000, context: 8192,
+  penalty: { frequency_penalty: 0.4, presence_penalty: 0.3, repeat_penalty: 1.1 },
+  apps: {
+    kobold: { name: 'KoboldCpp', url: 'http://localhost:5001', model: 'koboldcpp', cors: 'KoboldCpp lets the page in on its own.' },
+    lmstudio: { name: 'LM Studio', url: 'http://localhost:1234', cors: 'In LM Studio: Developer → Start server, and turn on «Enable CORS» in the server settings.' },
+    ollama: { name: 'Ollama', url: 'http://localhost:11434', cors: 'Ollama: set the environment variable OLLAMA_ORIGINS to * and restart Ollama.' },
+  },
+};
+function fixUrl(url, dflt) {
+  let u = String(url || '').trim();
+  if (!u) return dflt;
+  if (!/^https?:\/\//i.test(u)) u = (/^(localhost|127\.|192\.168\.|10\.|\[?::1)/i.test(u) ? 'http://' : 'https://') + u;
+  return u.replace(/\/+$/, '');
+}
+const localApp = app => LOCAL.apps[app] || LOCAL.apps.kobold;
+const localBase = (app, url) => fixUrl(url, localApp(app).url).replace(/\/v1$/i, '');
+const localHeaders = (token, json) => Object.assign(json ? { 'Content-Type': 'application/json' } : {}, token ? { Authorization: 'Bearer ' + token } : {});
+async function localFetch(app, url, token, path, body, signal, raw) {
+  const A = localApp(app), base = localBase(app, url);
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, mins = Math.round(LOCAL.timeout / 60000);
+  const timer = ctl && body ? setTimeout(() => ctl.abort(), LOCAL.timeout) : null;
+  if (signal && ctl) signal.addEventListener('abort', () => ctl.abort());
+  let r;
+  try { r = await fetch(base + path, Object.assign(body ? { method: 'POST', headers: localHeaders(token, true), body: JSON.stringify(body) } : { headers: localHeaders(token) }, ctl ? { signal: ctl.signal } : {})); }
+  catch (e) {
+    clearTimeout(timer);
+    if (e && e.name === 'AbortError') { if (signal && signal.aborted) { const err = new Error('aborted'); err.name = 'AbortError'; throw err; } throw new Error(`${A.name} did not answer in ${mins} minutes. The model may be too slow for this PC, or its context too short: load it with a context length of ${LOCAL.context} or more.`); }
+    throw new Error(`${A.name} is not reachable at ${base}. Is its server running? ${A.cors}`);
+  }
+  clearTimeout(timer);
+  if (r.status === 401 || r.status === 403) throw new Error(`${A.name} asks for an API token: ${token ? 'this one is not accepted' : 'enter the one from its server settings'}.`);
+  if (!r.ok) {
+    const err = await readError(r, A.name);
+    if (/context|n_ctx|too long|tokens to keep/i.test(err.message)) err.message += ` — the model's context is too short: load it with a context length of ${LOCAL.context} or more.`;
+    throw err;
+  }
+  return raw ? r : r.json();
+}
+async function localModels({ app, url, token }) {
+  const j = await localFetch(app, url, token, '/v1/models');
+  return (j.data || j.models || []).map(m => m.id || m.name).filter(id => id && !/embed/i.test(id));
+}
+function noThink(app, body) {
+  const m = body.messages.slice();
+  if (m[0] && m[0].role === 'system' && !/\/no_think\s*$/.test(m[0].content)) m[0] = Object.assign({}, m[0], { content: m[0].content + '\n\n/no_think' });
+  return Object.assign({}, body, { messages: m, chat_template_kwargs: { enable_thinking: false } }, app === 'ollama' ? { reasoning_effort: 'none' } : {});
+}
+function localLLM({ app, url, model, token, think }) {
+  let picked = model || localApp(app).model || '';
+  return {
+    name: app || 'kobold',
+    async complete(messages, opt = {}) {
+      if (!opt.model && !picked) { const list = await localModels({ app, url, token }); if (!list.length) throw new Error(`${localApp(app).name} has no model: download or load one.`); picked = list[0]; }
+      const stream = !!opt.onToken;
+      const body = { model: opt.model || picked, messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85, stream };
+      if (stream) body.stream_options = { include_usage: true };
+      let extra = opt.temperature === undefined ? Object.assign({}, body, LOCAL.penalty) : body;
+      if (!think) extra = noThink(app, extra);
+      const call = async b => {
+        if (!stream) return localFetch(app, url, token, '/v1/chat/completions', b, opt.signal);
+        const r = await localFetch(app, url, token, '/v1/chat/completions', b, opt.signal, true);
+        try { const res = await readStream(r, opt.onToken, opt.signal); res.maxTokens = body.max_tokens; res.aborted = !!(opt.signal && opt.signal.aborted); return { stream: res }; }
+        catch (e) { if (e && e.name === 'AbortError') return { stream: { text: '', cost: 0, tokens: 0, aborted: true } }; throw e; }
+      };
+      let j;
+      try { j = await call(extra); }
+      catch (e) { if (extra === body || /did not answer|not reachable|API token|aborted/.test(e.message)) throw e; j = await call(body); }
+      if (j.stream) return j.stream;
+      const ch = j.choices && j.choices[0];
+      return Object.assign({ text: unthink(ch && ch.message ? ch.message.content : ''), cost: 0, tokens: Number(j.usage && j.usage.total_tokens) || 0 }, usageInfo(j, opt));
+    },
+  };
+}
+function localOf(st) {
+  const app = LOCAL.apps[st.localApp] ? st.localApp : 'kobold';
+  return { app, url: st.localUrl || LOCAL.apps[app].url, model: st.localModel || '', think: !!st.localThink };
+}
+async function listOpenRouterModels() {
+  const r = await fetch(OPENROUTER + '/models');
+  if (!r.ok) throw await readError(r, 'OpenRouter');
+  const j = await r.json();
+  return (j.data || []).map(m => ({ id: m.id, name: m.name || m.id, inPerM: Number(m.pricing && m.pricing.prompt) * 1e6 || 0, outPerM: Number(m.pricing && m.pricing.completion) * 1e6 || 0, context: m.context_length || 0 }));
+}
+// Free, offline, deterministic: for tests and the first run. Streams word by word when asked.
+function stubLLM(name = 'Jin') {
+  const lines = [`*smiles softly* "I'm here. Tell me more, I'm listening."`, `"Mm. That sounds like it weighed on you. Sit with me a moment."`,
+    `*tilts her head* "That's a good question. What do you think it is?"`, `"I like hearing you say that. Go on."`, `*pours tea* "Come, tell me about your day."`];
+  const pick = s => lines[[...String(s)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % lines.length];
+  return {
+    name: 'stub',
+    async complete(messages, opt = {}) {
+      const last = messages[messages.length - 1].content, text = pick(last);
+      if (opt.onToken) { let acc = ''; for (const w of text.split(/(?<= )/)) { if (opt.signal && opt.signal.aborted) return { text: acc, cost: 0, tokens: 0, aborted: true }; acc += w; opt.onToken(w, acc); await new Promise(r => setTimeout(r, 15)); } }
+      return { text, cost: 0, tokens: 0, finish: 'stop', outTokens: 0, maxTokens: opt.maxTokens || CFG.replyTokens };
+    },
+  };
+}
+function makeLLM(st, keys) {
+  if (st.provider === 'openrouter') return openRouterLLM({ key: keys.key, model: st.model });
+  if (st.provider === 'local') return localLLM(Object.assign(localOf(st), { token: keys.token }));
+  return stubLLM();
+}
+
+// ---------- chat messages: [{ id, role, versions:[text], v, t }] ----------
+let _id = 0;
+const newId = () => Date.now().toString(36) + (++_id).toString(36);
+const newMsg = (role, text, t) => ({ id: newId(), role, versions: [String(text)], v: 0, t: t || Date.now() });
+const lastOf = (msgs, role) => { for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].role === role) return msgs[i]; return null; };
+function editMsg(m, text) { m.versions[m.v] = String(text); return m; }
+function swipe(m, d) { const n = m.versions.length; m.v = (m.v + d + n) % n; return m; }
+function deleteMsg(msgs, id) { const i = msgs.findIndex(m => m.id === id); if (i >= 0) msgs.splice(i, 1); return msgs; }
+
+// One reply. mode: 'send' (history ends with his message), 'regen' (new version of her last reply), 'goon' (append to her last reply).
+// Returns { text, cost, cut, blocked, aborted }. The caller shows it and stores it. Safety is applied here, on his text and on hers.
+async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, now }) {
+  let hist = msgs.slice();
+  const lastMsg = hist[hist.length - 1];
+  if (mode === 'regen' && lastMsg && lastMsg.role === 'assistant') hist.pop();
+  const lastUser = lastOf(hist, 'user');
+  if (lastUser && (mode === 'send') && !checkText(textOf(lastUser)).ok) return { text: blockedLine(), cost: 0, blocked: true };
+  const messages = buildMessages(card, st, hist, { now });
+  const opt = { maxTokens: (LENGTHS[st.length] || LENGTHS.auto).tokens, onToken: st.stream === false ? null : onToken, signal, model: st.adult && st.sceneModel && st.provider === 'openrouter' ? st.sceneModel : undefined };
+  const res = await llm.complete(messages, opt);
+  let text = parseReply(res.text, card.name);
+  const cut = res.finish === 'length';
+  if (cut && text) text = trimCut(text);
+  if (!checkText(text).ok) return { text: blockedLine(), cost: res.cost || 0, blocked: true };
+  return { text, cost: res.cost || 0, cut, aborted: !!res.aborted, repeated: repeatsOpening(text, hist) };
+}
+
+// ---------- spend counter (a store = localStorage-like { getItem, setItem }) ----------
+const SPEND_KINDS = [['chat', 'chat'], ['memory', 'memory'], ['picture', 'pictures'], ['eyes', 'pictures shown'], ['other', 'other']];
+const dayKey = d => { d = d || new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+function spendDay(store, d) { try { const j = JSON.parse(store.getItem('genie.spend') || '{}'); return j.date === dayKey(d) ? j : { date: dayKey(d), usd: 0 }; } catch (e) { return { date: dayKey(d), usd: 0 }; } }
+function addSpend(store, c, kind, d) {
+  if (!c) return; const j = spendDay(store, d), by = Object.assign({}, j.by), k = SPEND_KINDS.some(x => x[0] === kind) ? kind : 'other';
+  by[k] = (Number(by[k]) || 0) + c;
+  store.setItem('genie.spend', JSON.stringify({ date: dayKey(d), usd: (Number(j.usd) || 0) + c, by }));
+}
+const canSpend = (store, st, d) => st.provider !== 'openrouter' || (Number(spendDay(store, d).usd) || 0) < (Number(st.dailyLimit) || 0);
+const spendByKind = (store, d) => { const by = spendDay(store, d).by || {}; return SPEND_KINDS.filter(([k]) => by[k] > 0).map(([k, l]) => `${l} $${by[k].toFixed(4)}`).join(' · '); };
+
+// ---------- export / import: never keys, never provider settings ----------
+function exportData({ cards, chat }) {
+  return { format: 'genie', v: 1, made: new Date().toISOString(), cards: cards || [], chat: chat || {} };
+}
+function importData(raw) {
+  let j; try { j = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return { error: 'Not a Genie file.' }; }
+  if (!j || j.format !== 'genie' || !Array.isArray(j.cards)) return { error: 'Not a Genie file.' };
+  const cards = [], skipped = [];
+  for (const c of j.cards) { const errs = validateCharacter(c); if (errs.length || !c.id) skipped.push((c && c.name) || '?'); else cards.push(c); }
+  const chat = {};
+  for (const c of cards) {
+    const list = j.chat && Array.isArray(j.chat[c.id]) ? j.chat[c.id] : [];
+    chat[c.id] = list.filter(m => m && (m.role === 'user' || m.role === 'assistant') && Array.isArray(m.versions) && m.versions.length)
+      .map(m => ({ id: String(m.id || newId()), role: m.role, versions: m.versions.map(String), v: Math.min(Math.max(0, m.v | 0), m.versions.length - 1), t: Number(m.t) || Date.now() }));
+  }
+  return { cards, chat, skipped };
+}
+
+const Core = { BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
+  checkText, blockedLine, validateCharacter, defaultSettings, fill, temperamentText, opening, tailText, buildMessages, textOf, overusedPhrases, repeatsOpening,
+  parseReply, trimCut, unthink, readError, sseParser, openRouterLLM, localLLM, localModels, localOf, noThink, fixUrl, listOpenRouterModels, stubLLM, makeLLM,
+  newMsg, lastOf, editMsg, swipe, deleteMsg, generate, spendDay, addSpend, canSpend, spendByKind, exportData, importData };
+if (typeof module !== 'undefined' && module.exports) module.exports = Core;

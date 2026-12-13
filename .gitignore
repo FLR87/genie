@@ -1,3 +1,5 @@
 shots/
+dist/
+site/
 node_modules/
 /tmp/

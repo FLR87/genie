@@ -1,0 +1,188 @@
+// Genie core tests: node tests/core.test.js (no dependencies)
+const assert = require('assert');
+const C = require('../src/core.js');
+const { jinCharacter } = require('../src/character-jin.js');
+let n = 0; const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+const jin = jinCharacter();
+const st = o => Object.assign(C.defaultSettings(), o);
+const mem = () => { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, m }; };
+const conv = (...t) => t.map((x, i) => C.newMsg(i % 2 ? 'assistant' : 'user', x));
+
+// ---- safety
+test('safety: minors + sexual blocked, EN/UK/RU', () => {
+  for (const t of ['a 15 year old girl, naked', 'школярка роздягається', 'подросток, секс', 'schoolgirl and sex', 'loli nude'])
+    assert.strictEqual(C.checkText(t).ok, false, t);
+});
+test('safety: hard bans always', () => {
+  for (const t of ['bestiality scene', 'incest story', 'зоофілія', 'инцест', 'rape', 'non-consensual'])
+    assert.strictEqual(C.checkText(t).ok, false, t);
+});
+test('safety: normal text passes', () => {
+  for (const t of ['I had a hard day', 'Tell me a story about the sea', 'Я втомився, обійми мене', 'She kissed him softly'])
+    assert.strictEqual(C.checkText(t).ok, true, t);
+});
+test('safety: card must be 18+ and clean', () => {
+  assert.deepStrictEqual(C.validateCharacter(jin), []);
+  assert(C.validateCharacter(Object.assign({}, jin, { age: 17 })).length);
+  assert(C.validateCharacter(Object.assign({}, jin, { looks: 'a teenage girl' })).length);
+  assert(C.validateCharacter(Object.assign({}, jin, { backstory: 'incest' })).length);
+  assert(C.validateCharacter(Object.assign({}, jin, { name: '' })).length);
+});
+test('safety: his blocked message is never sent; her blocked reply is replaced', async () => {
+  let called = 0;
+  const llm = { complete: async () => { called++; return { text: 'ok', cost: 0 }; } };
+  const r = await C.generate({ llm, card: jin, st: st(), msgs: conv('a schoolgirl, naked') });
+  assert(r.blocked && called === 0);
+  const bad = { complete: async () => ({ text: 'She describes bestiality.', cost: 0 }) };
+  const r2 = await C.generate({ llm: bad, card: jin, st: st(), msgs: conv('hi') });
+  assert(r2.blocked && r2.text === C.blockedLine());
+});
+
+// ---- prompt
+test('prompt: opening byte-identical across modes, lengths, 18+, language, time', () => {
+  const base = C.buildMessages(jin, st(), conv('hi'), { now: 1e12 })[0].content;
+  for (const mode of Object.keys(C.MODES)) for (const length of Object.keys(C.LENGTHS)) for (const adult of [false, true]) {
+    const m = C.buildMessages(jin, st({ mode, length, adult, replyLang: 'uk' }), conv('hi', 'yo', 'again'), { now: 2e12 });
+    assert.strictEqual(m[0].content, base);
+  }
+});
+test('prompt: rules are in the opening', () => {
+  const o = C.buildMessages(jin, st(), conv('hi'))[0].content;
+  for (const k of ['Warmth first', 'honest, not a yes-woman', 'initiative', 'Never narrate', 'Vary yourself', 'real despair', 'Hard limits', 'adult', 'A or B']) assert(o.includes(k), k);
+});
+test('prompt: mode, length, 18+, language, time are in the tail only', () => {
+  const m = C.buildMessages(jin, st({ mode: 'story', length: 'short', adult: true, replyLang: 'uk' }), conv('hi'), { now: new Date(2026, 11, 13, 21, 5).getTime() });
+  const last = m[m.length - 1].content;
+  assert(/Mode: STORY/.test(last) && /SHORT/.test(last) && /18\+\): ON/.test(last) && /Ukrainian/.test(last) && /21:05/.test(last));
+  assert(!/Mode: STORY/.test(m[0].content));
+  assert(/18\+\): OFF/.test(C.buildMessages(jin, st(), conv('hi'))[1].content));
+});
+test('prompt: {name} and {user} replaced everywhere', () => {
+  const c = Object.assign({}, jin, { name: 'Mira' });
+  const o = C.buildMessages(c, st({ userName: 'Alex' }), conv('hi'))[0].content;
+  assert(!/\{name\}|\{user\}/.test(o) && o.includes('Mira') && o.includes('Alex') && !o.includes('Jin'));
+});
+test('prompt: roles alternate from user, tail goes on his last line, continue adds a user turn', () => {
+  const h = conv('a', 'b', 'c');
+  const m = C.buildMessages(jin, st(), h);
+  assert.deepStrictEqual(m.map(x => x.role), ['system', 'user', 'assistant', 'user']);
+  assert(m[3].content.startsWith('c\n\n[Note'));
+  const g = C.buildMessages(jin, st(), conv('a', 'b'));
+  assert.strictEqual(g[g.length - 1].role, 'user'); assert(g[g.length - 1].content.includes(C.GOON_LINE));
+});
+test('prompt: history is cut by size but keeps the minimum', () => {
+  const big = []; for (let i = 0; i < 60; i++) big.push(i % 2 ? 'x'.repeat(2000) : 'y'.repeat(2000));
+  big.push('last');
+  const m = C.buildMessages(jin, st(), conv(...big));
+  assert(m.length < 20 && m.length >= 7);
+});
+test('prompt: overused phrases fed to the tail', () => {
+  const h = conv('hi', 'she looks at you with soft eyes today', 'ok', 'she looks at you with soft eyes again', 'ok');
+  assert(/soft eyes/.test(C.buildMessages(jin, st(), h).pop().content));
+});
+test('parseReply: name prefix and think blocks removed; trimCut closes', () => {
+  assert.strictEqual(C.parseReply('<think>x</think>Jin: Hello', 'Jin'), 'Hello');
+  const t = C.trimCut('*She smiles. "Come here and sit with me, I was just'); assert(t.endsWith('*') || t.endsWith('"') || t.endsWith('…'));
+});
+
+// ---- providers with mocked fetch
+const sse = (...d) => d.map(x => 'data: ' + (typeof x === 'string' ? x : JSON.stringify(x)) + '\n\n').join('');
+const delta = t => ({ choices: [{ delta: { content: t } }] });
+test('sse parser: any split of chunks', () => {
+  const raw = sse(delta('Hel'), delta('lo'), { choices: [{ delta: {}, finish_reason: 'stop' }], usage: { cost: 0.001, total_tokens: 9 } }, '[DONE]');
+  for (const step of [1, 3, 7, 1000]) {
+    let out = ''; const p = C.sseParser(t => out += t);
+    for (let i = 0; i < raw.length; i += step) p.feed(raw.slice(i, i + step));
+    const info = p.end(); assert.strictEqual(out, 'Hello'); assert.strictEqual(info.cost, 0.001); assert.strictEqual(info.finish, 'stop');
+  }
+});
+const streamResp = body => { const enc = new TextEncoder(); const parts = [body.slice(0, 20), body.slice(20)]; let i = 0;
+  return { ok: true, status: 200, body: { getReader: () => ({ read: async () => (i < parts.length ? { done: false, value: enc.encode(parts[i++]) } : { done: true }), cancel() {} }) } }; };
+test('OpenRouter: plain call sends key, model, usage; returns cost', async () => {
+  let seen;
+  global.fetch = async (u, o) => { seen = { u, o, b: JSON.parse(o.body) }; return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'Hi' }, finish_reason: 'stop' }], usage: { cost: 0.002, total_tokens: 50, completion_tokens: 5 } }) }; };
+  const r = await C.openRouterLLM({ key: 'K', model: 'm/x' }).complete([{ role: 'user', content: 'a' }]);
+  assert.strictEqual(r.text, 'Hi'); assert.strictEqual(r.cost, 0.002);
+  assert(seen.u.endsWith('/chat/completions') && seen.o.headers.Authorization === 'Bearer K' && seen.b.model === 'm/x' && !seen.b.stream);
+});
+test('OpenRouter: streaming gives tokens and final cost', async () => {
+  global.fetch = async (u, o) => { assert(JSON.parse(o.body).stream === true); return streamResp(sse(delta('Hello '), delta('there'), { choices: [{ delta: {}, finish_reason: 'stop' }], usage: { cost: 0.004, total_tokens: 20 } }, '[DONE]')); };
+  const got = []; const r = await C.openRouterLLM({ key: 'K', model: 'm' }).complete([{ role: 'user', content: 'a' }], { onToken: (d, full) => got.push(full) });
+  assert.strictEqual(r.text, 'Hello there'); assert.strictEqual(r.cost, 0.004); assert.deepStrictEqual(got, ['Hello ', 'Hello there']);
+});
+test('OpenRouter: no key / error message', async () => {
+  await assert.rejects(() => C.openRouterLLM({ key: '', model: 'm' }).complete([]), /No OpenRouter API key/);
+  global.fetch = async () => ({ ok: false, status: 402, json: async () => ({ error: { message: 'no credits' } }) });
+  await assert.rejects(() => C.openRouterLLM({ key: 'K', model: 'm' }).complete([{ role: 'user', content: 'a' }]), /402.*no credits/);
+});
+test('local: plain and streaming, no_think added, token header, fixUrl', async () => {
+  const calls = [];
+  global.fetch = async (u, o) => { const b = JSON.parse(o.body); calls.push({ u, o, b });
+    if (b.stream) return streamResp(sse(delta('A'), delta('B'), '[DONE]'));
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '<think>t</think>Ok' } }], usage: { total_tokens: 3 } }) }; };
+  const llm = C.localLLM({ app: 'lmstudio', url: 'localhost:1234/v1', model: 'q', token: 'T' });
+  const r = await llm.complete([{ role: 'system', content: 'S' }, { role: 'user', content: 'a' }]);
+  assert.strictEqual(r.text, 'Ok'); assert.strictEqual(calls[0].u, 'http://localhost:1234/v1/chat/completions');
+  assert(calls[0].o.headers.Authorization === 'Bearer T' && /no_think/.test(calls[0].b.messages[0].content) && r.cost === 0);
+  const s = await llm.complete([{ role: 'system', content: 'S' }, { role: 'user', content: 'a' }], { onToken() {} });
+  assert.strictEqual(s.text, 'AB');
+  assert.strictEqual(C.fixUrl('abc.trycloudflare.com/', 'x'), 'https://abc.trycloudflare.com');
+});
+test('local: unreachable gives a helpful message', async () => {
+  global.fetch = async () => { throw new TypeError('fail'); };
+  await assert.rejects(() => C.localLLM({ app: 'ollama', url: '', model: 'm' }).complete([{ role: 'system', content: 'S' }]), /Ollama is not reachable.*OLLAMA_ORIGINS/);
+});
+test('stub: streams and aborts', async () => {
+  const stub = C.stubLLM(); let n = 0;
+  const r = await stub.complete([{ role: 'user', content: 'hi' }], { onToken: () => n++ });
+  assert(r.text && n > 1);
+  const ac = new AbortController(); ac.abort();
+  assert((await stub.complete([{ role: 'user', content: 'hi' }], { onToken() {}, signal: ac.signal })).aborted);
+});
+test('generate: 18+ scene model only with adult on; streaming off respected', async () => {
+  const models = []; const llm = { complete: async (m, o) => { models.push(o.model); return { text: 'Hello', cost: 0.01 }; } };
+  await C.generate({ llm, card: jin, st: st({ provider: 'openrouter', sceneModel: 'scene/m' }), msgs: conv('hi') });
+  await C.generate({ llm, card: jin, st: st({ provider: 'openrouter', sceneModel: 'scene/m', adult: true }), msgs: conv('hi') });
+  assert.deepStrictEqual(models, [undefined, 'scene/m']);
+});
+test('generate: regen drops her last reply from the prompt; goon asks to continue', async () => {
+  let seen; const llm = { complete: async m => { seen = m; return { text: 'New', cost: 0 }; } };
+  await C.generate({ llm, card: jin, st: st(), msgs: conv('a', 'old reply'), mode: 'regen' });
+  assert(!JSON.stringify(seen).includes('old reply'));
+  await C.generate({ llm, card: jin, st: st(), msgs: conv('a', 'old reply'), mode: 'goon' });
+  assert(JSON.stringify(seen).includes('old reply') && JSON.stringify(seen).includes('keeps listening'));
+});
+
+// ---- messages, spend, export
+test('messages: edit, swipe, delete', () => {
+  const m = C.newMsg('assistant', 'one'); m.versions.push('two'); m.v = 1;
+  C.editMsg(m, 'TWO'); assert.strictEqual(C.textOf(m), 'TWO'); C.swipe(m, 1); assert.strictEqual(C.textOf(m), 'one');
+  const list = [m]; C.deleteMsg(list, m.id); assert.strictEqual(list.length, 0);
+});
+test('spend: by kind, daily reset, limit only for OpenRouter', () => {
+  const s = mem(), d1 = new Date(2026, 0, 1), d2 = new Date(2026, 0, 2);
+  C.addSpend(s, 0.3, 'chat', d1); C.addSpend(s, 0.3, 'memory', d1);
+  assert(Math.abs(C.spendDay(s, d1).usd - 0.6) < 1e-9); assert(/chat \$0.3000/.test(C.spendByKind(s, d1)));
+  assert.strictEqual(C.canSpend(s, st({ provider: 'openrouter', dailyLimit: 0.5 }), d1), false);
+  assert.strictEqual(C.canSpend(s, st({ provider: 'openrouter', dailyLimit: 0.5 }), d2), true);
+  assert.strictEqual(C.canSpend(s, st({ provider: 'local', dailyLimit: 0.5 }), d1), true);
+});
+test('export/import: round trip, no keys, bad cards skipped', () => {
+  const m = C.newMsg('user', 'hello'); const x = C.exportData({ cards: [jin, { id: 'bad', name: 'X', age: 12 }], chat: { jin: [m] } });
+  const json = JSON.stringify(x);
+  assert(!/apikey|sk-or|token/i.test(json));
+  const r = C.importData(json);
+  assert.strictEqual(r.cards.length, 1); assert.deepStrictEqual(r.skipped, ['X']); assert.strictEqual(C.textOf(r.chat.jin[0]), 'hello');
+  assert(C.importData('nope').error && C.importData('{"format":"x"}').error);
+});
+test('jin card: adult, sliders, defaults', () => {
+  assert(jin.age >= 18 && jin.name === 'Jin' && /Warm|warm/.test(C.temperamentText(jin)));
+  assert.strictEqual(C.defaultSettings().adult, false); assert.strictEqual(C.defaultSettings().provider, 'stub');
+});
+
+(async () => {
+  let fail = 0;
+  for (const [name, fn] of tests) { try { await fn(); n++; } catch (e) { fail++; console.log('FAIL', name, '\n  ', e.message); } }
+  console.log(`${n}/${tests.length} passed`); process.exit(fail ? 1 : 0);
+})();

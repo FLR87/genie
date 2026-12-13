@@ -1,0 +1,246 @@
+/* Genie UI: shows state, calls Core. Storage keys: genie.* */
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const ls = { getItem: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, setItem: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, removeItem: k => { try { localStorage.removeItem(k); } catch (e) {} } };
+  const jget = (k, d) => { try { const v = JSON.parse(ls.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  const getKey = () => ls.getItem('genie.apikey') || '', getTok = () => ls.getItem('genie.localtoken') || '';
+  const setSecret = (k, v) => { if (v) ls.setItem(k, v); else ls.removeItem(k); };
+
+  let cards = jget('genie.cards', null), active = ls.getItem('genie.active') || 'jin';
+  if (!Array.isArray(cards) || !cards.length) cards = [jinCharacter()];
+  if (!cards.some(c => c.id === active)) active = cards[0].id;
+  let st = Object.assign(Core.defaultSettings(), jget('genie.settings', {}));
+  let msgs = [], models = [], localList = [], busy = null, notes = [], adultAsk = false;
+  const card = () => cards.find(c => c.id === active);
+  const saveCards = () => { ls.setItem('genie.cards', JSON.stringify(cards)); ls.setItem('genie.active', active); };
+  const saveSettings = () => ls.setItem('genie.settings', JSON.stringify(st));
+  const saveChat = () => ls.setItem('genie.chat.' + active, JSON.stringify(msgs.slice(-400)));
+  const loadChat = () => { msgs = jget('genie.chat.' + active, []).filter(m => m && Array.isArray(m.versions)); };
+  const face = c => (c.id === 'jin' && typeof AVATAR_JIN !== 'undefined' && AVATAR_JIN.face) || '';
+
+  // ---------- chat rendering ----------
+  function fmt(t) {
+    return esc(t).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\*([^*\n]+)\*/g, '<i>$1</i>')
+      .replace(/(&quot;[^\n]*?&quot;|“[^\n]*?”|«[^\n]*?»)/g, '<span class="q">$1</span>');
+  }
+  const faceHTML = (c, cls) => face(c) ? `<img class="face" ${cls || ''} src="${face(c)}" alt="">` : `<div class="face">${esc((c.name || '?')[0])}</div>`;
+  function bubble(m, last) {
+    const c = card(), me = m.role === 'user', text = Core.textOf(m), isBusy = busy && busy.id === m.id;
+    const sw = !me && m.versions.length > 1 ? `<button data-a="prev" data-id="${m.id}">‹</button><span class="sw">${m.v + 1}/${m.versions.length}</span><button data-a="next" data-id="${m.id}">›</button>` : '';
+    const acts = isBusy ? '' : `<div class="acts"><button data-a="edit" data-id="${m.id}">✎</button><button data-a="copy" data-id="${m.id}">📋</button><button data-a="del" data-id="${m.id}">🗑</button>${!me && last ? `<button data-a="regen" data-id="${m.id}">↻</button><button data-a="goon" data-id="${m.id}">⏩</button>` : ''}${sw}</div>`;
+    return `<div class="row ${me ? 'me' : ''}" data-row="${m.id}">${me ? '' : faceHTML(c)}<div><div class="who">${me ? esc(st.userName || 'You') : esc(c.name)}</div><div class="bub ${/^\[Scene stopped/.test(text) ? 'err' : ''}${isBusy && !text ? ' typing' : ''}">${fmt(text)}</div>${acts}</div></div>`;
+  }
+  function renderLog(stick) {
+    const log = $('log'), near = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    const lastA = Core.lastOf(msgs, 'assistant');
+    let html = msgs.length ? '' : `<div class="note">Say hello to ${esc(card().name)}.</div>`;
+    html += msgs.map(m => bubble(m, m === msgs[msgs.length - 1] && m.role === 'assistant' && m === lastA)).join('');
+    html += notes.map(n => `<div class="note ${n.bad ? 'bad' : ''}">${esc(n.t)}</div>`).join('');
+    log.innerHTML = html;
+    if (stick || near) log.scrollTop = log.scrollHeight;
+  }
+  function paintBusy(m) {   // fast path while streaming: only the one bubble
+    const row = document.querySelector(`[data-row="${m.id}"] .bub`);
+    if (!row) return renderLog(true);
+    row.classList.toggle('typing', !Core.textOf(m)); row.innerHTML = fmt(Core.textOf(m));
+    const log = $('log'); if (log.scrollHeight - log.scrollTop - log.clientHeight < 120) log.scrollTop = log.scrollHeight;
+  }
+  function note(t, bad) { notes = [{ t, bad }]; renderLog(true); }
+  function renderHead() {
+    const c = card();
+    $('hface').innerHTML = face(c) ? `<img class="face" src="${face(c)}" alt="" style="width:44px;height:44px">` : esc((c.name || '?')[0]);
+    $('hname').textContent = c.name;
+    const p = st.provider === 'openrouter' ? 'OpenRouter' : st.provider === 'local' ? Core.LOCAL.apps[Core.localOf(st).app].name : 'test stub';
+    $('hsub').textContent = `${p} · today $${(Core.spendDay(ls).usd || 0).toFixed(4)}`;
+    $('chips').innerHTML = Object.entries(Core.MODES).map(([k, m]) => `<button class="chip ${st.mode === k ? 'on' : ''}" data-mode="${k}">${m.label}</button>`).join('')
+      + `<button class="chip" data-len="1">Length: ${Core.LENGTHS[st.length].label}</button>`
+      + (st.adult ? `<button class="chip adult" data-adult="1">18+ on</button>` : '');
+  }
+  const renderAll = () => { renderHead(); renderLog(true); $('send').textContent = busy ? 'Stop' : 'Send'; };
+
+  // ---------- sending ----------
+  async function run(mode) {
+    if (busy) return;
+    if (st.provider === 'openrouter' && !getKey()) return note('Add your OpenRouter key in Settings (⚙), or switch to the test stub.', true);
+    if (!Core.canSpend(ls, st)) return note('Daily AI spending limit reached. Raise it in Settings or switch provider.', true);
+    notes = [];
+    let target, prefix = '';
+    if (mode === 'regen') { target = Core.lastOf(msgs, 'assistant'); if (!target) return; target.versions.push(''); target.v = target.versions.length - 1; }
+    else if (mode === 'goon') { target = Core.lastOf(msgs, 'assistant'); if (!target) return; prefix = Core.textOf(target); }
+    else { target = Core.newMsg('assistant', ''); msgs.push(target); }
+    const ctl = new AbortController(); busy = { id: target.id, ctl }; renderAll();
+    const history = mode === 'send' ? msgs.slice(0, -1) : msgs;
+    const keep = mode === 'goon' ? prefix : '';
+    try {
+      const r = await Core.generate({ llm: Core.makeLLM(st, { key: getKey(), token: getTok() }), card: card(), st, msgs: history, mode, signal: ctl.signal,
+        onToken: (d, full) => { Core.editMsg(target, keep ? keep + ' ' + full : full); paintBusy(target); } });
+      Core.addSpend(ls, r.cost, 'chat');
+      let text = r.text;
+      if (r.aborted) text = Core.textOf(target).slice(keep ? keep.length + 1 : 0) || text;
+      if (!text && !keep) removeEmpty(target, mode); else Core.editMsg(target, keep ? keep + ' ' + text : text);
+      if (r.cut) notes = [{ t: 'The reply hit the length limit and was trimmed. Tap ⏩ to continue.' }];
+    } catch (e) {
+      removeEmpty(target, mode, keep); notes = [{ t: e.message || String(e), bad: true }];
+    }
+    busy = null; saveChat(); renderAll();
+  }
+  function removeEmpty(target, mode, keep) {
+    if (mode === 'send') Core.deleteMsg(msgs, target.id);
+    else if (mode === 'regen') { target.versions.pop(); target.v = Math.max(0, target.versions.length - 1); }
+    else if (mode === 'goon') Core.editMsg(target, keep);
+  }
+  function sendText() {
+    const t = $('txt').value.trim();
+    if (busy) { busy.ctl.abort(); return; }
+    if (!t) return;
+    msgs.push(Core.newMsg('user', t)); $('txt').value = ''; $('txt').style.height = '42px'; saveChat(); run('send');
+  }
+
+  // ---------- message actions ----------
+  function msgAction(a, id) {
+    const m = msgs.find(x => x.id === id); if (!m || busy) return;
+    if (a === 'del') { Core.deleteMsg(msgs, id); saveChat(); renderLog(); }
+    else if (a === 'copy') { try { navigator.clipboard.writeText(Core.textOf(m)); } catch (e) {} note('Copied.'); }
+    else if (a === 'prev' || a === 'next') { Core.swipe(m, a === 'next' ? 1 : -1); saveChat(); renderLog(); }
+    else if (a === 'regen') run('regen');
+    else if (a === 'goon') run('goon');
+    else if (a === 'edit') {
+      const row = document.querySelector(`[data-row="${id}"] .bub`); if (!row) return;
+      row.innerHTML = `<textarea id="edt" style="min-height:90px">${esc(Core.textOf(m))}</textarea><div class="btns"><button class="pri" id="edok">Save</button><button id="edno">Cancel</button></div>`;
+      $('edok').onclick = () => { const t = $('edt').value.trim(); if (t && Core.checkText(t).ok) { Core.editMsg(m, t); saveChat(); renderLog(); } else note('That text is empty or not allowed.', true); };
+      $('edno').onclick = () => renderLog();
+    }
+  }
+
+  // ---------- sheets ----------
+  const sheet = html => { $('sheetbox').innerHTML = html; $('sheet').classList.add('on'); $('sheetbox').scrollTop = 0; };
+  const closeSheet = () => { $('sheet').classList.remove('on'); renderAll(); };
+  const say = (t, bad) => { const e = $('say'); if (e) { e.textContent = t; e.style.color = bad ? 'var(--bad)' : 'var(--good)'; } };
+  const num = (id, d) => Number($(id).value) || d;
+
+  function settingsSheet() {
+    const lo = Core.localOf(st), m = models.find(x => x.id === st.model);
+    const sel = (v, cur, l) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${l}</option>`;
+    sheet(`<div class="btns"><button id="x">← Back</button></div><h3>AI</h3>
+      <label class="f">Provider</label><select id="s-prov">${sel('stub', st.provider, 'Test stub (free, canned replies)')}${sel('openrouter', st.provider, 'OpenRouter (your key)')}${sel('local', st.provider, 'Your PC (KoboldCpp, LM Studio, Ollama)')}</select>
+      <div id="s-or" ${st.provider === 'openrouter' ? '' : 'hidden'}>
+        <label class="f">OpenRouter API key</label><input id="s-key" type="password" autocomplete="off" value="${esc(getKey())}" placeholder="sk-or-…">
+        <div class="btns"><button id="s-sd">Use SpaceDream's key</button></div>
+        <p class="hint">Stored only on this device, never in an export file.</p>
+        <label class="f">Model</label><input id="s-model" list="s-models" value="${esc(st.model)}">
+        <datalist id="s-models">${models.map(x => `<option value="${esc(x.id)}">${esc(x.name)} · $${x.inPerM.toFixed(2)}/$${x.outPerM.toFixed(2)} per 1M</option>`).join('')}</datalist>
+        <p class="hint" id="s-price">${m ? `$${m.inPerM.toFixed(2)} in / $${m.outPerM.toFixed(2)} out per 1M tokens` : 'Default: a cheap chat model. Load the list to see prices.'}</p>
+        <div class="btns"><button id="s-load">${models.length ? `Reload models (${models.length})` : 'Load model list'}</button></div>
+        <label class="f">Model for 18+ scenes (optional)</label><input id="s-smodel" list="s-models" value="${esc(st.sceneModel || '')}" placeholder="empty: the same model">
+        <label class="f">Daily spending limit, USD</label><input id="s-limit" type="number" min="0" step="0.1" value="${esc(st.dailyLimit)}">
+        <p class="hint">Spent today: $${(Core.spendDay(ls).usd || 0).toFixed(4)} ${esc(Core.spendByKind(ls))}</p>
+      </div>
+      <div id="s-lo" ${st.provider === 'local' ? '' : 'hidden'}>
+        <label class="f">Program</label><select id="s-lapp">${Object.entries(Core.LOCAL.apps).map(([k, a]) => sel(k, lo.app, esc(a.name))).join('')}</select>
+        <label class="f">Address (a tunnel https address works from the phone)</label><input id="s-url" value="${esc(lo.url)}">
+        <p class="hint" id="s-lhint">${esc(Core.LOCAL.apps[lo.app].cors)}</p>
+        <label class="f">API token (only if the server asks)</label><input id="s-ltok" type="password" autocomplete="off" value="${esc(getTok())}">
+        <label class="f">Model</label><input id="s-lmodel" list="s-lmodels" value="${esc(st.localModel || '')}" placeholder="empty: the first the server offers">
+        <datalist id="s-lmodels">${localList.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+        <label class="c"><input type="checkbox" id="s-think" ${st.localThink ? 'checked' : ''}>Let the model think before answering (slower)</label>
+        <p class="hint">Load the model with a context of ${Core.LOCAL.context} or more.</p>
+        <div class="btns"><button id="s-check">Check and load models</button></div>
+      </div>
+      <label class="c"><input type="checkbox" id="s-stream" ${st.stream !== false ? 'checked' : ''}>Show her reply as it is written (streaming)</label>
+      <div class="btns"><button class="pri" id="s-save">Save</button><button id="s-test">Test connection</button></div>
+      <h3>Chat</h3>
+      <label class="f">Your name</label><input id="s-user" value="${esc(st.userName)}" placeholder="how she calls you">
+      <label class="f">Her reply language</label><select id="s-lang">${sel('auto', st.replyLang, 'Auto (the language you write in)')}${sel('uk', st.replyLang, 'Українська')}${sel('ru', st.replyLang, 'Русский')}${sel('en', st.replyLang, 'English')}</select>
+      <label class="c"><input type="checkbox" id="s-adult" ${st.adult ? 'checked' : ''}><span>Adult content (18+). I confirm I am 18 or older.<br><span class="hint">Minors, bestiality, incest, non-consent and real people are always blocked, in every mode.</span></span></label>
+      <div class="msgline" id="say"></div>
+      <h3>Data</h3>
+      <div class="btns"><button id="s-exp">Export chat and characters</button><button id="s-imp">Import</button><button id="s-clear">Clear this chat</button></div>
+      <input type="file" id="s-file" accept=".genie,.json,application/json" hidden>
+      <p class="hint">Export holds characters and chat, never keys. Genie ${esc(Core.BUILD)}</p>`);
+    const prov = () => $('s-prov').value;
+    $('x').onclick = closeSheet;
+    $('s-prov').onchange = () => { $('s-or').hidden = prov() !== 'openrouter'; $('s-lo').hidden = prov() !== 'local'; };
+    $('s-lapp').onchange = e => { const A = Core.LOCAL.apps[e.target.value], u = $('s-url'); if (!u.value.trim() || Object.values(Core.LOCAL.apps).some(x => x.url === u.value.trim())) u.value = A.url; $('s-lhint').textContent = A.cors; };
+    $('s-model').onchange = e => { const x = models.find(y => y.id === e.target.value); $('s-price').textContent = x ? `$${x.inPerM.toFixed(2)} in / $${x.outPerM.toFixed(2)} out per 1M tokens` : ''; };
+    $('s-sd').onclick = () => { const k = ls.getItem('spacedream.apikey'); if (k) { $('s-key').value = k; say('SpaceDream\'s key copied. Tap Save.'); } else say('No SpaceDream key found on this device.', true); };
+    $('s-load').onclick = async () => { say('Loading models…'); try { const keep = readForm(); models = (await Core.listOpenRouterModels()).sort((a, b) => a.inPerM + a.outPerM - b.inPerM - b.outPerM); st = keep.st; settingsSheet(); $('s-key').value = keep.key; say(`Loaded ${models.length} models, cheapest first.`); } catch (e) { say(e.message, true); } };
+    $('s-check').onclick = async () => { const f = readForm(), L = Core.localOf(f.st); say('Asking ' + Core.LOCAL.apps[L.app].name + '…'); try { localList = await Core.localModels({ app: L.app, url: L.url, token: f.tok }); $('s-lmodels').innerHTML = localList.map(x => `<option value="${esc(x)}">`).join(''); say(localList.length ? 'Models: ' + localList.slice(0, 6).join(', ') : 'It answers, but offers no model.', !localList.length); } catch (e) { say(e.message, true); } };
+    $('s-test').onclick = async () => { const f = readForm(); say('Testing…'); try { const r = await Core.makeLLM(f.st, { key: f.key, token: f.tok }).complete([{ role: 'system', content: 'Reply with one word: ready' }, { role: 'user', content: 'ping' }], { maxTokens: 8, temperature: 0 }); Core.addSpend(ls, r.cost, 'other'); say('Connected: ' + String(r.text).slice(0, 40)); } catch (e) { say(e.message, true); } };
+    $('s-save').onclick = () => {
+      const f = readForm();
+      if (f.st.adult && !st.adult && !adultAsk) { adultAsk = true; say('Tap Save again to confirm you are 18 or older.', true); setTimeout(() => adultAsk = false, 6000); return; }
+      adultAsk = false; st = f.st; setSecret('genie.apikey', f.key); setSecret('genie.localtoken', f.tok); saveSettings(); renderHead(); say('Saved.');
+    };
+    $('s-exp').onclick = exportFile; $('s-imp').onclick = () => $('s-file').click();
+    $('s-file').onchange = e => importFile(e.target.files[0]);
+    $('s-clear').onclick = () => { if ($('s-clear').dataset.sure) { msgs = []; saveChat(); closeSheet(); } else { $('s-clear').dataset.sure = 1; $('s-clear').textContent = 'Tap again to clear'; } };
+  }
+  function readForm() {
+    const n = Object.assign({}, st, { provider: $('s-prov').value, model: ($('s-model').value || '').trim() || Core.CFG.defaultModel, sceneModel: ($('s-smodel').value || '').trim(),
+      localApp: $('s-lapp').value, localUrl: $('s-url').value.trim(), localModel: $('s-lmodel').value.trim(), localThink: $('s-think').checked, stream: $('s-stream').checked,
+      dailyLimit: Math.max(0, Number($('s-limit').value) || 0), userName: $('s-user').value.trim().slice(0, 40), replyLang: $('s-lang').value, adult: $('s-adult').checked });
+    return { st: n, key: $('s-key').value.trim(), tok: $('s-ltok').value.trim() };
+  }
+
+  // ---------- export / import ----------
+  function exportFile() {
+    const chat = {}; for (const c of cards) chat[c.id] = c.id === active ? msgs : jget('genie.chat.' + c.id, []);
+    const blob = new Blob([JSON.stringify(Core.exportData({ cards, chat }))], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'genie-' + new Date().toISOString().slice(0, 10) + '.genie'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    say('Exported.');
+  }
+  async function importFile(f) {
+    if (!f) return;
+    const r = Core.importData(await f.text());
+    if (r.error) return say(r.error, true);
+    const replace = confirm(`Found ${r.cards.length} character(s). OK = replace what is here, Cancel = merge.`);
+    if (replace) cards = r.cards.slice(); else for (const c of r.cards) { const i = cards.findIndex(x => x.id === c.id); if (i >= 0) cards[i] = c; else cards.push(c); }
+    if (!cards.length) cards = [jinCharacter()];
+    for (const c of r.cards) ls.setItem('genie.chat.' + c.id, JSON.stringify(r.chat[c.id] || []));
+    if (!cards.some(c => c.id === active)) active = cards[0].id;
+    saveCards(); loadChat(); say(`Imported ${r.cards.length} character(s)` + (r.skipped.length ? `; skipped: ${r.skipped.join(', ')}` : '') + '.'); renderAll();
+  }
+
+  // ---------- character editor ----------
+  const FIELDS = [['name', 'Name', 1], ['age', 'Age (18+)', 1], ['looks', 'Looks (body and face)', 3], ['appearance', 'Usual clothes', 3], ['backstory', 'Who she is', 8], ['keyMemories', 'Key memories (always in her mind)', 5],
+    ['directive', 'Response style', 4], ['example', 'Example messages', 5], ['user', 'How she sees you', 3]];
+  const SLIDERS = [['warmth', 'Warmth'], ['playfulness', 'Playfulness'], ['sensuality', 'Sensuality'], ['initiative', 'Initiative'], ['depth', 'Depth']];
+  function characterSheet() {
+    const c = card();
+    sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Character</h3>
+      <p class="hint">Write {name} and {user} instead of names: renaming her is one field. She is always an adult.</p>
+      ${FIELDS.map(([k, l, r]) => `<label class="f">${l}</label>` + (r === 1 ? `<input id="c-${k}" value="${esc(c[k])}">` : `<textarea id="c-${k}" rows="${r}">${esc(c[k])}</textarea>`)).join('')}
+      <h3>Temperament</h3>${SLIDERS.map(([k, l]) => `<label class="f">${l}: <span id="v-${k}">${(c.sliders || {})[k] ?? 5}</span></label><input type="range" id="c-${k}" min="0" max="10" value="${(c.sliders || {})[k] ?? 5}">`).join('')}
+      <div class="msgline" id="say"></div>
+      <div class="btns"><button class="pri" id="c-save">Save</button><button id="c-reset">Reset to default Jin</button></div>`);
+    $('x').onclick = closeSheet;
+    for (const [k] of SLIDERS) $('c-' + k).oninput = e => { $('v-' + k).textContent = e.target.value; };
+    $('c-save').onclick = () => {
+      const n = Object.assign({}, c, { sliders: {} });
+      for (const [k, , r] of FIELDS) n[k] = r === 1 ? $('c-' + k).value.trim() : $('c-' + k).value;
+      n.age = Number(n.age); for (const [k] of SLIDERS) n.sliders[k] = Number($('c-' + k).value);
+      const errs = Core.validateCharacter(n);
+      if (errs.length) return say(errs.join(' '), true);
+      cards[cards.indexOf(c)] = n; saveCards(); say('Saved.'); renderHead();
+    };
+    $('c-reset').onclick = () => { if ($('c-reset').dataset.sure) { cards[cards.indexOf(c)] = Object.assign(jinCharacter(), { id: c.id }); saveCards(); characterSheet(); } else { $('c-reset').dataset.sure = 1; $('c-reset').textContent = 'Tap again to reset'; } };
+  }
+
+  // ---------- wiring ----------
+  document.addEventListener('click', e => {
+    const t = e.target;
+    const a = t.closest && t.closest('[data-a]'); if (a) return msgAction(a.dataset.a, a.dataset.id);
+    const md = t.closest && t.closest('[data-mode]'); if (md) { st.mode = md.dataset.mode; saveSettings(); return renderHead(); }
+    if (t.closest && t.closest('[data-len]')) { const k = Object.keys(Core.LENGTHS); st.length = k[(k.indexOf(st.length) + 1) % k.length]; saveSettings(); return renderHead(); }
+    if (t.closest && t.closest('[data-adult]')) return settingsSheet();
+    if (t.closest && t.closest('#hface')) { const c = card(); if (c.id === 'jin' && AVATAR_JIN.ref) { $('zoom').querySelector('img').src = AVATAR_JIN.ref; $('zoom').classList.add('on'); } return; }
+    if (t.closest && t.closest('#zoom')) $('zoom').classList.remove('on');
+  });
+  $('bset').onclick = settingsSheet; $('bchar').onclick = characterSheet; $('send').onclick = sendText;
+  $('txt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !/Mobi|Android/i.test(navigator.userAgent)) { e.preventDefault(); sendText(); } });
+  $('txt').addEventListener('input', e => { e.target.style.height = '42px'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; });
+  window.__genie = { get msgs() { return msgs; }, get st() { return st; } };
+  loadChat(); renderAll();
+})();

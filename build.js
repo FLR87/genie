@@ -1,0 +1,23 @@
+// Build: node build.js -> dist/genie.html + dist/genie-v<x.y.z>.html (one file, offline) and site/ (GitHub Pages)
+const fs = require('fs');
+const path = require('path');
+const R = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+const html = R('src/index.html');
+for (const ph of ['/*AVATAR*/', '/*CORE*/', '/*UI*/']) if (!html.includes(ph)) throw new Error('placeholder missing ' + ph);
+const core = R('src/character-jin.js') + '\n' + R('src/core.js');
+const ui = R('src/ui.js');
+const img = f => 'data:image/jpeg;base64,' + fs.readFileSync(path.join(__dirname, 'assets', f)).toString('base64');
+const avatar = 'const AVATAR_JIN = ' + JSON.stringify({ ref: img('jin-ref.jpg'), face: img('jin-face.jpg') }) + ';';
+const build = (core.match(/BUILD = '([^']+)'/) || [])[1];
+if (!build) throw new Error('BUILD constant missing in core.js');
+const counterFile = path.join(__dirname, 'build-number.txt');
+const n = (parseInt(fs.existsSync(counterFile) ? fs.readFileSync(counterFile, 'utf8') : '0', 10) || 0) + 1;
+fs.writeFileSync(counterFile, String(n));
+const full = `${build}.${n}`;
+const out = html.replace('/*AVATAR*/', () => avatar).replace('/*CORE*/', () => core).replace('/*UI*/', () => ui).replace(`BUILD = '${build}'`, `BUILD = '${full}'`);
+fs.mkdirSync(path.join(__dirname, 'dist'), { recursive: true });
+fs.writeFileSync(path.join(__dirname, 'dist', `genie-v${build}.html`), out);
+fs.writeFileSync(path.join(__dirname, 'dist/genie.html'), out);
+fs.mkdirSync(path.join(__dirname, 'site'), { recursive: true });
+fs.writeFileSync(path.join(__dirname, 'site/index.html'), out);
+console.log('build', full, (out.length / 1024).toFixed(0) + ' KB');
