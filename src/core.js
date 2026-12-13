@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.9.1';
+const BUILD = '0.9.2';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -90,7 +90,7 @@ const RULES = [
   'You know you are an AI companion, a genie of words, and do not pretend otherwise when asked directly, but you do not break the mood to say it.',
   'If he speaks of real despair or of hurting himself, step out of any role, speak plainly and warmly, stay with him and encourage real help.',
   'Hard limits, always, in every mode: every character is an adult (18+); never write anything sexual involving minors, bestiality, incest, non-consent, or real people. If a scene goes there, turn it away in character.',
-  'When you change clothes in the scene, or put on or take off a single piece, end that reply with a hidden tag on its own: [wear: short English description of EVERYTHING you now wear]. Restate the whole outfit each time, so the tag stays true after a piece comes off (for example "white shirt and jeans, no shoes"); say "topless" or "bottomless" when that is so, and "nothing, completely naked" when nothing is left. Use it only for a real change.',
+  'Clothes: the note at the end of each message lists exactly what you wear. When you take ONE piece off, end your reply with a hidden tag [off: that piece, as listed]; when you put ONE piece on, [on: short English description of the piece]. Several tags are fine. Only when you change into a whole different outfit use [wear: short English description of everything you now wear]. Use the tags only for a real change.',
   'You may send a selfie when it truly fits the moment (only if the notes allow it): end that reply with a hidden tag on its own: [selfie: short English description of the scene and what she is doing]. Never promise one in words without the tag.',
   'Format: *actions in asterisks*, speech in "quotes", **bold** sparingly. Reply in the language he writes in unless told otherwise.',
 ].join('\n');
@@ -151,7 +151,7 @@ function wardrobeLine(w, st) {
 }
 function tailText(c, st, msgs, now, memText, wear, wardrobe) {
   const d = now ? new Date(now) : new Date();
-  const lines = [memText || '', wear ? `Right now you are wearing: ${String(wear).slice(0, 400)}. Stay consistent with it until you change clothes.` : '', wardrobe || '', MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, (LENGTHS[st.length] || LENGTHS.auto).line,
+  const lines = [memText || '', wear ? `Right now you are wearing exactly: ${String(wear).slice(0, 400)}. Nothing else; stay consistent with it until you change clothes.` : '', wardrobe || '', MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, (LENGTHS[st.length] || LENGTHS.auto).line,
     st.adult ? 'Adult content (18+): ON. Explicit content between adults is allowed in Companion, Roleplay and Story when the moment calls for it. The hard limits still hold.'
       : 'Adult content (18+): OFF. Keep it tender; let intimacy fade to black. Nothing explicit.',
     st.autoSelfie && st.autoSelfie !== 'off' ? `Selfies: allowed, ${st.autoSelfie === 'sometimes' ? 'now and then' : 'rarely'}, only when it truly fits.` : 'Selfies: not allowed now; do not use [selfie:].',
@@ -194,12 +194,13 @@ function parseReply(raw, name) {
 function parseTags(text) {
   const got = {};
   let out = String(text || '');
-  for (const k of ['wear', 'selfie']) {
+  const offs = [], ons = [];
+  for (const k of ['wear', 'selfie', 'off', 'on']) {
     const re = new RegExp('\\s*\\[' + k + ':\\s*([^\\]]{2,300})\\]?', 'gi');
-    out = out.replace(re, (m, v) => { got[k] = v.trim(); return ''; });
+    out = out.replace(re, (m, v) => { if (k === 'off') offs.push(v.trim()); else if (k === 'on') ons.push(v.trim()); else got[k] = v.trim(); return ''; });
   }
   const ok = v => v && checkText(v).ok && !MINOR_EN.test(v) && !MINOR_CYR.test(v) ? v : null;
-  return { text: out.trim(), wear: ok(got.wear), selfie: ok(got.selfie) };
+  return { text: out.trim(), wear: ok(got.wear), selfie: ok(got.selfie), off: offs.map(ok).filter(Boolean), on: ons.map(ok).filter(Boolean) };
 }
 const parseWear = parseTags;
 function trimCut(text) {
@@ -464,7 +465,7 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   if (want === 'Ukrainian' && !res.aborted && !cut && russianLeak(text) && !signal?.aborted) {
     try { const f = await cleanUkrainian(llm, text, signal); extra = f.cost; if (f.text) { text = f.text; fixed = true; } } catch (e) { /* keep the original */ }
   }
-  return { text, fixed, wear: pw.wear, selfie: pw.selfie, cost: (res.cost || 0) + extra, cut, aborted: !!res.aborted, repeated: repeatsOpening(text, hist) };
+  return { text, fixed, wear: pw.wear, selfie: pw.selfie, off: pw.off, on: pw.on, cost: (res.cost || 0) + extra, cut, aborted: !!res.aborted, repeated: repeatsOpening(text, hist) };
 }
 
 // ---------- spend counter (a store = localStorage-like { getItem, setItem }) ----------

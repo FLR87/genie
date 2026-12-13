@@ -108,7 +108,7 @@
     try {
       const r = await Core.generate({ llm: Core.makeLLM(st, { key: getKey(), token: getTok() }), card: card(), st, msgs: history, mode, signal: ctl.signal, prep, wear: ls.getItem('genie.wear.' + active) || '', wardrobe: window.GenieUI && GenieUI.wardrobeLine ? GenieUI.wardrobeLine() : '',
         onToken: (d, full) => { Core.editMsg(target, keep ? keep + ' ' + full : full); paintBusy(target); } });
-      Core.addSpend(ls, r.cost, 'chat'); if (r.wear && window.GenieUI && GenieUI.onWear) GenieUI.onWear(r.wear);
+      Core.addSpend(ls, r.cost, 'chat'); if ((r.wear || (r.off && r.off.length) || (r.on && r.on.length)) && window.GenieUI && GenieUI.onWear) GenieUI.onWear({ wear: r.wear, off: r.off, on: r.on });
       if (r.selfie && window.GenieUI && GenieUI.onSelfie) setTimeout(() => GenieUI.onSelfie(r.selfie), 0);
       let text = r.text;
       if (r.aborted) text = Core.textOf(target).slice(keep ? keep.length + 1 : 0) || text;
@@ -315,7 +315,7 @@
   }
   async function deleteCard(id) {
     if (cards.length < 2) return;
-    cards = cards.filter(c => c.id !== id); ls.removeItem('genie.chat.' + id); ls.removeItem('genie.mem.' + id); ls.removeItem('genie.wear.' + id); ls.removeItem('genie.wardrobe.' + id);
+    cards = cards.filter(c => c.id !== id); ls.removeItem('genie.chat.' + id); ls.removeItem('genie.mem.' + id); ls.removeItem('genie.wear.' + id); ls.removeItem('genie.worn.' + id); ls.removeItem('genie.wardrobe.' + id);
     await idbDo('readwrite', store => { const r = store.index('card').getAllKeys(id); r.onsuccess = () => r.result.forEach(k => store.delete(k)); });
     if (window.GenieUI && GenieUI.wipePics) await GenieUI.wipePics(id);
     if (active === id) await switchCard(cards[0].id); else saveCards();

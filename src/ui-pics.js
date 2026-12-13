@@ -18,7 +18,15 @@
   const builtin = c => (c.id === 'jin' && typeof AVATAR_JIN !== 'undefined') ? AVATAR_JIN : null;
   const refOf = c => { const f = faceOf(c); return f ? f.src : (builtin(c) ? builtin(c).ref : null); };
   const wearNow = () => ls.getItem(U.wearKey()) || '';
-  const setWear = w => ls.setItem(U.wearKey(), w);
+  // what she wears: the text (wearNow) and its list of pieces, kept together so one piece can come off or go on without losing the rest
+  const piecesKey = () => 'genie.worn.' + U.card().id;
+  function pieces() {
+    const text = wearNow(); let j = null; try { j = JSON.parse(ls.getItem(piecesKey())); } catch (e) {}
+    if (Array.isArray(j) && Pictures.piecesText(j) === text) return j;   // the list is stale when something else changed the text
+    return Pictures.parsePieces(text || U.card().appearance || '');
+  }
+  const setWear = w => { ls.setItem(U.wearKey(), w); ls.removeItem(piecesKey()); };
+  U.setWear = setWear;
   const faceKey = c => c.faceId || 'builtin';
 
   async function crop(src) {   // a square of her face from a full-length picture
@@ -111,8 +119,14 @@
 
   U.faceHook = c => { const f = faceOf(c); return f ? f.thumb || f.src : null; };
   // 0.7: a change of clothes in the reply: ask (a button under the chat), draw by itself on her own PC, or nothing
-  U.onWear = w => {
-    setWear(w); const st = U.st, mode = st.outfitPics || 'ask'; if (mode === 'off' || check(true)) return;
+  U.onWear = t => {
+    const tg = typeof t === 'string' ? { wear: t } : t, pcs = Pictures.applyTags(pieces(), tg), text = Pictures.piecesText(pcs);
+    ls.setItem(U.wearKey(), text); ls.setItem(piecesKey(), JSON.stringify(pcs)); wearChanged();
+  };
+  U.worn = pieces;
+  U.setPieces = arr => { ls.setItem(U.wearKey(), Pictures.piecesText(arr)); ls.setItem(piecesKey(), JSON.stringify(arr)); wearChanged(); };
+  function wearChanged() {
+    const st = U.st, mode = st.outfitPics || 'ask'; if (mode === 'off' || check(true)) return;
     const c = U.card(), key = Pictures.outfitKey(faceKey(c), wearNow() || c.appearance);
     if (!refOf(c) || !Pictures.outfitDraft(c, wearNow() || c.appearance, { explicit: Pictures.explicitOk(st) }).ok || pics.some(p => p.kind === 'look' && p.key === key)) return;
     if (mode === 'auto' && (st.picProvider === 'comfy' || st.picProvider === 'kobold')) return ahead(true);

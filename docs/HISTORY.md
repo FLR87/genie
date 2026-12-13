@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.2 — Worn pieces
+Owner: what is on her must not get lost. Structured list instead of one free text; one-piece tags; chips in the wardrobe.
+
 ## 0.9.1 — Picture queue
 Owner: «Another picture is being drawn» blocked a second request. Now a real queue with a screen and per-entry removal.
 

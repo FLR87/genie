@@ -43,7 +43,7 @@
   // ---------- actions ----------
   function wear(o) {
     if (Pictures.nudity(o.desc) && !Pictures.explicitOk(st())) { msg = 'That look needs 18+ on and a picture model on your PC.'; return render(true); }
-    ls.setItem(U.wearKey(), o.id === 'usual' ? '' : o.desc);
+    U.setWear(o.id === 'usual' ? '' : o.desc);
     msg = 'She now wears: ' + o.name + '.'; render(true);
   }
   async function draw(o) {
@@ -76,7 +76,7 @@
       const r = await U.llm().complete(Pictures.chooseAsk(c, { when: new Date().toString().slice(0, 21), lines, known: all(w).map(o => o.name).slice(-12).join(', ') }), { maxTokens: 160, temperature: 1 });
       Core.addSpend(ls, r.cost, 'other'); const ch = Pictures.parseChoice(r.text); if (!ch) throw new Error('She could not decide: try again.');
       const o = { id: uid(), name: ch.name, desc: ch.desc }; w.outfits.push(o); save(w); sel = o.id;
-      ls.setItem(U.wearKey(), o.desc); msg = c.name + ' put on «' + o.name + '».'; render(true); draw(o);
+      U.setWear(o.desc); msg = c.name + ' put on «' + o.name + '».'; render(true); draw(o);
     } catch (e) { msg = e.message; render(true, true); }
   }
   async function fromFile(file) {
@@ -127,7 +127,8 @@
          ${w.items.map(i => `<div style="display:flex;gap:8px;align-items:center;margin:6px 0;border-bottom:1px solid #2a2340;padding-bottom:6px"><input type="checkbox" data-pick="${i.id}" ${picked.has(i.id) ? 'checked' : ''}>
            <div data-i="${i.id}" style="display:flex;gap:8px;align-items:center;flex:1;cursor:pointer">${i.pic ? `<img src="${i.pic}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:8px">` : ''}<div><b>${esc(i.name)}</b> <span class="hint">${esc(i.cat)}</span><div class="hint">${esc(i.desc)}</div></div></div></div>`).join('') || '<p class="hint">No garments yet.</p>'}
          <div class="btns"><button id="w-new-i">+ New item</button><button id="w-pic-i">+ From a picture</button><button class="pri" id="w-mix" ${picked.size ? '' : 'disabled'}>Make an outfit from ${picked.size} selected</button></div>`;
-    return head() + `<p class="hint">${esc(c.name)} wears now: <b>${esc(now || '—')}</b></p><div class="btns"><button data-tab="outfits" class="${tab === 'outfits' ? 'pri' : ''}">Outfits</button><button data-tab="items" class="${tab === 'items' ? 'pri' : ''}">Items</button></div>` + body;
+    const pcs = U.worn(), chips = pcs.map((p, i) => `<span style="display:inline-flex;gap:4px;align-items:center;border:1px solid #6d5a8a;border-radius:12px;padding:2px 4px 2px 10px;margin:2px">${esc(p)} <button data-off="${i}" style="padding:0 6px">✕</button></span>`).join('') || '<span class="hint">nothing</span>';
+    return head() + `<p class="hint">${esc(c.name)} wears now (tap ✕ to take a piece off):</p><div>${chips}</div><div class="btns"><input id="w-on" placeholder="put on: a red scarf" style="flex:1"><button id="w-puton">Put on</button></div><div class="btns"><button data-tab="outfits" class="${tab === 'outfits' ? 'pri' : ''}">Outfits</button><button data-tab="items" class="${tab === 'items' ? 'pri' : ''}">Items</button></div>` + body;
   }
   function outfitView(w, o) {
     if (!o) { sel = null; return listView(w); }
@@ -158,6 +159,8 @@
       if (d.o) { sel = d.o; ask = ''; return render(); }
       if (d.i) { selItem = d.i; ask = ''; return render(); }
       const ww = load();
+      if (d.off !== undefined) { const a = U.worn().slice(); a.splice(+d.off, 1); U.setPieces(a); msg = 'Taken off.'; return render(true); }
+      if (t.id === 'w-puton') { const v = $('w-on').value.trim(); if (!v || !Core.checkText(v).ok) { msg = 'That text is empty or not allowed.'; return render(true, true); } U.setPieces(Pictures.applyTags(U.worn(), { on: [v] })); msg = 'Put on.'; return render(true); }
       if (t.id === 'w-choose') return choose();
       if (t.id === 'w-new-o') { const o = { id: uid(), name: 'Slot ' + (ww.outfits.length + 1), desc: 'a simple outfit' }; ww.outfits.push(o); save(ww); sel = o.id; return render(); }
       if (t.id === 'w-new-i') { const i = { id: uid(), name: 'New item', cat: 'top', desc: '' }; ww.items.push(i); save(ww); selItem = i.id; return render(); }

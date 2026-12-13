@@ -323,7 +323,7 @@ test('outfit key: stable for the same words, differs by face', () => {
   assert.notStrictEqual(P.outfitKey('f1', 'a red coat'), P.outfitKey('f2', 'a red coat'));
 });
 test('[wear:] tag: parsed, stripped, unsafe ignored; generate returns it', async () => {
-  assert.deepStrictEqual(C.parseWear('She smiles. [wear: a blue silk dress]'), { text: 'She smiles.', wear: 'a blue silk dress', selfie: null });
+  assert.deepStrictEqual(C.parseWear('She smiles. [wear: a blue silk dress]'), { text: 'She smiles.', wear: 'a blue silk dress', selfie: null, off: [], on: [] });
   assert.strictEqual(C.parseWear('Hi [wear: a schoolgirl, naked]').wear, null); assert.strictEqual(C.parseWear('Hi [wear: a blue dr').text, 'Hi');
   const llm = { complete: async () => ({ text: '"Wait."\n[wear: a long grey coat]', cost: 0 }) };
   const r = await C.generate({ llm, card: jin, st: st(), msgs: conv('hi') }); assert.strictEqual(r.text, '"Wait."'); assert.strictEqual(r.wear, 'a long grey coat');
@@ -380,7 +380,7 @@ test('picture spend: only OpenRouter is limited', () => {
 // ---- pictures II (0.4)
 test('tags: [selfie:] and [wear:] together, any order; unsafe ones dropped; opening byte-identical; tail has the selfie rule', () => {
   const r = C.parseTags('Come here. [selfie: on the sofa with tea, smiling] [wear: a grey sweater]');
-  assert.deepStrictEqual(r, { text: 'Come here.', wear: 'a grey sweater', selfie: 'on the sofa with tea, smiling' });
+  assert.deepStrictEqual(r, { text: 'Come here.', wear: 'a grey sweater', selfie: 'on the sofa with tea, smiling', off: [], on: [] });
   assert.strictEqual(C.parseTags('x [selfie: a schoolgirl, naked]').selfie, null);
   const a = C.buildMessages(jin, st({ autoSelfie: 'off' }), conv('hi')), b = C.buildMessages(jin, st({ autoSelfie: 'sometimes' }), conv('hi'));
   assert.strictEqual(a[0].content, b[0].content); assert(/Selfies: not allowed/.test(a[1].content) && /Selfies: allowed, now and then/.test(b[1].content));
@@ -491,7 +491,7 @@ test('wardrobe: clothes JSON from a vision model is parsed and filtered', () => 
 });
 test('prompt: what she wears now goes in the tail, not in the opening', () => {
   const a = C.buildMessages(jin, st(), conv('hi'), { wear: 'a green robe' }), b = C.buildMessages(jin, st(), conv('hi'));
-  assert(/wearing: a green robe/.test(a[a.length - 1].content)); assert.strictEqual(a[0].content, b[0].content);
+  assert(/wearing exactly: a green robe/.test(a[a.length - 1].content)); assert.strictEqual(a[0].content, b[0].content);
 });
 
 // ---- gradual undressing, wardrobe in the tail, «she chooses» (0.9)
@@ -502,13 +502,27 @@ test('wardrobe line: items and outfits, initiative only outside Talk, undressing
   assert(!/on your own/.test(C.wardrobeLine({}, st({ mode: 'story', outfitInitiative: 'off' })))); assert.strictEqual(C.wardrobeLine({}, st({ mode: 'talk' })), '');
   const m1 = C.buildMessages(jin, st({ mode: 'companion' }), conv('hi'), { wardrobe: a }), m2 = C.buildMessages(jin, st({ mode: 'companion' }), conv('hi'));
   assert(/Your wardrobe/.test(m1[m1.length - 1].content)); assert.strictEqual(m1[0].content, m2[0].content);
-  assert(/EVERYTHING you now wear/.test(m1[0].content));
+  assert(/\[off: that piece/.test(m1[0].content));
 });
 test('she chooses: categories differ, the answer is parsed and kept ordinary', () => {
   assert(P.pickCats(() => 0).includes('dress') && P.pickCats(() => 0.9).includes('top') && P.pickCats(() => 0.5).includes('shoes'));
   const q = P.chooseAsk(jin, { cats: ['dress', 'shoes'], known: 'Navy' }); assert(/dress, shoes/.test(q[0].content) && /Navy/.test(q[0].content));
   assert.strictEqual(P.parseChoice('{"name":"Rain","desc":"A mustard sweater and green skirt."}').name, 'Rain'); assert.strictEqual(P.parseChoice('{"desc":"nothing, completely naked"}'), null);
   assert.strictEqual(P.parseChoice('{"desc":"a schoolgirl uniform, 14 years old"}'), null);
+});
+
+// ---- worn pieces (0.9.2)
+test('worn pieces: one piece off / on keeps the rest, nudity follows the pieces', () => {
+  const p = P.parsePieces('a white shirt, jeans and ankle boots'); assert.deepStrictEqual(p, ['a white shirt', 'jeans', 'ankle boots']);
+  assert.deepStrictEqual(P.applyTags(p, { off: ['shirt'] }), ['jeans', 'ankle boots']); assert(/topless/.test(P.piecesText(P.applyTags(p, { off: ['shirt'] }))));
+  assert(/bottomless/.test(P.piecesText(P.applyTags(p, { off: ['jeans'] })))); assert(/otherwise completely naked/.test(P.piecesText(P.applyTags(p, { off: ['shirt', 'jeans'] }))));
+  assert.strictEqual(P.piecesText(P.applyTags(p, { off: ['everything'] })), 'nothing, completely naked'); assert.deepStrictEqual(P.applyTags(p, { off: ['shoes'], on: ['a red scarf'] }), ['a white shirt', 'jeans', 'a red scarf']);
+  assert.deepStrictEqual(P.applyTags(p, { wear: 'a green dress, sandals' }), ['a green dress', 'sandals']); assert.strictEqual(P.bareState(['a cosy thing']), '');
+  assert.strictEqual(P.nudity(P.piecesText(P.applyTags(p, { off: ['shirt'] }))), 'topless');
+});
+test('worn pieces: [off:] and [on:] tags are parsed and stripped', () => {
+  const r = C.parseTags('She smiles. [off: sweater] [on: a grey scarf] [off: boots]'); assert.strictEqual(r.text, 'She smiles.'); assert.deepStrictEqual(r.off, ['sweater', 'boots']); assert.deepStrictEqual(r.on, ['a grey scarf']);
+  assert.deepStrictEqual(C.parseTags('x [off: a girl, 13 years old]').off, []);
 });
 
 (async () => {

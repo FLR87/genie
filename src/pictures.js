@@ -31,6 +31,41 @@ const Pictures = (function () {
     if (/\bbottomless\b|без низу|без трусиків/iu.test(t)) return 'bottomless';
     return '';
   }
+  // ---------- what she wears, kept as a list of pieces so nothing is lost: [off: x] / [on: x] change one piece, [wear: …] a whole outfit ----------
+  const W_TOP = /\b(shirt|blouse|sweater|jumper|cardigan|top|t-?shirt|tee|hoodie|jacket|coat|dress|robe|bra|bikini|corset|bodysuit|tunic|vest|sweatshirt|pullover|kimono|gown|camisole|tank|negligee|chemise|nightgown|bodice|overalls|jumpsuit|romper)\b/i;
+  const W_BOT = /\b(jeans|trousers|pants|skirt|shorts|leggings|dress|robe|panties|briefs|thong|bikini|gown|bodysuit|culottes|slacks|negligee|chemise|nightgown|overalls|jumpsuit|romper|boxers|underwear)\b/i;
+  const W_OTHER = /\b(shoes?|boots?|sneakers?|heels?|sandals?|flats|loafers|socks?|stockings?|tights|scarf|necklace|earrings?|bracelet|hat|cap|belt|gloves?|glasses|watch|ring|choker|slippers)\b/i;
+  const SYN = [/shoes?|boots?|sneakers?|heels?|sandals?|flats|loafers|slippers/i, /bra|bikini top/i, /panties|briefs|thong|underwear|boxers/i, /socks?|stockings?|tights/i];
+  const COLOR = /^(a|an|the|her|his|some|white|black|red|blue|green|yellow|pink|purple|grey|gray|brown|beige|navy|cream|golden|silver|dark|light|long|short|thin|thick|soft|loose|tight|small|large|big|old|new|plain|simple|silk|silky|cotton|linen|wool|woolen|knit|knitted|leather|lace|denim|satin|velvet)$/i;
+  const head = t => { const w = String(t).toLowerCase().replace(/[^a-z\u0400-\u04ff' -]/g, ' ').split(/\s+/).filter(x => x && !COLOR.test(x)); return w.length ? w[w.length - 1] : ''; };
+  const sameThing = (a, b) => { const ha = head(a), hb = head(b); if (!ha || !hb) return false; if (ha === hb || String(b).toLowerCase().includes(ha) || String(a).toLowerCase().includes(hb)) return true; return SYN.some(r => r.test(ha) && r.test(hb)); };
+  function parsePieces(text) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!t || nudity(t) === 'naked') return [];
+    return t.split(/\s*(?:,|;|\band\b|\bwith\b|\bplus\b)\s*/i).map(x => x.replace(/^[()\s]+|[()\s.]+$/g, '').trim()).filter(x => x && !/^(no|without|topless|bottomless|barefoot|bare)\b/i.test(x) && !/^(a|an|the)$/i.test(x)).slice(0, 14);
+  }
+  // nudity from the pieces: '' | 'topless' | 'bottomless' | 'naked'. A piece the code does not know counts as «unknown»: then it infers nothing.
+  function bareState(pieces) {
+    if (!pieces.length) return 'naked';
+    let top = false, bot = false, other = 0;
+    for (const p of pieces) { if (W_TOP.test(p)) top = true; if (W_BOT.test(p)) bot = true; if (W_OTHER.test(p)) other++; else if (!W_TOP.test(p) && !W_BOT.test(p)) return ''; }
+    return top && bot ? '' : !top && !bot ? 'naked' : !top ? 'topless' : 'bottomless';
+  }
+  function piecesText(pieces) {
+    if (!pieces.length) return 'nothing, completely naked';
+    const s = bareState(pieces);
+    return pieces.join(', ') + (s === 'naked' ? ', otherwise completely naked' : s === 'topless' ? ', topless' : s === 'bottomless' ? ', bottomless' : '');
+  }
+  // apply what a reply said: { wear, off: [..], on: [..] } to the list; returns a new list
+  function applyTags(pieces, tg) {
+    let out = tg && tg.wear ? parsePieces(tg.wear) : pieces.slice();
+    for (const o of (tg && tg.off) || []) {
+      if (/^(all|everything|all (of )?(my|her) clothes|all clothes|nothing)$/i.test(o.trim())) { out = []; continue; }
+      for (const part of parsePieces(o)) out = out.filter(p => !sameThing(part, p));
+    }
+    for (const o of (tg && tg.on) || []) for (const part of parsePieces(o)) { out = out.filter(p => !(sameThing(part, p) && !/^(scarf|necklace|ring|bracelet|earrings?)$/i.test(head(part)))); out.push(part); }
+    return out.slice(0, 14);
+  }
   // her in other clothes, from her reference picture: the same woman. `wear` is free text (her usual clothes, or what the chat set)
   function outfitDraft(c, wear, o) {
     o = o || {};
@@ -444,6 +479,6 @@ const Pictures = (function () {
   // does this provider keep her face when she changes clothes (takes a reference picture)?
   const takesRef = st => st.picProvider === 'openrouter' || st.picProvider === 'comfy' || (st.picProvider === 'kobold' && (KPIC.presets[st.picPreset || 'kontext'] || {}).ref !== false);
 
-  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, explicitOk, nudity, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
+  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, explicitOk, nudity, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Pictures;

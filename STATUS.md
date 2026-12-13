@@ -1,6 +1,6 @@
 # STATUS — Genie
 
-Build: **0.9.1** (explicit pictures on top of the finished spec 0.1–0.5).
+Build: **0.9.2** (explicit pictures on top of the finished spec 0.1–0.5).
 
 ## Done
 - Repo skeleton: `build.js` (dist/genie.html + site/), CI as before, tests.
@@ -29,6 +29,8 @@ Build: **0.9.1** (explicit pictures on top of the finished spec 0.1–0.5).
 - 0.9.0 her initiative: she restates everything she wears in `[wear:]` (so taking off one piece works step by step, «topless» / «nothing, completely naked» are read by `nudity`); the tail carries her wardrobe (`wardrobeLine`: piece and outfit names) and, outside Talk, an invitation to change clothes now and then on her own (and, with 18+, to undress gradually); setting «Her own initiative with clothes» (Picture settings). Wardrobe button «👗 She chooses»: one short chat call (`chooseAsk`, random categories, `parseChoice`), saved to the next slot, worn and drawn. Not built: the filmstrip album of undressing steps.
 
 - 0.9.1 picture queue (`run` / `dequeue` in `ui-pics.js`): every picture (photo, selfie, outfit, «She chooses», faces) joins one FIFO line, one drawn at a time, none is refused as «busy». The 🖼 chip (top right) opens the queue: remove any entry, also the one being drawn (ComfyUI is interrupted). A removed photo loses its chat placeholder. The old Cancel buttons are gone (hidden).
+
+- 0.9.2 what she wears is a list of pieces (`genie.worn.<id>`, with `genie.wear.<id>` as its text): she changes ONE piece with hidden `[off: piece]` / `[on: piece]` (several allowed), a whole outfit with `[wear: …]`; the code keeps the rest, derives topless / bottomless / naked from the pieces (`bareState`, `piecesText`) and tells her the exact list in every tail. Wardrobe top shows the pieces as chips (✕ takes off) + «put on». Replaces the 0.9.0 «restate everything» rule.
 
 ## Next
 Nothing planned. First thing: play with a real OpenRouter key and a real ComfyUI and fix what shows up («small fixes from the owner's play»). Ideas that need approval: voice, interface languages (see `docs/IDEAS.md`).
