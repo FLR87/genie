@@ -25,7 +25,7 @@
     if (Array.isArray(j) && Pictures.piecesText(j) === text) return j;   // the list is stale when something else changed the text
     return Pictures.parsePieces(text || U.card().appearance || '');
   }
-  const setWear = w => { ls.setItem(U.wearKey(), w); ls.removeItem(piecesKey()); };
+  const setWear = w => { ls.setItem(U.wearKey(), w); ls.removeItem(piecesKey()); if (bub) repaint(); };
   U.setWear = setWear;
   const faceKey = c => c.faceId || 'builtin';
 
@@ -117,7 +117,18 @@
   function paintBubble() { const src = U.faceHook(U.card()) || (builtin(U.card()) && builtin(U.card()).face); bub.innerHTML = src ? `<img src="${src}" alt="" style="width:100%;height:100%;object-fit:cover;pointer-events:none">` : ''; bub.style.display = src ? 'block' : 'none'; }
   window.addEventListener('resize', () => bub && place());
 
-  U.faceHook = c => { const f = faceOf(c); return f ? f.thumb || f.src : null; };
+  // the bubble and every small face in the chat show how she looks NOW: the face cut from her picture in what she wears, or her plain face when that outfit was never drawn
+  const cropCache = new Map(), cropWait = new Set();
+  const lookFor = c => { const w = ls.getItem('genie.wear.' + c.id) || c.appearance || '', k = Pictures.outfitKey(faceKey(c), w); return pics.find(p => p.kind === 'look' && p.key === k) || null; };
+  U.faceHook = c => {
+    const f = faceOf(c), base = f ? f.thumb || f.src : null, l = c && lookFor(c);
+    if (!l) return base;
+    if (cropCache.has(l.id)) return cropCache.get(l.id);
+    if (!cropWait.has(l.id)) { cropWait.add(l.id); crop(l.src).then(u => { cropCache.set(l.id, u); cropWait.delete(l.id); repaint(); }); }
+    return base;
+  };
+  function repaint() { if (bub) paintBubble(); U.renderAll(); }
+  U.repaintFaces = repaint;
   // 0.7: a change of clothes in the reply: ask (a button under the chat), draw by itself on her own PC, or nothing
   U.onWear = async t => {
     const tg = await U.normTags(typeof t === 'string' ? { wear: t } : t);
@@ -129,7 +140,7 @@
       const s = U.st;
       try { if (!(s.provider === 'openrouter' && !Core.canSpend(ls, s))) { const r = await U.llm().complete(Pictures.translateAsk(pcs), { maxTokens: 300, temperature: 0 }); Core.addSpend(ls, r.cost, 'other'); const en = Pictures.parseTranslation(r.text, pcs.length); if (en) pcs = en; } } catch (e) { /* keep as it is */ }
     }
-    ls.setItem(U.wearKey(), Pictures.piecesText(pcs)); ls.setItem(piecesKey(), JSON.stringify(pcs)); wearChanged();
+    ls.setItem(U.wearKey(), Pictures.piecesText(pcs)); ls.setItem(piecesKey(), JSON.stringify(pcs)); repaint(); wearChanged();
   }
   // any clothes text that goes to the picture model is English: a Cyrillic one is translated first (one short call)
   // ---------- English inside, the player's language outside (as in SpaceDream): tags and clothes are stored in English; what he reads is translated and cached ----------
@@ -193,7 +204,7 @@
     const key = Pictures.outfitKey(faceKey(c), w); if (pics.some(p => p.kind === 'look' && p.key === key)) return;
     if (queue.some(e => e.key === 'look:' + key)) return loud && U.note('This look is already in the queue.', true);
     if (loud) U.note('Added to the picture queue (🖼 at the top right).');
-    await run(async j => { try { const r = await draw(d.prompt, [ref], undefined, { nude: d.nude }); if (j.cancelled) return; const p = { id: uid(), card: c.id, kind: 'look', src: r.src, key, wear: w, t: Date.now() }; pics.push(p); await put(p); if (U.onLook) U.onLook(p); if (loud) U.note('Done: tap her bubble to see her.'); }
+    await run(async j => { try { const r = await draw(d.prompt, [ref], undefined, { nude: d.nude }); if (j.cancelled) return; const p = { id: uid(), card: c.id, kind: 'look', src: r.src, key, wear: w, t: Date.now() }; pics.push(p); await put(p); if (U.onLook) U.onLook(p); repaint(); if (loud) U.note('Done: tap her bubble to see her.'); }
     catch (e) { if (loud) U.note('Drawing failed: ' + e.message, true); } }, 'Outfit: ' + String(w).slice(0, 40), { key: 'look:' + key });
   }
 
@@ -220,7 +231,7 @@
       if (queue.some(e => e.key === 'look:' + key)) return say('This look is already in the queue.', true);
       say(queue.length ? `Added to the queue (${queue.length + 1}). You can leave this screen.` : 'Drawing… this can take a while.');
       let err = '', was = null;
-      await run(async j => { was = j; try { const r = await draw(d.prompt, [ref], undefined, { nude: d.nude }); if (!j.cancelled) { const p = { id: uid(), card: c.id, kind: 'look', src: r.src, key, wear: text, t: Date.now() }; pics.push(p); await put(p); if (U.onLook) U.onLook(p); } } catch (e) { err = e.message; } }, 'Outfit: ' + text.slice(0, 40), { key: 'look:' + key });
+      await run(async j => { was = j; try { const r = await draw(d.prompt, [ref], undefined, { nude: d.nude }); if (!j.cancelled) { const p = { id: uid(), card: c.id, kind: 'look', src: r.src, key, wear: text, t: Date.now() }; pics.push(p); await put(p); if (U.onLook) U.onLook(p); repaint(); } } catch (e) { err = e.message; } }, 'Outfit: ' + text.slice(0, 40), { key: 'look:' + key });
       if ($('pv-draw')) picView(err || (!was || was.cancelled ? 'Removed.' : 'Done.'));
     };
   }
@@ -314,7 +325,7 @@
     $('ps-kcheck').onclick = async () => { say('Asking KoboldCpp…'); try { const n = await Pictures.koboldImageModel($('ps-purl').value.trim() || U.st.localUrl || 'http://localhost:5001'); say(n ? 'KoboldCpp has the image model: ' + n : 'KoboldCpp answers, but no image model is loaded.', !n); } catch (e) { say(e.message, true); } };
   }
 
-  U.pics = { all: () => pics, get: id => pics.find(p => p.id === id), add: async p => { pics.push(p); await put(p); }, remove: U.onPicDelete, refOf, wearNow, check, draw, uid, faceKey, crop, busy: () => queue.length > 0, run, dequeue, queueLength: () => queue.length };
+  U.pics = { all: () => pics, get: id => pics.find(p => p.id === id), add: async p => { pics.push(p); await put(p); if (p.kind === 'look') repaint(); }, remove: U.onPicDelete, refOf, wearNow, check, draw, uid, faceKey, crop, busy: () => queue.length > 0, run, dequeue, queueLength: () => queue.length };
   U.reloadPics = async () => { variants = []; await load(); paintBubble(); };
   U.wipePics = id => tx('readwrite', st => { const r = st.index('card').getAllKeys(id); r.onsuccess = () => r.result.forEach(k => st.delete(k)); });
   U.picView = () => picView(); U.facesSheet = () => facesSheet(); U.picSettings = () => picSettings();

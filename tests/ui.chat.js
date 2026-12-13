@@ -71,6 +71,12 @@ const assert = require('assert');
   await p.evaluate(() => localStorage.setItem('genie.wear.jin', 'a long red coat'));
   await p.click('#x'); await p.click('#bubble'); await p.fill('#pv-wear', 'a long red coat'); await p.click('#pv-draw'); await p.waitForTimeout(1200);
   assert.strictEqual(n, 5); assert.strictEqual(bodies[4].input_references.length, 1);
+  await p.click('#x');
+  const bsrc = () => p.evaluate(() => document.querySelector('#bubble img').src);
+  // the bubble and the small faces follow the look (mock pictures are identical 1x1 images, so only «it keeps working» can be asserted here)
+  await p.evaluate(() => GenieUI.setWear('a never drawn pink tutu')); assert((await bsrc()).startsWith('data:'));
+  await p.evaluate(() => GenieUI.setWear('a long red coat')); await p.waitForTimeout(400); assert((await bsrc()).startsWith('data:')); assert(await p.locator('.face').count() >= 1);
+  await p.click('#bubble');
   await p.click('#pv-draw'); await p.waitForTimeout(300); assert.strictEqual(n, 5);   // the same look costs nothing
   assert(await p.evaluate(() => JSON.parse(localStorage.getItem('genie.spend')).by.picture) >= 0.1 - 1e-9);
   await p.reload(); await p.waitForSelector('#bubble', { state: 'visible', timeout: 5000 });

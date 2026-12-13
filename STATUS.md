@@ -1,6 +1,6 @@
 # STATUS — Genie
 
-Build: **0.9.6** (explicit pictures on top of the finished spec 0.1–0.5).
+Build: **0.9.7** (explicit pictures on top of the finished spec 0.1–0.5).
 
 ## Done
 - Repo skeleton: `build.js` (dist/genie.html + site/), CI as before, tests.
@@ -39,6 +39,8 @@ Build: **0.9.6** (explicit pictures on top of the finished spec 0.1–0.5).
 - 0.9.5 every clothes text sent to the picture model is English: `U.english` translates a Cyrillic description (wardrobe «Draw again», picture view) first and the slot keeps the English text; the prompt also reads a raw «босоніж / босиком / без взуття» as bare feet.
 
 - 0.9.6 English inside, the player's language outside (as in SpaceDream): every tag from a reply (`wear / off / on`, the selfie scene) is turned into English once when it arrives (`U.normTags`, `U.toEnglish`, one batched call only if there is Cyrillic) and stored in English; what he reads is translated from the English base and cached in `genie.tr.<language>` (`U.trGet / trFill / trOne`): wardrobe pieces, slot and item names and descriptions, selfie captions. Language = the chosen reply language, or that of his last message.
+
+- 0.9.7 the bubble and every small face (header, chat, character list) show her NOW: `U.faceHook` cuts the face from the picture drawn for what she wears now (cached per picture), and falls back to her plain face when that outfit was never drawn. Repainted when she changes clothes or a look is drawn.
 
 ## Next
 Nothing planned. First thing: play with a real OpenRouter key and a real ComfyUI and fix what shows up («small fixes from the owner's play»). Ideas that need approval: voice, interface languages (see `docs/IDEAS.md`).

@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.7 — Dynamic faces
+Owner: bubbles and thumbnails show her current look.
+
 ## 0.9.6 — Unified tag language
 Owner: tags in English at the moment they appear, the player sees an auto-translation (as in SpaceDream). Replaces the per-place translations.
 
