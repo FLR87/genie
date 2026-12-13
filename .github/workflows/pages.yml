@@ -23,9 +23,11 @@ jobs:
         with:
           node-version: 20
       - name: Core tests
-        run: if [ -f tests/core.test.js ]; then node tests/core.test.js; fi
+        run: |
+          if [ -f tests/core.test.js ]; then node tests/core.test.js; fi
       - name: Build
-        run: if [ -f build.js ]; then node build.js; else mkdir -p site && echo '<!DOCTYPE html><title>Genie</title><p>Genie: coming soon.</p>' > site/index.html; fi
+        run: |
+          if [ -f build.js ]; then node build.js; else mkdir -p site && echo '<!DOCTYPE html><title>Genie</title><p>Genie - coming soon.</p>' > site/index.html; fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
