@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.4.0 — Pictures II
+Photo of the moment, auto-selfie with limits, show her a picture, draw ahead. Ported / adapted from SpaceDream: `photoAskPrompt` / `parsePhoto` (no game facts), `EYES` / `parseEyes` / `eyesOk` / `picLine`, `showShrink`. New: `[selfie:]` tag, merged same-role messages in the prompt, picture messages.
+
 ## 0.3.0 — Pictures I
 Picture providers ported from SpaceDream (`imageGen`, `koboldImageGen`, `comfyDetect` … `comfyCancel`, `fixUrl` tunnel rules now in core). New: face / outfit prompts, picture view, faces screen, bubble, picture settings, `[wear:]` tag, `canSpendPic`.
 

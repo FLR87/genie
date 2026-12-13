@@ -323,7 +323,7 @@ test('outfit key: stable for the same words, differs by face', () => {
   assert.notStrictEqual(P.outfitKey('f1', 'a red coat'), P.outfitKey('f2', 'a red coat'));
 });
 test('[wear:] tag: parsed, stripped, unsafe ignored; generate returns it', async () => {
-  assert.deepStrictEqual(C.parseWear('She smiles. [wear: a blue silk dress]'), { text: 'She smiles.', wear: 'a blue silk dress' });
+  assert.deepStrictEqual(C.parseWear('She smiles. [wear: a blue silk dress]'), { text: 'She smiles.', wear: 'a blue silk dress', selfie: null });
   assert.strictEqual(C.parseWear('Hi [wear: a schoolgirl, naked]').wear, null); assert.strictEqual(C.parseWear('Hi [wear: a blue dr').text, 'Hi');
   const llm = { complete: async () => ({ text: '"Wait."\n[wear: a long grey coat]', cost: 0 }) };
   const r = await C.generate({ llm, card: jin, st: st(), msgs: conv('hi') }); assert.strictEqual(r.text, '"Wait."'); assert.strictEqual(r.wear, 'a long grey coat');
@@ -375,6 +375,54 @@ test('ComfyUI: detect Qwen 2511 + Lightning, workflow with reference, queue, res
 test('picture spend: only OpenRouter is limited', () => {
   const s = mem(); C.addSpend(s, 1, 'picture');
   assert.strictEqual(C.canSpendPic(s, st({ picProvider: 'openrouter', dailyLimit: 0.5 })), false); assert.strictEqual(C.canSpendPic(s, st({ picProvider: 'comfy', dailyLimit: 0.5 })), true);
+});
+
+// ---- pictures II (0.4)
+test('tags: [selfie:] and [wear:] together, any order; unsafe ones dropped; opening byte-identical; tail has the selfie rule', () => {
+  const r = C.parseTags('Come here. [selfie: on the sofa with tea, smiling] [wear: a grey sweater]');
+  assert.deepStrictEqual(r, { text: 'Come here.', wear: 'a grey sweater', selfie: 'on the sofa with tea, smiling' });
+  assert.strictEqual(C.parseTags('x [selfie: a schoolgirl, naked]').selfie, null);
+  const a = C.buildMessages(jin, st({ autoSelfie: 'off' }), conv('hi')), b = C.buildMessages(jin, st({ autoSelfie: 'sometimes' }), conv('hi'));
+  assert.strictEqual(a[0].content, b[0].content); assert(/Selfies: not allowed/.test(a[1].content) && /Selfies: allowed, now and then/.test(b[1].content));
+});
+test('selfie limits: off, level chance, per day, 20 minutes apart, new day', () => {
+  const s = mem(), t0 = new Date(2026, 5, 1, 12).getTime();
+  assert.strictEqual(P.selfieAllowed(s, st({ autoSelfie: 'off' }), t0, 0), false);
+  assert.strictEqual(P.selfieAllowed(s, st({ autoSelfie: 'rare' }), t0, 0.5), false); assert.strictEqual(P.selfieAllowed(s, st({ autoSelfie: 'rare' }), t0, 0.1), true);
+  assert.strictEqual(P.selfieAllowed(s, st({ autoSelfie: 'sometimes' }), t0, 0.5), true);
+  P.selfieNote(s, t0);
+  assert.strictEqual(P.selfieAllowed(s, st({ autoSelfie: 'sometimes' }), t0 + 10 * 60000, 0), false);
+  assert.strictEqual(P.selfieAllowed(s, st({ autoSelfie: 'sometimes' }), t0 + 21 * 60000, 0), true);
+  P.selfieNote(s, t0 + 21 * 60000); P.selfieNote(s, t0 + 50 * 60000);
+  assert.strictEqual(P.selfieAllowed(s, st({ autoSelfie: 'sometimes', selfiesPerDay: 3 }), t0 + 90 * 60000, 0), false);
+  assert.strictEqual(P.selfieAllowed(s, st({ autoSelfie: 'sometimes' }), t0 + 86400000, 0), true);
+});
+test('selfie and photo drafts: clean, adult, safe; sexual or sheer refused', () => {
+  assert(P.selfieDraft(jin, 'on a balcony at dusk with a cup of tea', 'a grey sweater').ok);
+  assert(!P.selfieDraft(jin, 'in bed, naked, moaning', 'x').ok && !P.selfieDraft(jin, 'a schoolgirl on a bench', 'x').ok && !P.selfieDraft(jin, 'by the sea', 'see-through top').ok);
+  const d = P.photoDraft(jin, { aspect: '3:2', pair: true, userSex: 'woman', userLooks: 'short red hair', pose: 'They sit close.', setting: 'a cafe' });
+  assert(d.ok && /adult woman: short red hair/.test(d.prompt) && /wide photo/.test(d.prompt) && !/alone/.test(d.prompt));
+  assert(/alone; no other person/.test(P.photoDraft(jin, { aspect: '1:1' }).prompt));
+  assert(!P.photoDraft(jin, { pair: true, userLooks: 'a teenage boy' }).ok && !P.photoDraft(Object.assign({}, jin, { age: 10 }), {}).ok);
+});
+test('photoAsk / parsePhoto: JSON in, unsafe or sexual parts dropped', () => {
+  const m = P.photoAsk(jin, 'Him: hi\nJin: hello', { pair: false, lang: 'Ukrainian' }); assert(/Ukrainian/.test(m[0].content) && /only her/.test(m[1].content));
+  const r = P.parsePhoto('x {"pose":"She sits by the window.","setting":"a room, lamp light","caption":"Тиха мить."}');
+  assert.deepStrictEqual(r, { pose: 'She sits by the window.', setting: 'a room, lamp light', caption: 'Тиха мить.' });
+  assert.strictEqual(P.parsePhoto('{"pose":"She undresses, naked","caption":"ok"}').pose, ''); assert.strictEqual(P.parsePhoto('nope'), null);
+  assert.strictEqual(P.parsePhoto('{"pose":"a schoolgirl","caption":"a child, naked"}'), null);
+});
+test('eyes: JSON parsed, minor / explicit / unreadable refused, stub reads', async () => {
+  const e = P.parseEyes('{"desc":"A red dress.","kind":"garment","person":false,"explicit":false,"minor":false}');
+  assert(P.eyesOk(e, false).ok && P.picLine(e) === '[He shows you a picture: A red dress.]');
+  assert.strictEqual(P.eyesOk(Object.assign({}, e, { minor: true }), true).why, 'blocked'); assert.strictEqual(P.eyesOk(Object.assign({}, e, { explicit: true }), false).why, 'adult');
+  assert.strictEqual(P.eyesOk(Object.assign({}, e, { explicit: true }), true).ok, true); assert.strictEqual(P.eyesOk({ desc: '' }, true).why, 'unread');
+  const r = await C.stubLLM().complete([{ role: 'system', content: P.eyesPrompt() }, { role: 'user', content: [{ type: 'text', text: 'The picture:' }] }]);
+  assert(P.eyesOk(P.parseEyes(r.text), false).ok);
+});
+test('prompt: consecutive same-role messages are merged (photo / selfie messages)', () => {
+  const h = conv('hi', 'hello'); h.push(C.newMsg('assistant', '📷 a selfie')); h.push(C.newMsg('user', 'wow'));
+  const m = C.buildMessages(jin, st(), h); assert.deepStrictEqual(m.map(x => x.role), ['system', 'user', 'assistant', 'user']); assert(/hello\n\n📷 a selfie/.test(m[2].content));
 });
 
 (async () => {

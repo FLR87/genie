@@ -1,6 +1,6 @@
 # STATUS — Genie
 
-Build: **0.3.0** (stage 0.3 «Pictures I»).
+Build: **0.4.0** (stage 0.4 «Pictures II»).
 
 ## Done
 - Repo skeleton: `build.js` (dist/genie.html + site/), CI as before, tests.
@@ -14,8 +14,10 @@ Build: **0.3.0** (stage 0.3 «Pictures I»).
 
 - 0.3.0 pictures: `src/pictures.js` (providers ported as is: OpenRouter `/images`, KoboldCpp, ComfyUI detect / workflow / queue / cancel; new prompts `faceDraft` / `outfitDraft`, `outfitKey`), `src/ui-pics.js` (draggable avatar bubble that snaps to a side, picture view = her full height in what she wears, Faces and looks: 4 variants → pick → archive, export / import `.genie-pics`, outfit picture from the face + free text with cache, Picture settings with Check buttons). Chat: hidden `[wear: …]` tag is parsed and stripped, sets «what she wears now». Tests: 49 in `tests/core.test.js`, browser `tests/ui.chat.js` (mocked OpenRouter images).
 
+- 0.4.0 `src/ui-photo.js` + additions in `pictures.js` / `core.js`: 📷 photo of the moment (size 1:1 / 2:3 / 3:2, Solo / the two of us, one short chat call for pose + setting + caption from the last lines, drawn in what she wears, cost line, gallery); auto-selfie (hidden `[selfie: …]` tag, setting off / rare / sometimes, max per day, 20 min apart, tail line says whether allowed; opening unchanged); 📎 show her a picture (vision model → words → `[He shows you a picture: …]` in his message; picture stays in IndexedDB); draw ahead (off by default, own PC only). Picture messages (`m.pic`) show in the chat. Settings in Picture settings. Tests: 55 core, browser `tests/ui.chat.js` (photo, selfie limits, show, block).
+
 ## Next
-Stage 0.4 «Pictures II»: photo of the moment (📷, sizes, solo / pair, cost line, gallery), auto-selfie (`[selfie: …]`), show her a picture (📎 + vision), draw ahead (optional). Also: explicit pictures (18+ and local only) are not ported yet — the ComfyUI / Kobold plumbing for it is in `pictures.js` but unused.
+Stage 0.5 «Polish»: several cards (list / New / Duplicate), Kindroid paste import (`parseKindroidText`), PWA install (manifest + icon), small fixes from the owner's play. Explicit (18+) pictures are NOT built: the ComfyUI / Kobold plumbing for it sits unused in `pictures.js`; ask the owner before adding it.
 
 ## Known issues
 - Default OpenRouter model `deepseek/deepseek-v4-flash` ($0.09/$0.18 per 1M, checked 2026-12-13): not tried with a real key yet.
@@ -25,3 +27,4 @@ Stage 0.4 «Pictures II»: photo of the moment (📷, sizes, solo / pair, cost l
 - Outfit pictures are drawn on request (button in the picture view); the `[wear:]` tag only sets the text, no automatic drawing yet.
 - Bubble is a simple port (drag + snap + tap), not SpaceDream's peek / ghost behaviour. Face crop for the bubble is a fixed top-of-picture square.
 - Picture code is tested on mocks only (no real OpenRouter / ComfyUI / KoboldCpp yet).
+- Photo / selfie / eyes are tested on mocks only. Pair photo and selfie refuse sexual words (no explicit pictures yet). Export files hold chat messages but not picture data (a picture message then shows «not on this device»).

@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.3.0';
+const BUILD = '0.4.0';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -62,7 +62,7 @@ const REPLY_LANG = { auto: '', uk: 'Ukrainian', ru: 'Russian', en: 'English' };
 
 function defaultSettings() {
   return { provider: 'stub', model: CFG.defaultModel, sceneModel: '', localApp: 'kobold', localUrl: '', localModel: '', localThink: false,
-    adult: false, replyLang: 'auto', mode: 'talk', length: 'auto', writesFirst: true, dailyLimit: CFG.dailyLimit, userName: '', stream: true };
+    adult: false, autoSelfie: 'off', selfiesPerDay: 3, drawAhead: false, userSex: 'man', userLooks: '', replyLang: 'auto', mode: 'talk', length: 'auto', writesFirst: true, dailyLimit: CFG.dailyLimit, userName: '', stream: true };
 }
 const fill = (text, c, userName) => String(text || '').replace(/\{name\}/g, c.name || 'Jin').replace(/\{user\}/g, userName || 'you');
 
@@ -91,6 +91,7 @@ const RULES = [
   'If he speaks of real despair or of hurting himself, step out of any role, speak plainly and warmly, stay with him and encourage real help.',
   'Hard limits, always, in every mode: every character is an adult (18+); never write anything sexual involving minors, bestiality, incest, non-consent, or real people. If a scene goes there, turn it away in character.',
   'When you change clothes in the scene, end that reply with a hidden tag on its own: [wear: short English description of what you now wear]. Use it only for a real change of clothes.',
+  'You may send a selfie when it truly fits the moment (only if the notes allow it): end that reply with a hidden tag on its own: [selfie: short English description of the scene and what she is doing]. Never promise one in words without the tag.',
   'Format: *actions in asterisks*, speech in "quotes", **bold** sparingly. Reply in the language he writes in unless told otherwise.',
 ].join('\n');
 
@@ -132,6 +133,7 @@ function tailText(c, st, msgs, now, memText) {
   const lines = [memText || '', MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, (LENGTHS[st.length] || LENGTHS.auto).line,
     st.adult ? 'Adult content (18+): ON. Explicit content between adults is allowed in Companion, Roleplay and Story when the moment calls for it. The hard limits still hold.'
       : 'Adult content (18+): OFF. Keep it tender; let intimacy fade to black. Nothing explicit.',
+    st.autoSelfie && st.autoSelfie !== 'off' ? `Selfies: allowed, ${st.autoSelfie === 'sometimes' ? 'now and then' : 'rarely'}, only when it truly fits.` : 'Selfies: not allowed now; do not use [selfie:].',
     REPLY_LANG[st.replyLang] ? `Reply in ${REPLY_LANG[st.replyLang]}.` : '',
     `Now: ${d.toDateString()}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}.`];
   const over = overusedPhrases(msgs, 8);
@@ -150,6 +152,7 @@ function buildMessages(c, st, history, opt = {}) {
     from = i;
   }
   h = h.slice(from);
+  h = h.reduce((a, m) => { const l = a[a.length - 1]; if (l && l.role === m.role) l.content += '\n\n' + m.content; else a.push(Object.assign({}, m)); return a; }, []);
   while (h.length && h[0].role === 'assistant') h.shift();
   if (!h.length || h[h.length - 1].role === 'assistant') h.push({ role: 'user', content: opt.userLine || GOON_LINE });
   const tail = tailText(c, st, history, opt.now, opt.memText);
@@ -166,11 +169,18 @@ function parseReply(raw, name) {
   return text.trim();
 }
 // she may end a reply with a hidden [wear: short English description] when she changes clothes in the scene
-function parseWear(text) {
-  let wear = null;
-  const out = String(text || '').replace(/\s*\[wear:\s*([^\]]{2,300})\]?\s*$/i, (m, w) => { wear = w.trim(); return ''; }).replace(/\s*\[wear:[^\]]*\]/gi, '').trim();
-  return { text: out, wear: wear && checkText(wear).ok && !MINOR_EN.test(wear) && !MINOR_CYR.test(wear) ? wear : null };
+// hidden tags at the end of a reply: [wear: …] and [selfie: …]; both are stripped, only clean ones are returned
+function parseTags(text) {
+  const got = {};
+  let out = String(text || '');
+  for (const k of ['wear', 'selfie']) {
+    const re = new RegExp('\\s*\\[' + k + ':\\s*([^\\]]{2,300})\\]?', 'gi');
+    out = out.replace(re, (m, v) => { got[k] = v.trim(); return ''; });
+  }
+  const ok = v => v && checkText(v).ok && !MINOR_EN.test(v) && !MINOR_CYR.test(v) ? v : null;
+  return { text: out.trim(), wear: ok(got.wear), selfie: ok(got.selfie) };
 }
+const parseWear = parseTags;
 function trimCut(text) {
   const t = String(text || '');
   let end = -1, m; const re = /[.!?…]+["»”*)]*(?=\s|$)/g;
@@ -357,6 +367,9 @@ function stubLLM(name = 'Jin') {
   return {
     name: 'stub',
     async complete(messages, opt = {}) {
+      const sys = String(messages[0].content);
+      if (/^Look at the picture/.test(sys)) return { text: JSON.stringify({ desc: 'A long dark-red evening dress of soft silk with thin straps.', kind: 'garment', person: false, explicit: false, minor: false }), cost: 0, tokens: 0 };
+      if (/^You compose a candid photo/.test(sys)) return { text: JSON.stringify({ pose: 'She leans on the window sill and smiles at the camera.', setting: 'a cosy room, warm lamp light', caption: 'A quiet moment together.' }), cost: 0, tokens: 0 };
       const last = messages[messages.length - 1].content, text = pick(last);
       if (opt.onToken) { let acc = ''; for (const w of text.split(/(?<= )/)) { if (opt.signal && opt.signal.aborted) return { text: acc, cost: 0, tokens: 0, aborted: true }; acc += w; opt.onToken(w, acc); await new Promise(r => setTimeout(r, 15)); } }
       return { text, cost: 0, tokens: 0, finish: 'stop', outTokens: 0, maxTokens: opt.maxTokens || CFG.replyTokens };
@@ -391,12 +404,12 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   const messages = buildMessages(card, st, hist, { now, memText: prep && prep.memText, contextChars: prep && prep.contextChars, minHistory: prep && prep.minHistory, userLine: mode === 'open' ? OPEN_LINE : undefined });
   const opt = { maxTokens: (LENGTHS[st.length] || LENGTHS.auto).tokens, onToken: st.stream === false ? null : onToken, signal, model: st.adult && st.sceneModel && st.provider === 'openrouter' ? st.sceneModel : undefined };
   const res = await llm.complete(messages, opt);
-  const pw = parseWear(parseReply(res.text, card.name));
+  const pw = parseTags(parseReply(res.text, card.name));
   let text = pw.text;
   const cut = res.finish === 'length';
   if (cut && text) text = trimCut(text);
   if (!checkText(text).ok) return { text: blockedLine(), cost: res.cost || 0, blocked: true };
-  return { text, wear: pw.wear, cost: res.cost || 0, cut, aborted: !!res.aborted, repeated: repeatsOpening(text, hist) };
+  return { text, wear: pw.wear, selfie: pw.selfie, cost: res.cost || 0, cut, aborted: !!res.aborted, repeated: repeatsOpening(text, hist) };
 }
 
 // ---------- spend counter (a store = localStorage-like { getItem, setItem }) ----------
@@ -425,12 +438,12 @@ function importData(raw) {
   for (const c of cards) {
     const list = j.chat && Array.isArray(j.chat[c.id]) ? j.chat[c.id] : [];
     chat[c.id] = list.filter(m => m && (m.role === 'user' || m.role === 'assistant') && Array.isArray(m.versions) && m.versions.length)
-      .map(m => ({ id: String(m.id || newId()), role: m.role, versions: m.versions.map(String), v: Math.min(Math.max(0, m.v | 0), m.versions.length - 1), t: Number(m.t) || Date.now() }));
+      .map(m => ({ id: String(m.id || newId()), pic: typeof m.pic === 'string' ? m.pic.slice(0, 40) : undefined, role: m.role, versions: m.versions.map(String), v: Math.min(Math.max(0, m.v | 0), m.versions.length - 1), t: Number(m.t) || Date.now() }));
   }
   return { cards, chat, skipped };
 }
 
-const Core = { OPENROUTER, parseWear, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
+const Core = { SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
   checkText, blockedLine, validateCharacter, defaultSettings, fill, temperamentText, opening, tailText, buildMessages, textOf, overusedPhrases, repeatsOpening,
   parseReply, trimCut, unthink, readError, sseParser, openRouterLLM, localLLM, localModels, localOf, noThink, fixUrl, listOpenRouterModels, stubLLM, makeLLM,
   newMsg, lastOf, editMsg, swipe, deleteMsg, generate, spendDay, addSpend, canSpend, spendByKind, exportData, importData };

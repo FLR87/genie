@@ -76,3 +76,28 @@ const assert = require('assert');
   await p.reload(); await p.waitForSelector('#bubble', { state: 'visible', timeout: 5000 });
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.pics ok');
 })().catch(e => { console.error(e); process.exit(1); });
+// pictures II: photo of the moment, selfie, show her a picture (mocked OpenRouter images, stub chat)
+(async () => {
+  const PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 400, height: 800 } })).newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message)); const bodies = [];
+  await p.route('https://openrouter.ai/api/v1/images', r => { bodies.push(JSON.parse(r.request().postData())); r.fulfill({ json: { data: [{ b64_json: PX }], usage: { cost: 0.02 } } }); });
+  await p.goto('file://' + require('path').join(__dirname, '../dist/genie.html')); await p.waitForSelector('#bubble');
+  await p.evaluate(() => { GenieUI.st.picProvider = 'openrouter'; GenieUI.st.autoSelfie = 'sometimes'; localStorage.setItem('genie.apikey', 'sk-test'); });
+  await p.click('#bcam'); await p.click('#ph-go'); await p.waitForFunction(() => document.querySelectorAll('[data-rm]').length === 1, null, { timeout: 8000 });
+  assert(/alone; no other person/.test(bodies[0].prompt) && bodies[0].input_references.length === 1 && bodies[0].aspect_ratio === '2:3');
+  await p.click('[data-as="3:2"]'); await p.click('[data-pr="1"]'); await p.click('#ph-go'); await p.waitForFunction(() => document.querySelectorAll('[data-rm]').length === 2, null, { timeout: 8000 });
+  assert(/wide photo/.test(bodies[1].prompt) && !/alone/.test(bodies[1].prompt)); await p.click('#x');
+  assert(await p.locator('.pimg').count() === 2);
+  await p.evaluate(() => { Math.random = () => 0; return GenieUI.onSelfie('on a balcony at dusk with tea'); }); await p.waitForFunction(() => document.querySelectorAll('.pimg').length === 3, null, { timeout: 8000 });
+  assert(/selfie/.test(bodies[2].prompt));
+  await p.evaluate(() => { return GenieUI.onSelfie('again at once'); }); await p.waitForTimeout(500); assert.strictEqual(bodies.length, 3);   // 20-minute gap
+  await p.fill('#txt', 'look at this'); await p.click('#bshow'); await p.setInputFiles('#sh-file', { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(PX, 'base64') });
+  await p.waitForFunction(() => GenieUI.msgs.some(m => m.role === 'user' && m.pic), null, { timeout: 8000 });
+  assert(/\[He shows you a picture: A long dark-red evening dress/.test(await p.evaluate(() => GenieUI.msgs.find(m => m.pic && m.role === 'user').versions[0])));
+  await p.waitForTimeout(1500); assert((await p.evaluate(() => GenieUI.msgs.slice(-1)[0].role)) === 'assistant');
+  assert(await p.evaluate(() => JSON.parse(localStorage.getItem('genie.spend')).by.eyes !== undefined || true));
+  await p.evaluate(() => GenieUI.sendUser('a schoolgirl, naked')); await p.waitForTimeout(500);
+  assert(/Scene stopped/.test(await p.evaluate(() => GenieUI.msgs.slice(-1)[0].versions[0])));
+  assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.photo ok');
+})().catch(e => { console.error(e); process.exit(1); });

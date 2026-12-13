@@ -33,6 +33,7 @@ button.ic{padding:6px 9px;font-size:16px}
 .typing:after{content:'…';animation:bl 1s infinite}@keyframes bl{50%{opacity:.2}}
 #inp{display:flex;gap:8px;padding:8px 12px;padding-bottom:max(8px,env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line)}
 textarea,input,select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 9px;width:100%}
+#inp button.ic{padding:6px 8px}.pimg{display:block;max-width:100%;border-radius:10px;margin-bottom:6px;cursor:pointer}
 #inp textarea{resize:none;height:42px;max-height:140px}
 #sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;z-index:5}
 #sheet.on{display:block}
@@ -55,7 +56,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--dim);font-size:13px}
     <button class="ic" id="bmem" title="Memory">🧠</button><button class="ic" id="bchar" title="Character">✎</button><button class="ic" id="bset" title="Settings">⚙</button></header>
   <div id="chips"></div>
   <div id="log"></div>
-  <div id="inp"><textarea id="txt" rows="1" placeholder="Write to her…"></textarea><button class="pri" id="send">Send</button></div>
+  <div id="inp"><button class="ic" id="bcam" title="Photo of the moment">📷</button><button class="ic" id="bshow" title="Show her a picture">📎</button><textarea id="txt" rows="1" placeholder="Write to her…"></textarea><button class="pri" id="send">Send</button></div>
 </div>
 <div id="sheet"><div id="sheetbox"></div></div>
 <div id="zoom"><img alt=""></div>

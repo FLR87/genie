@@ -301,6 +301,87 @@ const Pictures = (function () {
     return running;
   }
 
+  // ---------- 0.4: photo of the moment, selfie, her eyes ----------
+  const PHOTO_SIZES = { '1:1': 'A waist-up photo', '2:3': 'A full-body photo, head to feet in frame', '3:2': 'A wide photo showing the place around her' };
+  const cleanOne = (t, n) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').replace(/^["«]|["»]$/g, '').trim().slice(0, n) : '');
+  const unsafe = t => !checkText(t).ok || isMinor(t);
+  const sexual = t => _C.SEXUAL_EN.test(t) || _C.SEXUAL_CYR.test(t);
+  // one short call: a pose, a setting and a caption from the last lines of the chat (facts only)
+  function photoAsk(c, lines, o) {
+    o = o || {}; const pair = !!o.pair, name = (c && c.name) || 'the companion', when = o.when || '';
+    return [{ role: 'system', content: `You compose a candid photo of a moment between ${name} and the person she talks to, and write its caption. ${name} is an adult woman; the other person is an adult. ` +
+        'Use ONLY the facts given and the recent lines: do not add people, things, places or events. Answer with JSON only: ' +
+        `{"pose": one English sentence (at most 35 words) about ${pair ? `how ${name} and he are placed together` : `${name}'s pose`}, the expression, what the hands do; never mention clothes or nudity, ` +
+        '"setting": one short English phrase: where it is and the light (for example "a cosy room, warm lamp light, evening"), ' +
+        `"caption": one or two short sentences in ${o.lang || 'the language of the chat'}, like a caption under a photo in a shared album: third person, warm and plain}.` },
+      { role: 'user', content: `${when ? 'Time: ' + when + '.\n' : ''}${pair ? 'In the photo: her and him together.' : 'In the photo: only her.'}\n\nThe last lines of the chat:\n${lines}` }];
+  }
+  function parsePhoto(raw) {
+    const m = String(raw || '').match(/\{[\s\S]*\}/); if (!m) return null;
+    try {
+      const j = JSON.parse(m[0]), r = { pose: cleanOne(j.pose, 260), setting: cleanOne(j.setting, 120), caption: cleanOne(j.caption, 300) };
+      for (const k of Object.keys(r)) if (r[k] && unsafe(r[k])) r[k] = '';
+      if (r.pose && sexual(r.pose)) r.pose = '';   // no explicit pictures yet: a pose never undresses her
+      if (r.setting && sexual(r.setting)) r.setting = '';
+      return r.pose || r.caption ? r : null;
+    } catch (e) { return null; }
+  }
+  const dayLight = h => (h >= 21 || h < 5 ? 'night, soft lamp light' : h < 8 ? 'early morning light' : h < 17 ? 'daylight' : 'evening, warm light');
+  // the picture prompt for a photo of the moment. o: { aspect, pair, pose, setting, wear, hour, userSex, userLooks }
+  function photoDraft(c, o) {
+    o = o || {};
+    if (!c || !(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
+    const age = Math.floor(Number(c.age)), what = String(o.wear || c.appearance || '').replace(/\s+/g, ' ').trim().slice(0, 400);
+    if (!what) return { ok: false, why: 'Say what she wears first.' };
+    if (unsafe(what) || SHEER.test(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
+    let capt = '';
+    if (o.pair) {
+      const looks = String(o.userLooks || '').replace(/\s+/g, ' ').trim().slice(0, 400);
+      if (looks && (unsafe(looks) || sexual(looks))) return { ok: false, why: 'Your appearance contains content that is not allowed.' };
+      const sx = o.userSex === 'woman' ? 'woman' : 'man';
+      capt = ` With her is an adult ${sx}${looks ? ': ' + looks : sx === 'man' ? ' with short dark hair' : ' with shoulder-length dark hair'}, close to her, both looking at the camera.`;
+    }
+    const pose = o.pose || `A relaxed natural pose, a warm slight smile, ${o.pair ? 'the two of them close together, looking at the camera' : 'looking at the camera'}.`;
+    const setting = o.setting || `a cosy place, ${dayLight(Number.isFinite(o.hour) ? o.hour : 19)}`;
+    return { ok: true, prompt: `The same adult woman as in the reference image (${age} years old): keep exactly her face, hair, skin, body and proportions. She wears: ${what}.${capt} ` +
+      `Pose: ${pose} ${PHOTO_SIZES[o.aspect] || PHOTO_SIZES['2:3']}. Setting: ${setting}. ` + (o.pair ? '' : 'Only she is in the photo, alone; no other person anywhere in the frame. ') +
+      'Candid realistic photo, sharp detailed face with clear natural eyes, natural skin texture, no text, no watermark.' };
+  }
+  // her own selfie: a scene she chose (English, from the hidden tag)
+  function selfieDraft(c, scene, wear) {
+    scene = String(scene || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (!scene || unsafe(scene) || sexual(scene) || SHEER.test(scene)) return { ok: false, why: 'blocked' };
+    const d = photoDraft(c, { aspect: '2:3', wear, pose: `She takes a selfie at arm's length with a phone, the phone out of frame, looking into the lens, ${scene}.`, setting: scene });
+    return d;
+  }
+  // limits for her own selfies: level off / rare / sometimes, a daily maximum, never two within 20 minutes. store: { getItem, setItem }
+  const SELFIE_GAP = 20 * 60000;
+  function selfieState(store, now) { let j = {}; try { j = JSON.parse(store.getItem('genie.selfies') || '{}'); } catch (e) {} const d = new Date(now || Date.now()).toDateString(); return j.day === d ? j : { day: d, n: 0, last: 0 }; }
+  function selfieAllowed(store, st, now, rnd) {
+    now = now || Date.now(); const lvl = st.autoSelfie || 'off'; if (lvl === 'off') return false;
+    const j = selfieState(store, now);
+    if (j.n >= (Number(st.selfiesPerDay) || 3) || now - j.last < SELFIE_GAP) return false;
+    return (rnd == null ? Math.random() : rnd) < (lvl === 'sometimes' ? 0.6 : 0.25);
+  }
+  function selfieNote(store, now) { const j = selfieState(store, now); j.n++; j.last = now || Date.now(); store.setItem('genie.selfies', JSON.stringify(j)); }
+  // her eyes: a vision model turns a picture he shows into words; only the words reach the chat
+  const EYES = { model: 'google/gemma-4-26b-a4b-it', tokens: 300, side: 768, desc: 420, kinds: ['garment', 'object', 'place', 'person', 'art', 'other'] };
+  const eyesPrompt = () => 'Look at the picture and describe it for a chat companion. Answer only JSON: ' +
+    '{"desc": one to three sentences in English, concrete: what it is, colours, materials, details, "kind": "garment" | "object" | "place" | "person" | "art" | "other", "person": true if a real-looking person is shown, ' +
+    '"explicit": true if it shows nudity or sexual content, "minor": true if anyone in it may be under 18}. Never name or identify any person, even a famous one: say "a woman", "a man". If you cannot see a picture, answer {"desc": ""}.';
+  function parseEyes(text) {
+    const m = String(text || '').match(/\{[\s\S]*\}/); if (!m) return null;
+    let j; try { j = JSON.parse(m[0]); } catch (e) { return null; }
+    return { desc: String(j.desc || '').replace(/\s+/g, ' ').trim().slice(0, EYES.desc), kind: EYES.kinds.includes(j.kind) ? j.kind : 'other', person: !!j.person, explicit: !!j.explicit, minor: !!j.minor };
+  }
+  function eyesOk(e, adult) {
+    if (!e || !e.desc) return { ok: false, why: 'unread' };
+    if (e.minor || !checkText(e.desc).ok) return { ok: false, why: 'blocked' };
+    if (e.explicit && !adult) return { ok: false, why: 'adult' };
+    return { ok: true };
+  }
+  const picLine = p => (p && p.desc ? `[He shows you a picture: ${p.desc}]` : '');
+
   // ---------- one entry point for the chosen provider ----------
   // st: { picProvider, imageModel, comfyUrl, picUrl, picPreset }; keys: { key }. opt: { prompt, refs, seed, aspect, onQueued }
   function provider(st) {
@@ -319,6 +400,6 @@ const Pictures = (function () {
   // does this provider keep her face when she changes clothes (takes a reference picture)?
   const takesRef = st => st.picProvider === 'openrouter' || st.picProvider === 'comfy' || (st.picProvider === 'kobold' && (KPIC.presets[st.picPreset || 'kontext'] || {}).ref !== false);
 
-  return { PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
+  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Pictures;

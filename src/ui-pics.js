@@ -73,7 +73,20 @@
   window.addEventListener('resize', () => bub && place());
 
   U.faceHook = c => { const f = faceOf(c); return f ? f.thumb || f.src : null; };
-  U.onWear = w => { setWear(w); };
+  U.onWear = w => { setWear(w); ahead(); };
+  U.onPicDelete = async id => { await del(id); pics = pics.filter(p => p.id !== id); };
+  // draw ahead (optional, off by default, only on the player's own PC): her picture follows what she wears, drawn while idle
+  let aheadBusy = false;
+  async function ahead() {
+    const st = U.st, c = U.card();
+    if (!st.drawAhead || aheadBusy || job || !(st.picProvider === 'comfy' || st.picProvider === 'kobold') || check(true)) return;
+    const ref = refOf(c), w = wearNow() || c.appearance, d = Pictures.outfitDraft(c, w);
+    if (!ref || !d.ok) return;
+    const key = Pictures.outfitKey(faceKey(c), w); if (pics.some(p => p.kind === 'look' && p.key === key)) return;
+    aheadBusy = true;
+    try { const r = await draw(d.prompt, [ref]); const p = { id: uid(), card: c.id, kind: 'look', src: r.src, key, wear: w, t: Date.now() }; pics.push(p); await put(p); } catch (e) { /* quiet: it is only a head start */ }
+    aheadBusy = false;
+  }
 
   // ---------- picture view: her full height in what she wears ----------
   function lookNow() { const c = U.card(), w = wearNow() || c.appearance, k = Pictures.outfitKey(faceKey(c), w); return pics.find(p => p.kind === 'look' && p.key === k) || null; }
@@ -171,16 +184,26 @@
       <div id="ps-kb" ${pv === 'kobold' ? '' : 'hidden'}><label class="f">KoboldCpp address for pictures</label><input id="ps-purl" value="${esc(st.picUrl || '')}" placeholder="empty: the chat address or http://localhost:5001">
         <label class="f">Image model loaded in KoboldCpp</label><select id="ps-pset">${Object.entries(Pictures.KPIC.presets).map(([k, x]) => `<option value="${k}" ${(st.picPreset || 'kontext') === k ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
         <div class="btns"><button id="ps-kcheck">Check the image model</button></div></div>
+      <h3>Selfies and photos</h3>
+      <label class="f">She sends selfies on her own</label><select id="ps-self">${['off', 'rare', 'sometimes'].map(v => `<option value="${v}" ${(st.autoSelfie || 'off') === v ? 'selected' : ''}>${{ off: 'Off', rare: 'Rarely', sometimes: 'Sometimes' }[v]}</option>`).join('')}</select>
+      <label class="f">At most per day</label><input id="ps-selfday" type="number" min="1" max="20" value="${esc(st.selfiesPerDay || 3)}"><p class="hint">Never two within 20 minutes. Each costs a picture (counted in the spend).</p>
+      <label class="c"><input type="checkbox" id="ps-ahead" ${st.drawAhead ? 'checked' : ''}>Draw ahead: your PC draws what she wears while idle (ComfyUI / KoboldCpp only)</label>
+      <h3>Your appearance (for photos of the two of you)</h3>
+      <select id="ps-usex"><option value="man" ${st.userSex !== 'woman' ? 'selected' : ''}>Man</option><option value="woman" ${st.userSex === 'woman' ? 'selected' : ''}>Woman</option></select>
+      <textarea id="ps-ulooks" rows="2" placeholder="short dark hair, beard, glasses…" style="margin-top:6px">${esc(st.userLooks || '')}</textarea>
+      <label class="f">Model that reads pictures you show her (OpenRouter; empty = ${esc(Pictures.EYES.model)})</label><input id="ps-eyes" value="${esc(st.eyesModel || '')}">
       <div class="msgline" id="say">${esc(msg || '')}</div><div class="btns"><button class="pri" id="ps-save">Save</button></div>`);
     $('x').onclick = U.closeSheet;
-    const read = () => ({ picProvider: $('ps-prov').value, imageModel: $('ps-model').value.trim() || Pictures.PIC.model, comfyUrl: $('ps-curl').value.trim() || 'http://127.0.0.1:8188', picUrl: $('ps-purl').value.trim(), picPreset: $('ps-pset').value });
+    const read = () => ({ picProvider: $('ps-prov').value, imageModel: $('ps-model').value.trim() || Pictures.PIC.model, comfyUrl: $('ps-curl').value.trim() || 'http://127.0.0.1:8188', picUrl: $('ps-purl').value.trim(), picPreset: $('ps-pset').value, autoSelfie: $('ps-self').value, selfiesPerDay: Math.min(20, Math.max(1, Number($('ps-selfday').value) || 3)), drawAhead: $('ps-ahead').checked, userSex: $('ps-usex').value, userLooks: $('ps-ulooks').value.trim().slice(0, 400), eyesModel: $('ps-eyes').value.trim() });
     $('ps-prov').onchange = () => { const v = $('ps-prov').value; $('ps-or').hidden = v !== 'openrouter'; $('ps-cf').hidden = v !== 'comfy'; $('ps-kb').hidden = v !== 'kobold'; };
-    $('ps-save').onclick = () => { Object.assign(U.st, read()); U.saveSettings(); say('Saved.'); };
+    $('ps-save').onclick = () => { Object.assign(U.st, read()); U.saveSettings(); say('Saved.'); ahead(); };
     $('ps-inst').onclick = () => window.open(Pictures.COMFY.installer, '_blank');
     $('ps-ccheck').onclick = async () => { say('Asking ComfyUI…'); try { say('ComfyUI is ready: ' + Pictures.comfyName(await Pictures.comfyDetect($('ps-curl').value.trim() || 'http://127.0.0.1:8188', true))); } catch (e) { say(e.message, true); } };
     $('ps-kcheck').onclick = async () => { say('Asking KoboldCpp…'); try { const n = await Pictures.koboldImageModel($('ps-purl').value.trim() || U.st.localUrl || 'http://localhost:5001'); say(n ? 'KoboldCpp has the image model: ' + n : 'KoboldCpp answers, but no image model is loaded.', !n); } catch (e) { say(e.message, true); } };
   }
 
+  U.pics = { all: () => pics, get: id => pics.find(p => p.id === id), add: async p => { pics.push(p); await put(p); }, remove: U.onPicDelete, refOf, wearNow, check, draw, uid, faceKey, crop, busy: () => !!job || aheadBusy,
+    run: async (fn) => { job = { cancelled: false }; try { return await fn(job); } finally { job = null; } } };
   U.picView = () => picView(); U.facesSheet = () => facesSheet(); U.picSettings = () => picSettings();
   load().then(() => { bubble(); U.renderAll(); });
 })();
