@@ -30,7 +30,43 @@
 
   // ---------- generating ----------
   const keys = () => ({ key: U.getKey() });
-  let job = null;   // { cancelled, comfyId }
+  let job = null;   // the job being drawn right now: { cancelled, comfyId }
+  // ---------- the picture queue: one picture at a time, the rest wait; any of them can be removed at any moment ----------
+  const queue = [];   // { id, key, label, job, fn, ok, state: 'queued' | 'running', onRemove }
+  function run(fn, label, o) {
+    return new Promise(ok => { queue.push({ id: Math.random().toString(36).slice(2, 9), key: o && o.key, label: label || 'Picture', onRemove: o && o.onRemove, job: { cancelled: false }, fn, ok, state: 'queued' }); paintQueue(); pump(); });
+  }
+  let pumping = false;
+  async function pump() {
+    if (pumping) return; pumping = true;
+    for (let e; (e = queue.find(x => x.state === 'queued'));) {
+      e.state = 'running'; job = e.job; paintQueue();
+      const killed = new Promise(res => { e.kill = res; });
+      try { await Promise.race([Promise.resolve().then(() => e.fn(e.job)).catch(() => {}), killed]); } catch (x) { /* the caller shows its own errors */ }
+      const i = queue.indexOf(e); if (i >= 0) queue.splice(i, 1); job = null; e.ok(); paintQueue();
+    }
+    pumping = false;
+  }
+  // remove a picture from the queue (queued: it never starts; running: it is interrupted). key or id.
+  async function dequeue(k) {
+    const e = queue.find(x => x.id === k || (x.key && x.key === k)); if (!e) return false;
+    e.job.cancelled = true;
+    if (e.state === 'running') { const cid = e.job.comfyId; if (cid) { try { await Pictures.comfyCancel(U.st.comfyUrl, cid); } catch (x) {} } if (e.kill) e.kill(); }
+    else { queue.splice(queue.indexOf(e), 1); e.ok(); }
+    if (e.onRemove) e.onRemove(); paintQueue(); return true;
+  }
+  let qchip = null;
+  function paintQueue() {
+    if (!qchip) { qchip = document.createElement('div'); qchip.id = 'qchip'; document.body.appendChild(qchip);
+      Object.assign(qchip.style, { position: 'fixed', top: '58px', right: '8px', zIndex: 4, background: '#2a2340', color: '#e8dff7', border: '1px solid #6d5a8a', borderRadius: '14px', padding: '4px 10px', fontSize: '13px', cursor: 'pointer', display: 'none' });
+      qchip.onclick = () => queueSheet(); }
+    qchip.style.display = queue.length ? 'block' : 'none'; qchip.textContent = '🖼 ' + queue.length + (queue.length > 1 ? ' in queue' : '');
+    const box = $('qlist'); if (box) box.innerHTML = queue.map((e, i) => `<div style="display:flex;gap:8px;align-items:center;margin:6px 0"><span>${e.state === 'running' ? '⏳' : (i + 1) + '.'}</span><span style="flex:1">${esc(e.label)}${e.state === 'running' ? ' <span class="hint">drawing…</span>' : ''}</span><button data-q="${e.id}">✕ Remove</button></div>`).join('') || '<p class="hint">Nothing in the queue.</p>';
+  }
+  function queueSheet() {
+    U.sheet('<div class="btns"><button id="x">← Back</button></div><h3>Picture queue</h3><p class="hint">Pictures are drawn one at a time. Add as many as you like; remove any of them here, even the one being drawn. Leaving the page does not lose them: ComfyUI keeps drawing, the rest can be tried again from the chat.</p><div id="qlist"></div>');
+    $('x').onclick = U.closeSheet; $('sheetbox').onclick = e => { const b = e.target.closest('[data-q]'); if (b) dequeue(b.dataset.q); }; paintQueue();
+  }
   function check(needRef) {
     const st = U.st;
     if (!st.picProvider || st.picProvider === 'off') return 'Pictures are off. Pick a provider in Picture settings.';
@@ -41,7 +77,8 @@
   }
   async function draw(prompt, refs, seed, extra) {
     const P = Pictures.provider(U.st);
-    const r = await P.draw({ prompt, refs, seed, aspect: (extra && extra.aspect) || '2:3', nude: !!(extra && extra.nude && Pictures.explicitOk(U.st)), male: !!(extra && extra.male), solo: !extra || extra.solo !== false, onQueued: id => { if (job) job.comfyId = id; if (extra && extra.onQueued) extra.onQueued(id); } }, keys());
+    const j = job;   // the job this picture belongs to (the queue may have moved on if it was removed)
+    const r = await P.draw({ prompt, refs, seed, aspect: (extra && extra.aspect) || '2:3', nude: !!(extra && extra.nude && Pictures.explicitOk(U.st)), male: !!(extra && extra.male), solo: !extra || extra.solo !== false, onQueued: id => { if (j) j.comfyId = id; if (extra && extra.onQueued) extra.onQueued(id); } }, keys());
     if (r.cost) Core.addSpend(ls, r.cost, 'picture'); else if (P.paid) Core.addSpend(ls, 0.02, 'picture');
     return r;
   }
@@ -84,19 +121,18 @@
   U.drawOutfit = () => ahead(true, true);
   U.onPicDelete = async id => { await del(id); pics = pics.filter(p => p.id !== id); };
   // draw ahead (optional, off by default, only on the player's own PC): her picture follows what she wears, drawn while idle
-  let aheadBusy = false;
-  async function ahead(force, loud) {
+    async function ahead(force, loud) {
     const st = U.st, c = U.card();
-    if (!force || aheadBusy || job) return loud && U.note('Another picture is being drawn.', true);
+    if (!force) return;
     const why = check(true); if (why) return loud && U.note(why, true);
     if (loud && !Core.canSpendPic(ls, st)) return U.note('Daily spending limit reached.', true);
     const ref = refOf(c), w = wearNow() || c.appearance, d = Pictures.outfitDraft(c, w, { explicit: Pictures.explicitOk(st) });
     if (!ref || !d.ok) return;
     const key = Pictures.outfitKey(faceKey(c), w); if (pics.some(p => p.kind === 'look' && p.key === key)) return;
-    aheadBusy = true; if (loud) U.note('Drawing her in this… (it appears in her picture, tap the bubble)');
-    try { const r = await draw(d.prompt, [ref], undefined, { nude: d.nude }); const p = { id: uid(), card: c.id, kind: 'look', src: r.src, key, wear: w, t: Date.now() }; pics.push(p); await put(p); if (U.onLook) U.onLook(p); if (loud) U.note('Done: tap her bubble to see her.'); }
-    catch (e) { if (loud) U.note('Drawing failed: ' + e.message, true); }
-    aheadBusy = false;
+    if (queue.some(e => e.key === 'look:' + key)) return loud && U.note('This look is already in the queue.', true);
+    if (loud) U.note('Added to the picture queue (🖼 at the top right).');
+    await run(async j => { try { const r = await draw(d.prompt, [ref], undefined, { nude: d.nude }); if (j.cancelled) return; const p = { id: uid(), card: c.id, kind: 'look', src: r.src, key, wear: w, t: Date.now() }; pics.push(p); await put(p); if (U.onLook) U.onLook(p); if (loud) U.note('Done: tap her bubble to see her.'); }
+    catch (e) { if (loud) U.note('Drawing failed: ' + e.message, true); } }, 'Outfit: ' + String(w).slice(0, 40), { key: 'look:' + key });
   }
 
   // ---------- picture view: her full height in what she wears ----------
@@ -118,10 +154,11 @@
       setWear(text === (c.appearance || '').trim() ? '' : text);
       const key = Pictures.outfitKey(faceKey(c), text);
       if (pics.some(p => p.kind === 'look' && p.key === key)) return picView('Already drawn.');
-      job = { cancelled: false }; $('pv-draw').disabled = true; $('pv-cancel').hidden = false; say('Drawing… this can take a while.');
-      try { const r = await draw(d.prompt, [ref], undefined, { nude: d.nude }); if (!job.cancelled) { const p = { id: uid(), card: c.id, kind: 'look', src: r.src, key, wear: text, t: Date.now() }; pics.push(p); await put(p); if (U.onLook) U.onLook(p); } }
-      catch (e) { job = null; return picView(e.message); }
-      const was = job; job = null; picView(was.cancelled ? 'Cancelled.' : 'Done.');
+      if (queue.some(e => e.key === 'look:' + key)) return say('This look is already in the queue.', true);
+      say(queue.length ? `Added to the queue (${queue.length + 1}). You can leave this screen.` : 'Drawing… this can take a while.');
+      let err = '', was = null;
+      await run(async j => { was = j; try { const r = await draw(d.prompt, [ref], undefined, { nude: d.nude }); if (!j.cancelled) { const p = { id: uid(), card: c.id, kind: 'look', src: r.src, key, wear: text, t: Date.now() }; pics.push(p); await put(p); if (U.onLook) U.onLook(p); } } catch (e) { err = e.message; } }, 'Outfit: ' + text.slice(0, 40), { key: 'look:' + key });
+      if ($('pv-draw')) picView(err || (!was || was.cancelled ? 'Removed.' : 'Done.'));
     };
   }
 
@@ -155,16 +192,16 @@
     const c = U.card(), why = check(false); if (why) return say(why, true);
     const d = Pictures.faceDraft(c, 'black'); if (!d.ok) return say(d.why, true);
     for (const x of pics.filter(p => p.kind === 'variant')) await del(x.id); pics = pics.filter(p => p.kind !== 'variant'); variants = [];
-    job = { cancelled: false }; $('fc-make').disabled = true; $('fc-cancel').hidden = false;
-    let err = '';
-    for (let i = 0; i < Pictures.PIC.variants && !job.cancelled; i++) {
+    $('fc-make').disabled = true; say(queue.length ? `Added to the queue (${queue.length + 1}).` : 'Starting…');
+    let err = '', was = null;
+    await run(async j => { was = j;
+    for (let i = 0; i < Pictures.PIC.variants && !j.cancelled; i++) {
       say(`Drawing ${i + 1} of ${Pictures.PIC.variants}…`);
-      try { const r = await draw(d.prompt, null, Math.floor(Math.random() * 1e9)); if (job.cancelled) break; const v = { id: uid(), card: c.id, kind: 'variant', src: r.src, t: Date.now() }; variants.push(v); pics.push(v); await put(v);
-        $('fc-var').innerHTML = variants.map(x => `<div><img src="${x.src}" alt="" style="width:100%;border-radius:10px"><button data-pick="${x.id}" style="width:100%;margin-top:4px">Use this face</button></div>`).join(''); }
+      try { const r = await draw(d.prompt, null, Math.floor(Math.random() * 1e9)); if (j.cancelled) break; const v = { id: uid(), card: c.id, kind: 'variant', src: r.src, t: Date.now() }; variants.push(v); pics.push(v); await put(v);
+        if ($('fc-var')) $('fc-var').innerHTML = variants.map(x => `<div><img src="${x.src}" alt="" style="width:100%;border-radius:10px"><button data-pick="${x.id}" style="width:100%;margin-top:4px">Use this face</button></div>`).join(''); }
       catch (e) { err = e.message; break; }
-    }
-    const was = job; job = null; facesSheet(err || (was.cancelled ? 'Cancelled.' : variants.length ? 'Pick one.' : ''));
-    if (err) say(err, true);
+    } }, 'Four face variants', { key: 'faces' });
+    if ($('fc-make')) { facesSheet(err || (!was || was.cancelled ? 'Cancelled.' : variants.length ? 'Pick one.' : '')); if (err) say(err, true); }
   }
   function exportFaces() {
     const c = U.card(), data = { format: 'genie-pics', v: 1, made: new Date().toISOString(), card: c.id, faces: faces().map(f => ({ id: f.id, src: f.src, thumb: f.thumb, t: f.t })), current: c.faceId || null };
@@ -214,8 +251,7 @@
     $('ps-kcheck').onclick = async () => { say('Asking KoboldCpp…'); try { const n = await Pictures.koboldImageModel($('ps-purl').value.trim() || U.st.localUrl || 'http://localhost:5001'); say(n ? 'KoboldCpp has the image model: ' + n : 'KoboldCpp answers, but no image model is loaded.', !n); } catch (e) { say(e.message, true); } };
   }
 
-  U.pics = { all: () => pics, get: id => pics.find(p => p.id === id), add: async p => { pics.push(p); await put(p); }, remove: U.onPicDelete, refOf, wearNow, check, draw, uid, faceKey, crop, busy: () => !!job || aheadBusy,
-    run: async (fn) => { job = { cancelled: false }; try { return await fn(job); } finally { job = null; } } };
+  U.pics = { all: () => pics, get: id => pics.find(p => p.id === id), add: async p => { pics.push(p); await put(p); }, remove: U.onPicDelete, refOf, wearNow, check, draw, uid, faceKey, crop, busy: () => queue.length > 0, run, dequeue, queueLength: () => queue.length };
   U.reloadPics = async () => { variants = []; await load(); paintBubble(); };
   U.wipePics = id => tx('readwrite', st => { const r = st.index('card').getAllKeys(id); r.onsuccess = () => r.result.forEach(k => st.delete(k)); });
   U.picView = () => picView(); U.facesSheet = () => facesSheet(); U.picSettings = () => picSettings();

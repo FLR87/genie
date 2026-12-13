@@ -170,3 +170,20 @@ const assert = require('assert');
   await p.click('#x'); await p.evaluate(() => { GenieUI.st.adult = true; GenieUI.st.picProvider = 'comfy'; }); await p.click('#bwar'); assert.strictEqual(await p.locator('[data-o="naked"]').count(), 1);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.wardrobe ok');
 })().catch(e => { console.error(e); process.exit(1); });
+// picture queue (0.9.1): several pictures wait in a line, any can be removed, the running one too
+(async () => {
+  const PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 400, height: 800 } })).newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message)); let n = 0;
+  await p.route('https://openrouter.ai/api/v1/images', async r => { n++; await new Promise(ok => setTimeout(ok, 1500)); r.fulfill({ json: { data: [{ b64_json: PX }], usage: { cost: 0.02 } } }).catch(() => {}); });
+  await p.goto('file://' + require('path').join(__dirname, '../dist/genie.html')); await p.waitForSelector('#bubble');
+  await p.evaluate(() => { GenieUI.st.picProvider = 'openrouter'; localStorage.setItem('genie.apikey', 'sk-test'); });
+  for (let i = 0; i < 3; i++) { await p.click('#bcam'); await p.click('#ph-go'); await p.waitForTimeout(150); }
+  assert.strictEqual(await p.locator('[data-a="pcancel"]').count(), 3);   // three placeholders in the chat
+  await p.click('#qchip'); assert.strictEqual(await p.locator('[data-q]').count(), 3);
+  await p.locator('[data-q]').nth(2).click(); await p.waitForTimeout(200); assert.strictEqual(await p.locator('[data-q]').count(), 2);   // the last one never starts
+  await p.locator('[data-q]').nth(0).click(); await p.waitForTimeout(200); assert.strictEqual(await p.locator('[data-q]').count(), 1);   // the running one is dropped, the next takes over
+  await p.waitForFunction(() => document.querySelectorAll('.pimg').length === 1, null, { timeout: 8000 });
+  assert.strictEqual(await p.locator('[data-a="pcancel"]').count(), 0); assert.strictEqual(n, 2);
+  assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.queue ok');
+})().catch(e => { console.error(e); process.exit(1); });

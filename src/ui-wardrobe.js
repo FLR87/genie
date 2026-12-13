@@ -50,19 +50,20 @@
     const c = U.card(), s = st(), why = PS().check(true); if (why) return say(why, true);
     const ref = PS().refOf(c); if (!ref) return say('Make her face first (Faces and looks).', true);
     const d = Pictures.outfitDraft(c, o.desc, { explicit: Pictures.explicitOk(s) }); if (!d.ok) return say(d.why, true);
-    if (PS().busy()) return say('Another picture is being drawn.', true);
     const w = load(), items = (o.items || []).map(id => w.items.find(i => i.id === id)).filter(i => i && i.pic).slice(0, 2);
     const prompt = d.prompt + (items.length ? ' Also wear the garments shown in the additional reference pictures (image 2' + (items.length > 1 ? ', image 3' : '') + ').' : '');
-    say('Drawing… this can take a while.');
-    let err = '';
-    await PS().run(async () => {
+    say(PS().busy() ? 'Added to the queue (🖼 at the top right).' : 'Drawing… this can take a while.');
+    let err = '', gone = false;
+    await PS().run(async j => {
       try {
-        const r = await PS().draw(prompt, [ref].concat(items.map(i => i.pic)), undefined, { nude: d.nude });
+        if (j.cancelled) { gone = true; return; }
+        const r = await PS().draw(prompt, [ref].concat(items.map(i => i.pic)), undefined, { nude: d.nude }); if (j.cancelled) { gone = true; return; }
         const p = { id: PS().uid(), card: c.id, kind: 'look', src: r.src, key: okey(o), wear: o.desc, t: Date.now() }; await PS().add(p);
         const w2 = load(), o2 = w2.outfits.find(x => x.id === o.id); if (o2) { o2.pic = p.id; o2.drawn = o.desc; save(w2); } else U.onLook(p);
       } catch (e) { err = e.message; }
-    });
-    msg = err || 'Done.'; render(true, err);
+    }, 'Wardrobe: ' + String(o.name).slice(0, 30));
+    if (!$('w-file')) return;   // the wardrobe is closed: the slot is saved, nothing to repaint
+    msg = err || (gone ? 'Removed.' : 'Done.'); render(true, err);
   }
   // «She chooses»: one short chat call for a random outfit, saved in the next slot, worn and drawn
   async function choose() {

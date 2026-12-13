@@ -60,6 +60,7 @@
   function dropPending(m) { const i = U.msgs.findIndex(x => x.id === m.id); if (i >= 0) { U.msgs.splice(i, 1); U.saveChat(); U.renderLog(); } }
   async function runPending(m) {
     const p = m.pending, c = U.cards().find(x => x.id === p.card) || U.card(), s = U.st; delete p.error;
+    if (PS().busy()) { p.step = 'Waiting in the queue (🖼 at the top right)…'; persist(m); }
     await PS().run(async job => {
       live.set(m.id, job);
       try {
@@ -87,11 +88,12 @@
         m.pic = pic.id; m.versions[m.v] = '📷 ' + (p.caption || (p.kind === 'selfie' ? 'A selfie.' : 'A photo of the moment.')); delete m.pending; persist(m);
       } catch (e) { if (!job.cancelled) { p.error = (e.message || String(e)) + ' '; p.step = ''; persist(m); } }
       finally { live.delete(m.id); }
-    });
+    }, (p.kind === 'selfie' ? 'Selfie: ' : 'Photo: ') + String(p.caption || p.aspect || '').slice(0, 30), { key: m.id, onRemove: () => dropPending(m) });
   }
   U.pendAction = async (a, id) => {
     const m = U.msgs.find(x => x.id === id); if (!m || !m.pending) return;
     if (a === 'pretry') { m.pending.error = ''; delete m.pending.error; m.pending.resume = false; persist(m); return runPending(m); }
+    if (await PS().dequeue(id)) return;   // in the queue or being drawn: removed (the placeholder goes with it)
     const job = live.get(id); if (job) { job.cancelled = true; if (job.comfyId || m.pending.comfyId) try { await Pictures.comfyCancel(U.st.comfyUrl, job.comfyId || m.pending.comfyId); } catch (e) {} }
     dropPending(m);
   };
@@ -109,7 +111,6 @@
     const why = PS().check(true); if (why) return say(why, true);
     if (st.provider === 'openrouter' && !Core.canSpend(ls, st)) return say('Daily spending limit reached.', true);
     if (!PS().refOf(c)) return say('Make her face first (Faces and looks).', true);
-    if (PS().busy()) return say('Another picture is being drawn: wait for it, or cancel it in the chat.', true);
     const m = placeholder(c, { kind: 'photo', aspect, pair, ex: Pictures.explicitOk(st), step: 'Starting…' });
     U.closeSheet(); runPending(m);
   }

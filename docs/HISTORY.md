@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.1 — Picture queue
+Owner: «Another picture is being drawn» blocked a second request. Now a real queue with a screen and per-entry removal.
+
 ## 0.9.0 — Her initiative with clothes
 Gradual undressing through full-outfit `[wear:]` restatements, wardrobe in the tail, own-initiative line, «She chooses». Filmstrip left out.
 
