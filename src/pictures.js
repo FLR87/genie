@@ -422,7 +422,7 @@ const Pictures = (function () {
   function clothesCheckAsk(pieces, reply) {
     return [{ role: 'system', content: 'You track what an adult woman wears. She currently wears exactly: ' + (pieces.length ? pieces.map(p => '"' + p + '"').join(', ') : 'nothing') + '. ' +
         'Read her reply and report only REAL changes that happened in it (not wishes, offers, questions or things she only talks about). Barefoot means shoes and socks are off. ' +
-        'Answer with JSON only (English words only): {"off": [pieces she took off, written exactly as listed], "on": [short English description of each piece she put on; for bare feet say "barefoot"], "wear": null, or a full English description only if she changed into a whole different outfit}. If nothing changed: {"off":[],"on":[],"wear":null}.' },
+        'Answer with JSON only (English words only): {"off": [pieces she took off, written exactly as listed], "on": [short English description of each piece she put on; for bare feet say "barefoot"], "wear": null, or the FULL English list of everything she wears now, if she changed into a whole different outfit OR a piece she keeps wearing changed how it sits (neckline lowered, slipped off a shoulder, sleeves pushed up, unbuttoned): then write that piece with its new fit as adjectives inside one comma-separated entry, e.g. "off-shoulder low-cut copper silk top", never with "with" or "and" inside an entry}. If nothing changed: {"off":[],"on":[],"wear":null}.' },
       { role: 'user', content: String(reply || '').slice(0, 1500) }];
   }
   function parseClothesCheck(raw) {

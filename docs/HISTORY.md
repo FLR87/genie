@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.9 — A garment that changes its fit
+Owner asked for a more revealing top; she described a lower neckline and a bare shoulder but no state changed (no tag, no keyword). Now the rules ask for [wear: …] when a kept piece changes fit, the keyword net knows neckline/shoulder words, and the check call can return the whole updated list.
+
 ## 0.9.8 — Outfit details kept
 Owner compared chat text and render: hair + braided thread no longer split into «hair» / «gold thread»; translation keeps every detail (off-shoulder sleeves, garment name); drawing prompt forbids extra ornaments.
 

@@ -552,3 +552,8 @@ test('worn pieces: hair and what is braided into it stay one piece; the drawing 
   assert(/no extra jewellery/.test(P.outfitDraft(jin, 'copper silk blouse, harem pants').prompt));
   assert(/off-shoulder/.test(P.translateAsk(['x'])[0].content));
 });
+test('clothes safety net also fires when a worn piece only changes its fit', () => {
+  assert(C.clothesChange('Широкий виріз опускається нижче, відкриваючи плечі й початок грудей. Шовк тримається лише на одному плечі.'));
+  assert(C.clothesChange('The neckline slides lower.')); assert(!C.clothesChange('Вона торкається плеча й усміхається.'));
+  assert(/neckline lowered/.test(P.clothesCheckAsk(['top'], 'x')[0].content));
+});
