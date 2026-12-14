@@ -111,8 +111,10 @@
       Core.addSpend(ls, r.cost, 'chat'); if ((r.wear || (r.off && r.off.length) || (r.on && r.on.length)) && window.GenieUI && GenieUI.onWear) GenieUI.onWear({ wear: r.wear, off: r.off, on: r.on });
       else if (!r.blocked && Core.clothesChange(r.text) && window.GenieUI && GenieUI.checkClothes) GenieUI.checkClothes(r.text);
       if (r.selfie && window.GenieUI && GenieUI.onSelfie) setTimeout(() => GenieUI.onSelfie(r.selfie), 0);
-      if (r.show && window.GenieUI && GenieUI.onShow) setTimeout(() => GenieUI.onShow(r.show), 0);
-      else if (!r.blocked && !r.selfie && mode !== 'regen' && window.GenieUI && GenieUI.checkShow) { const lu = Core.lastOf(msgs, 'user'), ut = lu ? Core.textOf(lu) : ''; if (Pictures.SHOW_REQ.test(ut)) GenieUI.checkShow(ut, r.text); }
+      const lu = Core.lastOf(msgs, 'user'), ut = lu ? Core.textOf(lu) : '';
+      if (!r.blocked && mode !== 'regen' && window.GenieUI && GenieUI.checkSeries && Pictures.SERIES_REQ.test(ut)) GenieUI.checkSeries(ut, r.text);
+      else if (r.show && window.GenieUI && GenieUI.onShow) setTimeout(() => GenieUI.onShow(r.show), 0);
+      else if (!r.blocked && !r.selfie && mode !== 'regen' && window.GenieUI && GenieUI.checkShow && Pictures.SHOW_REQ.test(ut)) GenieUI.checkShow(ut, r.text);
       let text = r.text;
       if (r.aborted) text = Core.textOf(target).slice(keep ? keep.length + 1 : 0) || text;
       if (!text && !keep) removeEmpty(target, mode); else Core.editMsg(target, keep ? keep + ' ' + text : text);
@@ -158,7 +160,7 @@
     if (a === 'outfit') { notes = []; renderLog(); return U2().drawOutfit && U2().drawOutfit(); }
     if (a === 'crisisx') { crisisNote = ''; return renderLog(); }
     const m = msgs.find(x => x.id === id); if (!m || busy) return;
-    if (a === 'del') { if (m.pic && window.GenieUI && GenieUI.onPicDelete) GenieUI.onPicDelete(m.pic); Core.deleteMsg(msgs, id); saveChat(); renderLog(); }
+    if (a === 'del') { if (m.pic && window.GenieUI && GenieUI.onPicDelete) GenieUI.onPicDelete(m.pic); (m.series || []).forEach(x => x !== m.pic && GenieUI.onPicDelete && GenieUI.onPicDelete(x)); Core.deleteMsg(msgs, id); saveChat(); renderLog(); }
     else if (a === 'copy') { try { navigator.clipboard.writeText(Core.textOf(m)); } catch (e) {} note('Copied.'); }
     else if (a === 'pin') { const f = Memory.addFact(mem, Core.textOf(m).replace(/\s+/g, ' '), true); saveMem(); note(f ? 'Pinned to memory.' : 'Could not pin that.', !f); }
     else if (a === 'prev' || a === 'next') { Core.swipe(m, a === 'next' ? 1 : -1); saveChat(); renderLog(); }

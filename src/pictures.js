@@ -519,6 +519,29 @@ const Pictures = (function () {
     const m = String(raw || '').match(/\{[\s\S]*\}/); if (!m) return null;
     try { const j = JSON.parse(m[0]), d = cleanOne(j.desc, 300); return j.show === true && d && !unsafe(d) ? d : null; } catch (e) { return null; }
   }
+  // a series of shots («show me step by step»): one reading call plans the steps, each frame is drawn from its own step
+  const SERIES_REQ = /сері[яюї]|кадр|покроков|по кроках|крок за кроком|послідовн|кілька (?:фото|знімків|картинок)|series|step[- ]by[- ]step|sequence|a few (?:shots|photos|pictures)|several (?:shots|photos|pictures)/iu;
+  const seriesCount = t => { const m = String(t || '').match(/(\d)\s*(?:кадр|фото|знім|shots?|photos?|pictures?|frames?|steps?|крок)/i) || String(t || '').match(/(?:series of|серію з|серія з)\s*(\d)/i); return Math.min(6, Math.max(2, m ? Number(m[1]) : 4)); };
+  function seriesAsk(userText, reply, wear, n, explicit) {
+    return [{ role: 'system', content: 'An adult man asked an adult woman to show him a sequence of shots, and she did it in the story. Plan exactly ' + n + ' consecutive frames of one photo series, in the order they happen. ' + (explicit ? 'Intimate adult content is allowed.' : 'Do not describe nudity or anything sexual.') +
+        ' Her outfit before the series: ' + String(wear || 'unknown').slice(0, 400) + '. Answer with JSON only (English): {"title": "one short sentence for the whole series", "place": "where it happens, the same in every frame", "steps": [{"desc": "what she does and her pose in this frame, plain words, with the camera side when named (from behind, from above, close-up of …)", "wear": "her COMPLETE outfit in this frame: every piece she still has on, with adjectives; say naked if nothing is left; list shoes only if she wears them"}]}. The outfit changes frame by frame only as she undresses or rearranges clothes. Use plain anatomical words (say \"vulva and labia\", never just \"lips\" for the genitals).' },
+      { role: 'user', content: 'His message: ' + String(userText || '').slice(0, 400) + '\n\nHer reply: ' + String(reply || '').slice(0, 900) }];
+  }
+  function parseSeries(raw, n) {
+    const m = String(raw || '').match(/\{[\s\S]*\}/); if (!m) return null;
+    try {
+      const j = JSON.parse(m[0]); if (!Array.isArray(j.steps)) return null;
+      const steps = j.steps.slice(0, n || 6).map(x => ({ desc: cleanOne(x && x.desc, 240), wear: cleanOne(x && x.wear, 400) })).filter(x => x.desc && x.wear && !unsafe(x.desc) && !unsafe(x.wear));
+      return steps.length >= 2 ? { title: cleanOne(j.title, 160) || 'A series of shots.', place: cleanOne(j.place, 120), steps } : null;
+    } catch (e) { return null; }
+  }
+  function seriesDraft(c, step, place, explicit) {
+    const desc = String(step.desc || '').replace(/\b(pussy|vaginal|genital|intimate|private|inner|outer|lower|sex)\s+lips\b/gi, 'vulva and labia');
+    if (!desc || unsafe(desc) || (!explicit && (sexual(desc) || SHEER.test(desc) || nudity(step.wear) || SHEER.test(step.wear)))) return { ok: false, why: 'blocked' };
+    const close = CLOSE.test(desc), genital = /\b(vulva|vagina|vaginal|labia|pussy|clitoris|genitals?|crotch)\b/i.test(desc);
+    return photoDraft(c, { aspect: close ? '1:1' : '2:3', wear: step.wear, explicit: !!explicit, nude: !!explicit && (sexual(desc) || SHEER.test(desc)), close,
+      pose: (close ? `An extreme close-up, the frame filled with: ${desc}.${genital ? ' An anatomical close-up, NOT her mouth: no face, no mouth in the frame.' : ''}` : desc + '.') + camera(desc), setting: place || 'the same place as in the chat' });
+  }
   // her own selfie: a scene she chose (English, from the hidden tag)
   function selfieDraft(c, scene, wear, explicit) {
     scene = String(scene || '').replace(/\s+/g, ' ').trim().slice(0, 200);
@@ -593,6 +616,6 @@ const Pictures = (function () {
   // does this provider keep her face when she changes clothes (takes a reference picture)?
   const takesRef = st => st.picProvider === 'openrouter' || st.picProvider === 'comfy' || (st.picProvider === 'kobold' && (KPIC.presets[st.picPreset || 'kontext'] || {}).ref !== false);
 
-  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, showDraft, showAsk, parseShow, SHOW_REQ, camera, RES, resScale, scaled, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, explicitOk, nudity, trAsk, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
+  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, showDraft, showAsk, parseShow, SHOW_REQ, SERIES_REQ, seriesCount, seriesAsk, parseSeries, seriesDraft, camera, RES, resScale, scaled, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, explicitOk, nudity, trAsk, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Pictures;

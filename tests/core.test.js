@@ -653,3 +653,15 @@ test('detail levels scale the picture side, series one level lower', () => {
   const wf = P.comfyWorkflow({ kind: 'qwen', unet: 'u', vae: 'v', clip: 'c' }, { prompt: 'x', seed: 1, aspect: '2:3', scale: 0.5 });
   assert.strictEqual(wf.lat.inputs.width, 416);
 });
+
+// ---- 0.11.1: series of shots ----
+test('series: request, count, plan parsing, per-frame draft', () => {
+  assert.ok(P.SERIES_REQ.test('зроби серію кадрів як вона знімає светр') && P.SERIES_REQ.test('show me step by step') && !P.SERIES_REQ.test('Привіт'));
+  assert.strictEqual(P.seriesCount('зроби 3 кадри'), 3); assert.strictEqual(P.seriesCount('серія'), 4); assert.strictEqual(P.seriesCount('9 кадрів'), 6);
+  const raw = '```json\n{"title":"She takes off the sweater","place":"the bedroom","steps":[{"desc":"holds the hem","wear":"a red sweater, a plaid skirt"},{"desc":"pulls it up, from behind","wear":"a red sweater, a plaid skirt"},{"desc":"drops it","wear":"a white bra, a plaid skirt"}]}\n```';
+  const s = P.parseSeries(raw, 4); assert.ok(s && s.steps.length === 3 && s.place === 'the bedroom');
+  assert.strictEqual(P.parseSeries('{"steps":[{"desc":"a","wear":"b"}]}', 4), null);
+  const d = P.seriesDraft(jin, s.steps[1], s.place, false); assert.ok(d.ok && /Seen from behind/.test(d.prompt) && /the bedroom/.test(d.prompt));
+  const bare = P.seriesDraft(jin, { desc: 'stands', wear: 'naked' }, '', false); assert.strictEqual(bare.ok, false);
+  const ex = P.seriesDraft(jin, { desc: 'stands', wear: 'naked' }, '', true); assert.ok(ex.ok && ex.nude);
+});

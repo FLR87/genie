@@ -10,7 +10,7 @@
   // pictures inside chat messages
   // under a finished picture: one-tap variations (the same scene closer / from another side / again / in his own words)
   const chips = (m, p) => p.prompt && !m.pending ? `<div class="btns" style="margin:4px 0 0;gap:4px">${p.kind === 'selfie' && p.caption ? `<button data-pv="closer" data-id="${m.id}">🔍 Closer</button><button data-pv="angle" data-id="${m.id}">🎥 Angle</button>` : ''}<button data-pv="words" data-id="${m.id}">✏️ Words</button><button data-pv="again" data-id="${m.id}">🔄 Again</button></div>` : '';
-  U.picHTML = m => { const p = PS() && PS().get(m.pic); return p ? `<img class="pimg" data-zoom="${p.id}" src="${p.thumb || p.src}" alt="">${chips(m, p)}` : '<div class="hint">(the picture is not on this device)</div>'; };
+  U.picHTML = m => { if (m.series && m.series.length) return serHTML(m); const p = PS() && PS().get(m.pic); return p ? `<img class="pimg" data-zoom="${p.id}" src="${p.thumb || p.src}" alt="">${chips(m, p)}` : '<div class="hint">(the picture is not on this device)</div>'; };
   const ANGLES = [['from behind', 'From behind'], ['from above, high angle', 'From above'], ['from below, low angle', 'From below'], ['side view', 'From the side'], ['over her shoulder', 'Over the shoulder'], ['first-person view through his eyes', 'His eyes (POV)'], ['mirror photo', 'In a mirror'], ['full-body shot', 'Full body'], ['waist-up shot', 'Waist up']];
   function variant(m, how, extra) {
     const p = PS().get(m.pic); if (!p) return;
@@ -77,7 +77,9 @@
   const live = new Map();   // message id -> job, for pictures this page is working on right now
   const RATIO = { '1:1': '1/1', '2:3': '2/3', '3:2': '3/2' };
   U.pendHTML = m => {
-    const p = m.pending, box = 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;border:1px dashed #6d5a8a;border-radius:10px;padding:12px;margin-bottom:4px;';
+    const p = m.pending;
+    if (p.kind === 'series' && !p.error) return serHTML(m, true);
+    const box = 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;border:1px dashed #6d5a8a;border-radius:10px;padding:12px;margin-bottom:4px;';
     if (p.error) return `<div style="${box}min-height:90px">📷 ${esc(p.error)}<div class="btns"><button data-a="pretry" data-id="${m.id}">↻ Try again</button><button data-a="pdel" data-id="${m.id}">🗑</button></div></div>`;
     return `<div style="${box}aspect-ratio:${RATIO[p.aspect] || '2/3'};max-height:340px"><div>📷 ${esc(p.step || 'Drawing…')}</div><div class="hint">You can leave: it keeps going${st().picProvider === 'comfy' ? ' on your PC' : ''}.</div><div class="btns"><button data-a="pcancel" data-id="${m.id}">Cancel</button></div></div>`;
   };
@@ -86,9 +88,10 @@
     if (U.card().id === m.pending?.card || !m.pending) { U.saveChat(); U.renderLog(); return; }
     try { const k = 'genie.chat.' + m.pending.card, a = JSON.parse(ls.getItem(k) || '[]'), i = a.findIndex(x => x.id === m.id); if (i >= 0) { a[i] = m; ls.setItem(k, JSON.stringify(a)); } } catch (e) {}
   }
-  function dropPending(m) { const i = U.msgs.findIndex(x => x.id === m.id); if (i >= 0) { U.msgs.splice(i, 1); U.saveChat(); U.renderLog(); } }
+  function dropPending(m) { (m.series || []).forEach(id => PS().remove(id)); const i = U.msgs.findIndex(x => x.id === m.id); if (i >= 0) { U.msgs.splice(i, 1); U.saveChat(); U.renderLog(); } }
   async function runPending(m) {
     const p = m.pending, c = U.cards().find(x => x.id === p.card) || U.card(), s = U.st; delete p.error;
+    if (p.kind === 'series') return runSeries(m, c);
     if (PS().busy()) { p.step = 'Waiting in the queue (🖼 at the top right)…'; persist(m); }
     await PS().run(async job => {
       live.set(m.id, job);
@@ -172,6 +175,70 @@
       const q = await U.llm().complete(Pictures.showAsk(userText, reply, Pictures.explicitOk(st)), { maxTokens: 160, temperature: 0 });
       Core.addSpend(ls, q.cost, 'other'); const desc = Pictures.parseShow(q.text); if (desc) U.onShow(desc);
     } catch (e) { /* quiet: only a safety net */ }
+  };
+
+
+  // ---------- a series of shots: one framed viewer with ‹ › and ▶ (like a short GIF) ----------
+  const serIdx = new Map(); let serTimer = null;
+  const serFrames = m => (m.series || []).map(id => PS().get(id)).filter(Boolean);
+  function serHTML(m, pend) {
+    const fr = serFrames(m), p = m.pending, n = pend ? p.frames.length : fr.length, i = Math.min(serIdx.get(m.id) || 0, Math.max(0, fr.length - 1)), f = fr[i];
+    const box = 'width:100%;aspect-ratio:2/3;max-height:420px;object-fit:contain;background:#00000033;border-radius:10px;display:flex;align-items:center;justify-content:center;text-align:center;';
+    const view = f ? `<img class="pimg" data-zoom="${f.id}" src="${f.src}" alt="" style="${box}">` : `<div style="${box}"><div>📷 ${esc((p && p.step) || (m.pending ? 'Drawing…' : '(the pictures are not on this device)'))}</div></div>`;
+    const bar = fr.length ? `<div class="btns" style="margin:4px 0 0;gap:4px;align-items:center"><button data-sv="prev">‹</button><button data-sv="play">${serTimer && serIdx.get('play') === m.id ? '⏸' : '▶'}</button><button data-sv="next">›</button><span class="sw" data-sc>${i + 1}/${n}</span></div><div class="hint" data-scap>${esc(f.caption || '')}</div>` : '';
+    const st2 = pend ? `<div class="hint">📷 ${esc(p.step || 'Drawing…')} (${fr.length}/${n} ready)</div><div class="btns"><button data-a="pcancel" data-id="${m.id}">Cancel</button></div>` : '';
+    return `<div data-sid="${m.id}">${view}${bar}${st2}</div>`;
+  }
+  function serGo(box, m, d) {
+    const fr = serFrames(m); if (!fr.length) return;
+    const i = (((serIdx.get(m.id) || 0) + d) % fr.length + fr.length) % fr.length; serIdx.set(m.id, i);
+    const im = box.querySelector('img.pimg'); if (im) { im.src = fr[i].src; im.dataset.zoom = fr[i].id; }
+    const sc = box.querySelector('[data-sc]'); if (sc) sc.textContent = (i + 1) + '/' + (m.pending ? m.pending.frames.length : fr.length);
+    const cp = box.querySelector('[data-scap]'); if (cp) cp.textContent = fr[i].caption || '';
+  }
+  function serStop() { if (serTimer) clearInterval(serTimer); serTimer = null; serIdx.delete('play'); document.querySelectorAll('[data-sv="play"]').forEach(b => b.textContent = '▶'); }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-sv]'); if (!b) return;
+    const box = b.closest('[data-sid]'), m = box && U.msgs.find(x => x.id === box.dataset.sid); if (!m) return;
+    if (b.dataset.sv === 'play') {
+      if (serTimer && serIdx.get('play') === m.id) return serStop();
+      serStop(); serIdx.set('play', m.id); b.textContent = '⏸';
+      serTimer = setInterval(() => { const bx = document.querySelector(`[data-sid="${m.id}"]`); if (!bx) return serStop(); serGo(bx, m, 1); }, 1000);
+    } else { serStop(); serGo(box, m, b.dataset.sv === 'next' ? 1 : -1); }
+  });
+  async function runSeries(m, c) {
+    const p = m.pending, s = U.st; m.series = m.series || [];
+    await PS().run(async job => {
+      live.set(m.id, job);
+      try {
+        const why = PS().check(true); if (why) throw new Error(why);
+        const ref = PS().refOf(c); if (!ref) throw new Error('Make her face first (Faces and looks).');
+        for (let i = m.series.length; i < p.frames.length; i++) {
+          if (job.cancelled) return;
+          const f = p.frames[i]; p.step = `Drawing shot ${i + 1} of ${p.frames.length}…`; persist(m);
+          const r = await PS().draw(f.prompt, [ref], undefined, { nude: f.nude, male: false, solo: true, aspect: f.aspect, series: true });
+          if (job.cancelled) return;
+          const pic = { id: PS().uid(), card: p.card, kind: 'series', src: await shrink(r.src, 1024, 0.88), caption: f.desc, aspect: f.aspect, t: Date.now() };
+          pic.thumb = await shrink(pic.src, 360, 0.8); await PS().add(pic); m.series.push(pic.id); persist(m);
+        }
+        m.pic = m.series[0]; m.versions[m.v] = '📷 ' + p.caption + ' (' + p.frames.length + ' shots)'; delete m.pending; persist(m);
+      } catch (e) { if (!job.cancelled) { p.error = (e.message || String(e)) + ' '; p.step = ''; persist(m); } }
+      finally { live.delete(m.id); }
+    }, 'Series: ' + String(p.caption || '').slice(0, 30), { key: m.id, onRemove: () => dropPending(m) });
+  }
+  // he asked for a series: one call plans the steps (her outfit changes frame by frame), the frames are drawn one after another into one viewer
+  U.checkSeries = async (userText, reply) => {
+    const st = U.st, c = U.card();
+    if ((st.showPics || 'auto') === 'off' || !PS().refOf(c) || PS().check(true) || (st.provider === 'openrouter' && !Core.canSpend(ls, st))) return;
+    const ex = Pictures.explicitOk(st), n = Pictures.seriesCount(userText);
+    try {
+      const q = await U.llm().complete(Pictures.seriesAsk(userText, reply, PS().wearNow() || c.appearance, n, ex), { maxTokens: 800, temperature: 0.3 });
+      Core.addSpend(ls, q.cost, 'other'); const plan = Pictures.parseSeries(q.text, n); if (!plan) return U.checkShow(userText, reply);
+      const frames = []; for (const step of plan.steps) { const d = Pictures.seriesDraft(c, step, plan.place, ex); if (d.ok) frames.push({ prompt: d.prompt, nude: d.nude, desc: step.desc, aspect: /extreme close-up/.test(d.prompt) ? '1:1' : '2:3' }); }
+      if (frames.length < 2) return;
+      const m = placeholder(c, { kind: 'series', aspect: '2:3', ex, frames, caption: plan.title, step: 'Starting the series…' });
+      m.series = []; U.renderAll(); await runPending(m);
+    } catch (e) { /* quiet: only a convenience */ }
   };
 
   // ---------- 📎 show her a picture ----------

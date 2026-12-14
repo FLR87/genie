@@ -112,6 +112,16 @@ const assert = require('assert');
   assert(/Seen from behind/.test(bodies[4].prompt));
   await p.locator('[data-pv="again"]').last().click(); await p.waitForFunction(() => document.querySelectorAll('.pimg').length === 6, null, { timeout: 8000 });
   assert.strictEqual(bodies[5].prompt, bodies[4].prompt);
+  // series of shots: one viewer, 3 frames drawn one after another, ‹ › and play
+  const nb2 = bodies.length;
+  await p.evaluate(() => { GenieUI.llm = () => ({ complete: async () => ({ text: '{"title":"She takes off the sweater","place":"the bedroom","steps":[{"desc":"holds the hem","wear":"a red sweater, jeans"},{"desc":"pulls it up, from behind","wear":"a red sweater, jeans"},{"desc":"drops it","wear":"a white bra, jeans"}]}', cost: 0 }) }); });
+  await p.evaluate(() => GenieUI.checkSeries('зроби серію 3 кадри', 'She smiles and does it.'));
+  await p.waitForFunction(() => GenieUI.msgs.some(m => m.series && m.series.length === 3 && !m.pending), null, { timeout: 15000 });
+  assert.strictEqual(bodies.length - nb2, 3); assert(/Seen from behind/.test(bodies[nb2 + 1].prompt));
+  assert.strictEqual(await p.locator('[data-sc]').last().textContent(), '1/3');
+  await p.locator('[data-sv="next"]').last().click(); assert.strictEqual(await p.locator('[data-sc]').last().textContent(), '2/3');
+  await p.locator('[data-sv="play"]').last().click(); await p.waitForFunction(() => document.querySelector('[data-sc]') && [...document.querySelectorAll('[data-sc]')].pop().textContent === '3/3', null, { timeout: 4000 });
+  await p.locator('[data-sv="play"]').last().click();
   await p.fill('#txt', 'look at this'); await p.click('#bshow'); await p.setInputFiles('#sh-file', { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(PX, 'base64') });
   await p.waitForFunction(() => GenieUI.msgs.some(m => m.role === 'user' && m.pic), null, { timeout: 8000 });
   assert(/\[He shows you a picture: A long dark-red evening dress/.test(await p.evaluate(() => GenieUI.msgs.find(m => m.pic && m.role === 'user').versions[0])));
@@ -122,6 +132,7 @@ const assert = require('assert');
   // a picture that was being drawn when the page closed: kept in the chat, shown as interrupted, retried with one tap
   await p.evaluate(() => { const k = 'genie.chat.jin', a = JSON.parse(localStorage.getItem(k)); a.push({ id: 'pend1', role: 'assistant', versions: ['📷'], v: 0, t: Date.now(), pending: { kind: 'photo', card: 'jin', aspect: '2:3', pair: false, ex: false, step: 'Drawing…' } }); localStorage.setItem(k, JSON.stringify(a)); });
   await p.reload(); await p.waitForSelector('button[data-a="pretry"]', { timeout: 5000 });
+  assert.strictEqual(await p.locator('[data-sid] img.pimg').count() > 0, true);   // the series viewer is back after a reload
   await p.evaluate(() => { GenieUI.st.picProvider = 'openrouter'; });
   const before = await p.locator('.pimg').count(); await p.click('button[data-a="pretry"]'); await p.waitForFunction(n => document.querySelectorAll('.pimg').length === n + 1, before, { timeout: 8000 });
   assert.strictEqual(await p.locator('button[data-a="pretry"]').count(), 0);

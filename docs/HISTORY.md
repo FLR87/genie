@@ -1,5 +1,10 @@
 # HISTORY — Genie (newest first)
 
+## 0.11.1 — series of shots
+- He asks for a series («серія», «3 кадри», «step by step»): one reading call plans 2–6 steps (pose, camera side, her full outfit per step), the frames are drawn one after another (one detail level lower by default) into ONE chat message: a framed viewer with ‹ ›, ▶/⏸ (1 s per shot) and a caption. Ready frames can be browsed while the rest draw; cancel, retry (continues where it stopped), delete (removes all frames).
+- Same safety as «show me»: explicit steps only with 18+ and a local provider. Her outfit state is NOT rewritten by the series itself (her own [wear:] tags do that).
+- Tests: 90 core; browser scenario drives a 3-frame series, ‹ ›, play, reload.
+
 ## 0.11.0 — picture detail levels
 - Setting «Picture detail»: High / Medium (70% of the side) / Low (50%), applied to ComfyUI and KoboldCpp sizes (rounded to 16 px). «Series of shots» option: one level lower (default yes), ready for the series feature.
 
