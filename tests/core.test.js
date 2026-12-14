@@ -581,3 +581,9 @@ test('clothes safety net: a plain description of what she wears now is checked t
   assert(C.clothesChange('Вона стоїть за три кроки від нього — тепер у короткій спідниці-пачці картатою, білих кедах без шкарпеток і величезному светрі кольору вишні.'));
   assert(C.clothesChange('She wears a red sweater and a plaid skirt.')); assert(!C.clothesChange('Вона п\'є чай і дивиться у вікно.'));
 });
+test('tags written without brackets as the last lines are read and hidden', () => {
+  const r = C.parseTags('Вона сміється.\n\n"Ти надто довго чекав."\n\nwear: oversized cherry-red knit sweater (now fully off one shoulder), short tartan skirt (hiked up), barefoot');
+  assert(!/wear:/.test(r.text) && /чекав/.test(r.text) && /cherry-red/.test(r.wear) && /barefoot/.test(r.wear));
+  const q = C.parseTags('Привіт.\n*off: shoes*\n(on: white socks)'); assert.deepStrictEqual([q.off, q.on, q.text], [['shoes'], ['white socks'], 'Привіт.']);
+  assert.strictEqual(C.parseTags('Вона каже: wear: це слово посеред речення.').text.includes('wear:'), true);
+});

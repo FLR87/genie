@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.9.15';
+const BUILD = '0.9.16';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -198,6 +198,12 @@ function parseTags(text) {
   for (const k of ['wear', 'selfie', 'off', 'on']) {
     const re = new RegExp('\\s*\\[' + k + ':\\s*([^\\]]{2,300})\\]?', 'gi');
     out = out.replace(re, (m, v) => { if (k === 'off') offs.push(v.trim()); else if (k === 'on') ons.push(v.trim()); else got[k] = v.trim(); return ''; });
+  }
+  // the same tags written without square brackets as the last lines («wear: …», «*off: …*», «(on: …)»): the weaker models do that
+  for (let i = 0; i < 6; i++) {
+    const m = out.match(/(?:^|\n)[ \t]*[*_`(<{]*[ \t]*(wear|selfie|off|on):[ \t]*([^\n]{2,300}?)[ \t]*[*_`)>}]*[ \t]*$/i); if (!m) break;
+    const k = m[1].toLowerCase(), v = m[2].trim(); out = out.slice(0, m.index);
+    if (k === 'off') offs.push(v); else if (k === 'on') ons.push(v); else if (!got[k]) got[k] = v;
   }
   const ok = v => v && checkText(v).ok && !MINOR_EN.test(v) && !MINOR_CYR.test(v) ? v : null;
   return { text: out.trim(), wear: ok(got.wear), selfie: ok(got.selfie), off: offs.map(ok).filter(Boolean), on: ons.map(ok).filter(Boolean) };

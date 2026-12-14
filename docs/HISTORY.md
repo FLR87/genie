@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.16 — Tags without brackets
+Owner screenshot: «wear: …» was printed in the chat as plain text. Tags written without square brackets as the last lines are now read and hidden too.
+
 ## 0.9.15 — Descriptions are read; faces as the owner wanted
 Owner: the bubble crop with a bit of chest was wanted, so the 0.9.14 narrowing is reverted (naked picture still always barefoot). A reply that only describes what she wears («now in a plaid skirt, sneakers, a sweater») had no verb and no check; two garment words or one with «now / on her» now trigger the clothes check.
 
