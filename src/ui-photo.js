@@ -8,8 +8,37 @@
   const lines = () => U.msgs.filter(m => !m.pic || m.role === 'user').slice(-6).map(m => `${m.role === 'user' ? 'Him' : U.card().name}: ${strip(Core.textOf(m)).slice(-600)}`).join('\n');
 
   // pictures inside chat messages
-  U.picHTML = m => { const p = PS() && PS().get(m.pic); return p ? `<img class="pimg" data-zoom="${p.id}" src="${p.thumb || p.src}" alt="">` : '<div class="hint">(the picture is not on this device)</div>'; };
+  // under a finished picture: one-tap variations (the same scene closer / from another side / again / in his own words)
+  const chips = (m, p) => p.prompt && !m.pending ? `<div class="btns" style="margin:4px 0 0;gap:4px">${p.kind === 'selfie' && p.caption ? `<button data-pv="closer" data-id="${m.id}">🔍 Closer</button><button data-pv="angle" data-id="${m.id}">🎥 Angle</button>` : ''}<button data-pv="words" data-id="${m.id}">✏️ Words</button><button data-pv="again" data-id="${m.id}">🔄 Again</button></div>` : '';
+  U.picHTML = m => { const p = PS() && PS().get(m.pic); return p ? `<img class="pimg" data-zoom="${p.id}" src="${p.thumb || p.src}" alt="">${chips(m, p)}` : '<div class="hint">(the picture is not on this device)</div>'; };
+  const ANGLES = [['from behind', 'From behind'], ['from above, high angle', 'From above'], ['from below, low angle', 'From below'], ['side view', 'From the side'], ['over her shoulder', 'Over the shoulder'], ['first-person view through his eyes', 'His eyes (POV)'], ['mirror photo', 'In a mirror'], ['full-body shot', 'Full body'], ['waist-up shot', 'Waist up']];
+  function variant(m, how, extra) {
+    const p = PS().get(m.pic); if (!p) return;
+    const desc0 = String(p.caption || '');
+    if (how === 'again') return redo({ kind: p.kind, aspect: p.aspect, pair: p.pair, prompt: p.prompt, caption: p.caption, nude: p.nude, male: p.male, solo: p.solo, step: 'Drawing it again…' });
+    if (how === 'closer') return U.onShow('close-up of ' + desc0.replace(/^(?:close-?up of )/i, ''));
+    if (how === 'angle') return U.onShow(desc0 + ', ' + extra);
+    if (how === 'words') return U.onShow(extra);
+  }
+  function redo(o) { const m = placeholder(U.card(), Object.assign({ ex: Pictures.explicitOk(U.st) }, o)); U.renderAll(); return runPending(m); }
+  function wordsSheet(m, p) {
+    U.sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Say it in your own words</h3>
+      <p class="hint">What should the picture show, and how: the pose, the place, the angle, how close. Any language. It is drawn with her clothes as they are now.</p>
+      <textarea id="pw-t" style="min-height:90px">${esc(p.caption || '')}</textarea>
+      <div class="btns"><button class="pri" id="pw-go">Draw</button></div><div class="msgline" id="say"></div>`);
+    $('x').onclick = U.closeSheet;
+    $('pw-go').onclick = () => { const t = $('pw-t').value.trim(); if (!t) return; if (!Core.checkText(t).ok) return say('That text is not allowed.', true); U.closeSheet(); U.onShow(t, true); };
+  }
+  function angleSheet(m) {
+    U.sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Another angle</h3><p class="hint">The same scene, seen differently.</p>
+      <div class="btns" style="flex-wrap:wrap">${ANGLES.map((a, i) => `<button data-an="${i}">${a[1]}</button>`).join('')}</div>`);
+    $('x').onclick = U.closeSheet;
+    document.querySelectorAll('[data-an]').forEach(b => b.onclick = () => { U.closeSheet(); variant(m, 'angle', ANGLES[+b.dataset.an][0]); });
+  }
   document.addEventListener('click', e => {
+    const v = e.target.closest && e.target.closest('[data-pv]');
+    if (v) { const m = U.msgs.find(x => x.id === v.dataset.id), p = m && PS().get(m.pic); if (!p) return;
+      if (v.dataset.pv === 'words') return wordsSheet(m, p); if (v.dataset.pv === 'angle') return angleSheet(m); return variant(m, v.dataset.pv); }
     const z = e.target.closest && e.target.closest('[data-zoom]'); if (!z) return;
     const p = PS().get(z.dataset.zoom); if (p) { $('zoom').querySelector('img').src = p.src; $('zoom').classList.add('on'); }
   });
@@ -83,7 +112,7 @@
           r = await PS().draw(p.prompt, [ref], undefined, { nude: p.nude, male: p.male, solo: p.solo, aspect: p.aspect, onQueued: id => { p.comfyId = id; persist(m); } });
         }
         if (job.cancelled) return;
-        const pic = { id: PS().uid(), card: p.card, kind: p.kind, src: await shrink(r.src, 1280, 0.9), caption: p.caption, aspect: p.aspect, pair: p.pair, t: Date.now() };
+        const pic = { id: PS().uid(), card: p.card, kind: p.kind, src: await shrink(r.src, 1280, 0.9), caption: p.caption, prompt: p.prompt, nude: p.nude, male: p.male, solo: p.solo, aspect: p.aspect, pair: p.pair, t: Date.now() };
         pic.thumb = await shrink(pic.src, 360, 0.8); await PS().add(pic);
         m.pic = pic.id; m.versions[m.v] = '📷 ' + (p.kind === 'selfie' && p.caption ? await U.trOne(p.caption) : p.caption || (p.kind === 'selfie' ? 'A selfie.' : 'A photo of the moment.')); delete m.pending; persist(m);
       } catch (e) { if (!job.cancelled) { p.error = (e.message || String(e)) + ' '; p.step = ''; persist(m); } }
@@ -127,9 +156,9 @@
   };
 
   // ---------- «show me»: close-up of the place, or the pose that shows it best ----------
-  U.onShow = async desc => {
+  U.onShow = async (desc, manual) => {
     const st = U.st, c = U.card();
-    if ((st.showPics || 'auto') === 'off' || !PS().refOf(c) || PS().check(true)) return;
+    if ((!manual && (st.showPics || 'auto') === 'off') || !PS().refOf(c) || PS().check(true)) return;
     if (st.provider === 'openrouter' && !Core.canSpend(ls, st)) return;
     desc = (await U.toEnglish([desc]))[0];
     const d = Pictures.showDraft(c, desc, PS().wearNow() || c.appearance, Pictures.explicitOk(st)); if (!d.ok) return;

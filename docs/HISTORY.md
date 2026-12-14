@@ -1,5 +1,10 @@
 # HISTORY — Genie (newest first)
 
+## 0.10.0 — control the picture with words
+- Camera words (from behind, from above/below, side view, over the shoulder, POV, mirror, full body, waist up) in a «show» description are spelled out in the prompt (`Pictures.camera`).
+- Under every finished selfie/«show» picture: 🔍 Closer, 🎥 Angle (9 choices), ✏️ Words (his own words, any language; works even when auto «show» is off), 🔄 Again (same prompt, new draw). Photos of the moment get ✏️ and 🔄. Picture records now keep `prompt/nude/male/solo` for this.
+- Tests: 87 core, browser scenario extended.
+
 ## Tidy-up (no version change)
 Owner: make the project compact, lose nothing. `STATUS.md` is now a short map of what exists (2 KB instead of 11 KB); its old per-version «Done» list and the old known-issues list moved word for word to `docs/STATUS-HISTORY.md`. `build.js` keeps only the current `dist/genie-v<x.y.z>.html` (old ones are in git); the local `dist/` went from 13 MB to under 1 MB. Icons are already losslessly minimal. No source code changed.
 

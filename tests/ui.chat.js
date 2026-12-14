@@ -105,6 +105,13 @@ const assert = require('assert');
   await p.evaluate(() => { return GenieUI.onSelfie('again at once'); }); await p.waitForTimeout(500); assert.strictEqual(bodies.length, 3);   // 20-minute gap
   await p.evaluate(() => GenieUI.onShow('close-up of the silk on her shoulder')); await p.waitForFunction(() => document.querySelectorAll('.pimg').length === 4, null, { timeout: 8000 });
   assert(/extreme close-up/i.test(bodies[3].prompt) && !/clear natural eyes/.test(bodies[3].prompt));   // «show me»: close-up of the place
+  // variations under a picture: chips, another angle, again
+  assert((await p.locator('[data-pv="closer"]').count()) >= 1 && (await p.locator('[data-pv="again"]').count()) >= 1);
+  await p.locator('[data-pv="angle"]').last().click(); await p.click('[data-an="0"]');
+  await p.waitForFunction(() => document.querySelectorAll('.pimg').length === 5, null, { timeout: 8000 });
+  assert(/Seen from behind/.test(bodies[4].prompt));
+  await p.locator('[data-pv="again"]').last().click(); await p.waitForFunction(() => document.querySelectorAll('.pimg').length === 6, null, { timeout: 8000 });
+  assert.strictEqual(bodies[5].prompt, bodies[4].prompt);
   await p.fill('#txt', 'look at this'); await p.click('#bshow'); await p.setInputFiles('#sh-file', { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(PX, 'base64') });
   await p.waitForFunction(() => GenieUI.msgs.some(m => m.role === 'user' && m.pic), null, { timeout: 8000 });
   assert(/\[He shows you a picture: A long dark-red evening dress/.test(await p.evaluate(() => GenieUI.msgs.find(m => m.pic && m.role === 'user').versions[0])));

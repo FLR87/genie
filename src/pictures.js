@@ -476,12 +476,25 @@ const Pictures = (function () {
     const setting = o.setting || `a cosy place, ${dayLight(Number.isFinite(o.hour) ? o.hour : 19)}`;
     const bare = ex && (!!nud || !!o.nude);
     return { ok: true, nude: bare, male: bare && !!o.pair, solo: !o.pair, prompt: `The same adult woman as in the reference image (${age} years old): keep exactly her face, hair, skin, body and proportions. ${nud === 'naked' || (ex && o.nude) ? 'She is naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina).' : 'She wears: ' + what + (nud ? ' (' + nud + ')' : '') + '.' + (footListed(what) ? '' : ' No footwear is listed, so her feet are bare.')}${capt} ` +
-      `Pose: ${pose}${o.pose && o.pair ? ' Reproduce exactly this arrangement of the two bodies.' : ''} ${o.close ? 'An extreme close-up' : PHOTO_SIZES[o.aspect] || PHOTO_SIZES['2:3']}. Setting: ${setting}. ` + (o.pair ? '' : 'Only she is in the photo, alone; no other person anywhere in the frame. ') +
+      `Pose: ${pose}${o.pose && !/Seen from|angle shot|view|Shot over|mirror photo|full-body|waist-up/.test(pose) ? camera(pose) : ''}${o.pose && o.pair ? ' Reproduce exactly this arrangement of the two bodies.' : ''} ${o.close ? 'An extreme close-up' : PHOTO_SIZES[o.aspect] || PHOTO_SIZES['2:3']}. Setting: ${setting}. ` + (o.pair ? '' : 'Only she is in the photo, alone; no other person anywhere in the frame. ') +
       (o.close ? 'Candid realistic photo, natural skin texture, sharp detail, no text, no watermark.' : 'Candid realistic photo, sharp detailed face with clear natural eyes, natural skin texture, no text, no watermark.') };
   }
   // «show me»: he asked her to show something. A close request is a close-up of that place; otherwise she takes the pose that shows it best (lifts the skirt, pulls the sweater aside) instead of undressing
   const CLOSE = /close-?up|closer|macro|zoom|extreme|detail of|крупн|ближче|впритул/i;
   const SHOW_REQ = /покаж|показа|дай (?:мені )?(?:подивит|глянут)|дозволь подивит|ближче|крупн|впритул|zoom|show me|show (?:it|that|them|us)|let me see|can i see|closer|close-?up|покажи|покажите|дайте посмотреть|хочу побачити|хочу бачити/iu;
+  // camera words in his or her description: the framing is spelled out so the picture model obeys it
+  const CAMERA = [
+    [/from behind|rear view|back view|seen from the back|from the back/i, 'Seen from behind: the camera is behind her, her back and the curve of her hips face the lens; her face is turned away or shown in profile over her shoulder.'],
+    [/from above|high angle|top-?down|overhead|bird/i, 'A high angle shot from above, looking down at her.'],
+    [/from below|low angle|worm/i, 'A low angle shot from below, looking up at her.'],
+    [/side view|from the side|in profile|profile view/i, 'A side view: the camera is at her side, she is in profile.'],
+    [/over (?:the|her) shoulder/i, 'Shot over her shoulder.'],
+    [/\bpov\b|first[- ]person|from his (?:eyes|view)/i, 'A first-person view through his eyes: his hands or body may be at the edge of the frame, she looks at him.'],
+    [/mirror/i, 'A mirror photo: she is seen in a mirror, the phone in her hand.'],
+    [/full[- ]body|head to toe|whole body/i, 'A full-body shot, from head to feet.'],
+    [/waist[- ]up|half[- ]body|bust shot|upper body/i, 'A waist-up shot.']
+  ];
+  const camera = t => CAMERA.filter(x => x[0].test(t)).slice(0, 2).map(x => ' ' + x[1]).join('');
   function showDraft(c, desc, wear, explicit) {
     desc = String(desc || '').replace(/\s+/g, ' ').trim().slice(0, 300);
     if (!desc || unsafe(desc) || (!explicit && (sexual(desc) || SHEER.test(desc)))) return { ok: false, why: 'blocked' };
@@ -491,8 +504,8 @@ const Pictures = (function () {
     const noFace = genital ? ' This is an anatomical close-up of her vulva between her thighs, NOT her mouth and NOT her face: no face, no mouth, no lips of the mouth anywhere in the frame.' : !faceWord ? ' No face and no mouth in the frame.' : '';
     const close = CLOSE.test(desc), wantNude = !!explicit && (sexual(desc) || SHEER.test(desc));
     const d = photoDraft(c, { aspect: close ? '1:1' : '2:3', wear, explicit: !!explicit, nude: wantNude, close,
-      pose: close ? `An extreme close-up photo, the camera very close, the frame filled with exactly this: ${desc}. Nothing else is in the frame.${noFace}`
-        : `She takes the pose that shows this best: ${desc}. She keeps her clothes on and shows by lifting, pulling aside or opening them, unless the description says she takes them off.`,
+      pose: close ? `An extreme close-up photo, the camera very close, the frame filled with exactly this: ${desc}. Nothing else is in the frame.${noFace}${camera(desc)}`
+        : `She takes the pose that shows this best: ${desc}. She keeps her clothes on and shows by lifting, pulling aside or opening them, unless the description says she takes them off.${camera(desc)}`,
       setting: 'the same place as in the chat' });
     return d;
   }
@@ -576,6 +589,6 @@ const Pictures = (function () {
   // does this provider keep her face when she changes clothes (takes a reference picture)?
   const takesRef = st => st.picProvider === 'openrouter' || st.picProvider === 'comfy' || (st.picProvider === 'kobold' && (KPIC.presets[st.picPreset || 'kontext'] || {}).ref !== false);
 
-  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, showDraft, showAsk, parseShow, SHOW_REQ, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, explicitOk, nudity, trAsk, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
+  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, showDraft, showAsk, parseShow, SHOW_REQ, camera, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, explicitOk, nudity, trAsk, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Pictures;

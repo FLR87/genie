@@ -627,3 +627,12 @@ test('footwear is drawn only when listed: no «shoes that suit», bare feet othe
   assert(!/bare feet/.test(P.outfitDraft(jin, 'jeans, a shirt, thin socks').prompt));
   assert(/feet are bare/.test(P.photoDraft(jin, { wear: 'a red dress' }).prompt) && !/feet are bare/.test(P.photoDraft(jin, { wear: 'a red dress, ankle boots' }).prompt));
 });
+
+// ---- 0.10.0: camera words ----
+test('camera words are spelled out in a show picture', () => {
+  const d = P.showDraft(jin, 'her back, from behind, skirt lifted', 'a short skirt', false);
+  assert.ok(d.ok && /Seen from behind/.test(d.prompt));
+  const e = P.showDraft(jin, 'close-up of the silk on her shoulder, from above', 'a silk top', false);
+  assert.ok(/high angle/i.test(e.prompt) && /extreme close-up/i.test(e.prompt));
+  assert.strictEqual(P.camera('she smiles'), '');
+});
