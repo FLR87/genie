@@ -103,6 +103,8 @@ const assert = require('assert');
   await p.evaluate(() => { Math.random = () => 0; return GenieUI.onSelfie('on a balcony at dusk with tea'); }); await p.waitForFunction(() => document.querySelectorAll('.pimg').length === 3, null, { timeout: 8000 });
   assert(/selfie/.test(bodies[2].prompt));
   await p.evaluate(() => { return GenieUI.onSelfie('again at once'); }); await p.waitForTimeout(500); assert.strictEqual(bodies.length, 3);   // 20-minute gap
+  await p.evaluate(() => GenieUI.onShow('close-up of the silk on her shoulder')); await p.waitForFunction(() => document.querySelectorAll('.pimg').length === 4, null, { timeout: 8000 });
+  assert(/extreme close-up/i.test(bodies[3].prompt) && !/clear natural eyes/.test(bodies[3].prompt));   // «show me»: close-up of the place
   await p.fill('#txt', 'look at this'); await p.click('#bshow'); await p.setInputFiles('#sh-file', { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(PX, 'base64') });
   await p.waitForFunction(() => GenieUI.msgs.some(m => m.role === 'user' && m.pic), null, { timeout: 8000 });
   assert(/\[He shows you a picture: A long dark-red evening dress/.test(await p.evaluate(() => GenieUI.msgs.find(m => m.pic && m.role === 'user').versions[0])));

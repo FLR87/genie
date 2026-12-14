@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.20 — «Show me»
+Owner: when he asks her to show something close, a close-up of that place; when he asks to show something, she takes the pose that shows it best (lifts the skirt, pulls the sweater aside) instead of undressing. New hidden tag [show: …], a safety net (his «покажи / show me / ближче» + one reading call), setting «When I ask her to show something» (auto / off). Same safety rules as selfies: sexual or sheer content only with 18+ and a local picture model.
+
 ## 0.9.19 — The photo repeats the described positions
 Owner: if the chat describes how the bodies are placed, the photo should reproduce it. The pose call now reads the last 6 lines (600 chars each), asks for the exact current arrangement (who is where, touch, hands, gazes; up to 70 words), and a pair photo no longer forces «both looking at the camera» when a pose is given.
 

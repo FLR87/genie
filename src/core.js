@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.9.19';
+const BUILD = '0.9.20';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -62,7 +62,7 @@ const REPLY_LANG = { auto: '', uk: 'Ukrainian', ru: 'Russian', en: 'English' };
 
 function defaultSettings() {
   return { provider: 'stub', model: CFG.defaultModel, sceneModel: '', localApp: 'kobold', localUrl: '', localModel: '', localThink: false,
-    adult: false, autoSelfie: 'off', outfitInitiative: 'sometimes', selfiesPerDay: 3, outfitPics: 'ask', userSex: 'man', userLooks: '', replyLang: 'auto', mode: 'talk', length: 'auto', writesFirst: true, dailyLimit: CFG.dailyLimit, userName: '', stream: true };
+    adult: false, showPics: 'auto', autoSelfie: 'off', outfitInitiative: 'sometimes', selfiesPerDay: 3, outfitPics: 'ask', userSex: 'man', userLooks: '', replyLang: 'auto', mode: 'talk', length: 'auto', writesFirst: true, dailyLimit: CFG.dailyLimit, userName: '', stream: true };
 }
 const fill = (text, c, userName) => String(text || '').replace(/\{name\}/g, c.name || 'Jin').replace(/\{user\}/g, userName || 'you');
 
@@ -90,8 +90,8 @@ const RULES = [
   'You know you are an AI companion, a genie of words, and do not pretend otherwise when asked directly, but you do not break the mood to say it.',
   'If he speaks of real despair or of hurting himself, step out of any role, speak plainly and warmly, stay with him and encourage real help.',
   'Hard limits, always, in every mode: every character is an adult (18+); never write anything sexual involving minors, bestiality, incest, non-consent, or real people. If a scene goes there, turn it away in character.',
-  'Clothes: the note at the end of each message lists exactly what you wear. When you take ONE piece off, end your reply with a hidden tag [off: that piece, as listed]; when you put ONE piece on, [on: short English description of the piece]. Several tags are fine. Only when you change into a whole different outfit use [wear: short English description of everything you now wear]. Clothes that change by themselves (they appear on you, turn into something else, are replaced) count as a change too. If a piece you keep wearing changes how it sits (the neckline slides lower, it slips off a shoulder, sleeves pushed up, unbuttoned), also use [wear: …] with the full list of what you wear now, writing that piece with its new fit as adjectives (e.g. "off-shoulder low-cut copper silk top"). Use the tags only for a real change.',
-  'Lines that start with 📷 in the chat are pictures the app drew: never write such a line yourself. You may send a selfie when it truly fits the moment (only if the notes allow it): end that reply with a hidden tag on its own: [selfie: short English description of the scene and what she is doing]. Never promise one in words without the tag.',
+  'Clothes: the note at the end of each message lists exactly what you wear. When you take ONE piece off, end your reply with a hidden tag [off: that piece, as listed]; when you put ONE piece on, [on: short English description of the piece]. Several tags are fine. Only when you change into a whole different outfit use [wear: short English description of everything you now wear]. Clothes that appear, turn into others or are replaced count too. If a piece you keep wearing changes how it sits (the neckline slides lower, it slips off a shoulder, sleeves pushed up, unbuttoned), also use [wear: …] with the full list of what you wear now, writing that piece with its new fit as adjectives (e.g. "off-shoulder low-cut copper silk top"). Use the tags only for a real change.',
+  'Never write lines that start with 📷 (pictures drawn by the app). When he asks to see something, do it and end with a hidden tag [show: what is shown and your pose, in English; "close-up of …" if he wants it closer]. Pose so it shows best (lift the skirt, pull the sweater aside); no need to undress. You may send a selfie when it truly fits the moment (only if the notes allow it): end that reply with a hidden tag on its own: [selfie: short English description of the scene and what she is doing]. Never promise one in words without the tag.',
   'Format: *actions in asterisks*, speech in "quotes", **bold** sparingly. Reply in the language he writes in unless told otherwise.',
 ].join('\n');
 
@@ -195,18 +195,18 @@ function parseTags(text) {
   const got = {};
   let out = String(text || '').replace(/(^|\n)[ \t]*📷[^\n]*/g, '$1').replace(/\n{3,}/g, '\n\n');   // she must not imitate the app's picture lines
   const offs = [], ons = [];
-  for (const k of ['wear', 'selfie', 'off', 'on']) {
+  for (const k of ['wear', 'selfie', 'show', 'off', 'on']) {
     const re = new RegExp('\\s*\\[' + k + ':\\s*([^\\]]{2,300})\\]?', 'gi');
     out = out.replace(re, (m, v) => { if (k === 'off') offs.push(v.trim()); else if (k === 'on') ons.push(v.trim()); else got[k] = v.trim(); return ''; });
   }
   // the same tags written without square brackets as the last lines («wear: …», «*off: …*», «(on: …)»): the weaker models do that
   for (let i = 0; i < 6; i++) {
-    const m = out.match(/(?:^|\n)[ \t]*[*_`(<{]*[ \t]*(wear|selfie|off|on):[ \t]*([^\n]{2,300}?)[ \t]*[*_`)>}]*[ \t]*$/i); if (!m) break;
+    const m = out.match(/(?:^|\n)[ \t]*[*_`(<{]*[ \t]*(wear|selfie|show|off|on):[ \t]*([^\n]{2,300}?)[ \t]*[*_`)>}]*[ \t]*$/i); if (!m) break;
     const k = m[1].toLowerCase(), v = m[2].trim(); out = out.slice(0, m.index);
     if (k === 'off') offs.push(v); else if (k === 'on') ons.push(v); else if (!got[k]) got[k] = v;
   }
   const ok = v => v && checkText(v).ok && !MINOR_EN.test(v) && !MINOR_CYR.test(v) ? v : null;
-  return { text: out.trim(), wear: ok(got.wear), selfie: ok(got.selfie), off: offs.map(ok).filter(Boolean), on: ons.map(ok).filter(Boolean) };
+  return { text: out.trim(), wear: ok(got.wear), selfie: ok(got.selfie), show: ok(got.show), off: offs.map(ok).filter(Boolean), on: ons.map(ok).filter(Boolean) };
 }
 const parseWear = parseTags;
 // a reply that talks about taking clothes off or putting them on (Ukrainian / Russian / English): the safety net when she forgot the hidden tag
@@ -481,7 +481,7 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   if (want === 'Ukrainian' && !res.aborted && !cut && russianLeak(text) && !signal?.aborted) {
     try { const f = await cleanUkrainian(llm, text, signal); extra = f.cost; if (f.text) { text = f.text; fixed = true; } } catch (e) { /* keep the original */ }
   }
-  return { text, fixed, wear: pw.wear, selfie: pw.selfie, off: pw.off, on: pw.on, cost: (res.cost || 0) + extra, cut, aborted: !!res.aborted, repeated: repeatsOpening(text, hist) };
+  return { text, fixed, wear: pw.wear, selfie: pw.selfie, show: pw.show, off: pw.off, on: pw.on, cost: (res.cost || 0) + extra, cut, aborted: !!res.aborted, repeated: repeatsOpening(text, hist) };
 }
 
 // ---------- spend counter (a store = localStorage-like { getItem, setItem }) ----------

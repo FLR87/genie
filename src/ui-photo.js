@@ -126,6 +126,25 @@
     U.renderAll(); await runPending(m);
   };
 
+  // ---------- «show me»: close-up of the place, or the pose that shows it best ----------
+  U.onShow = async desc => {
+    const st = U.st, c = U.card();
+    if ((st.showPics || 'auto') === 'off' || !PS().refOf(c) || PS().check(true)) return;
+    if (st.provider === 'openrouter' && !Core.canSpend(ls, st)) return;
+    desc = (await U.toEnglish([desc]))[0];
+    const d = Pictures.showDraft(c, desc, PS().wearNow() || c.appearance, Pictures.explicitOk(st)); if (!d.ok) return;
+    const m = placeholder(c, { kind: 'selfie', aspect: /close-?up|closer|macro|zoom/i.test(desc) ? '1:1' : '2:3', prompt: d.prompt, caption: desc, nude: d.nude, male: false, solo: true, step: c.name + ' is showing it…' });
+    U.renderAll(); await runPending(m);
+  };
+  // she showed it in prose but forgot the tag: one short call reads out what was shown
+  U.checkShow = async (userText, reply) => {
+    const st = U.st; if ((st.showPics || 'auto') === 'off' || (st.provider === 'openrouter' && !Core.canSpend(ls, st))) return;
+    try {
+      const q = await U.llm().complete(Pictures.showAsk(userText, reply, Pictures.explicitOk(st)), { maxTokens: 160, temperature: 0 });
+      Core.addSpend(ls, q.cost, 'other'); const desc = Pictures.parseShow(q.text); if (desc) U.onShow(desc);
+    } catch (e) { /* quiet: only a safety net */ }
+  };
+
   // ---------- 📎 show her a picture ----------
   function showSheet(msg) {
     U.sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Show her a picture</h3>

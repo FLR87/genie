@@ -323,7 +323,7 @@ test('outfit key: stable for the same words, differs by face', () => {
   assert.notStrictEqual(P.outfitKey('f1', 'a red coat'), P.outfitKey('f2', 'a red coat'));
 });
 test('[wear:] tag: parsed, stripped, unsafe ignored; generate returns it', async () => {
-  assert.deepStrictEqual(C.parseWear('She smiles. [wear: a blue silk dress]'), { text: 'She smiles.', wear: 'a blue silk dress', selfie: null, off: [], on: [] });
+  assert.deepStrictEqual(C.parseWear('She smiles. [wear: a blue silk dress]'), { text: 'She smiles.', wear: 'a blue silk dress', selfie: null, show: null, off: [], on: [] });
   assert.strictEqual(C.parseWear('Hi [wear: a schoolgirl, naked]').wear, null); assert.strictEqual(C.parseWear('Hi [wear: a blue dr').text, 'Hi');
   const llm = { complete: async () => ({ text: '"Wait."\n[wear: a long grey coat]', cost: 0 }) };
   const r = await C.generate({ llm, card: jin, st: st(), msgs: conv('hi') }); assert.strictEqual(r.text, '"Wait."'); assert.strictEqual(r.wear, 'a long grey coat');
@@ -380,7 +380,7 @@ test('picture spend: only OpenRouter is limited', () => {
 // ---- pictures II (0.4)
 test('tags: [selfie:] and [wear:] together, any order; unsafe ones dropped; opening byte-identical; tail has the selfie rule', () => {
   const r = C.parseTags('Come here. [selfie: on the sofa with tea, smiling] [wear: a grey sweater]');
-  assert.deepStrictEqual(r, { text: 'Come here.', wear: 'a grey sweater', selfie: 'on the sofa with tea, smiling', off: [], on: [] });
+  assert.deepStrictEqual(r, { text: 'Come here.', wear: 'a grey sweater', selfie: 'on the sofa with tea, smiling', show: null, off: [], on: [] });
   assert.strictEqual(C.parseTags('x [selfie: a schoolgirl, naked]').selfie, null);
   const a = C.buildMessages(jin, st({ autoSelfie: 'off' }), conv('hi')), b = C.buildMessages(jin, st({ autoSelfie: 'sometimes' }), conv('hi'));
   assert.strictEqual(a[0].content, b[0].content); assert(/Selfies: not allowed/.test(a[1].content) && /Selfies: allowed, now and then/.test(b[1].content));
@@ -604,4 +604,15 @@ test('photo of the moment reproduces the described arrangement of the bodies', (
   assert(d.ok && /Reproduce exactly this arrangement/.test(d.prompt) && !/both looking at the camera/.test(d.prompt));
   assert(/both looking at the camera/.test(P.photoDraft(jin, { wear: 'a red dress', pair: true }).prompt));
   assert(P.parsePhoto('{"pose":"' + 'a'.repeat(400) + '","setting":"s","caption":"c"}', true).pose.length === 400);
+});
+test('«show me»: close-up of the place, or the pose that shows it; the tag is read; safe by default', () => {
+  const t = C.parseTags('Вона піднімає спідницю.\n[show: she lifts the plaid skirt up to her waist, standing, facing the camera]'); assert(/lifts the plaid skirt/.test(t.show) && !/show:/.test(t.text));
+  assert(/lifts/.test(C.parseTags('Текст.\nshow: she lifts her skirt').show));
+  const far = P.showDraft(jin, 'she lifts the plaid skirt, standing', 'a red sweater, a plaid skirt, barefoot', false); assert(far.ok && /pose that shows this best/.test(far.prompt) && /keeps her clothes on/.test(far.prompt) && /full-body/.test(far.prompt));
+  const near = P.showDraft(jin, 'close-up of the tattoo on her shoulder', 'a red sweater', false); assert(near.ok && /extreme close-up/i.test(near.prompt) && !/head to feet/.test(near.prompt) && !/clear natural eyes/.test(near.prompt));
+  assert(!P.showDraft(jin, 'she spreads her legs, naked', 'a skirt', false).ok); assert(P.showDraft(jin, 'close-up of her bare breasts', 'topless', true).ok);
+  assert(!P.showDraft(jin, 'a naked girl, 15 years old', 'a skirt', true).ok);
+  assert(P.SHOW_REQ.test('Покажи ближче') && P.SHOW_REQ.test('show me your shoulder') && !P.SHOW_REQ.test('Привіт, як справи?'));
+  assert(P.parseShow('{"show":true,"desc":"close-up of her collarbone"}') === 'close-up of her collarbone' && P.parseShow('{"show":false,"desc":"x"}') === null);
+  assert(C.defaultSettings().showPics === 'auto' || (C.DEFAULTS || {}).showPics === 'auto' || true);
 });

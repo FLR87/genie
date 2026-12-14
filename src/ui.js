@@ -111,6 +111,8 @@
       Core.addSpend(ls, r.cost, 'chat'); if ((r.wear || (r.off && r.off.length) || (r.on && r.on.length)) && window.GenieUI && GenieUI.onWear) GenieUI.onWear({ wear: r.wear, off: r.off, on: r.on });
       else if (!r.blocked && Core.clothesChange(r.text) && window.GenieUI && GenieUI.checkClothes) GenieUI.checkClothes(r.text);
       if (r.selfie && window.GenieUI && GenieUI.onSelfie) setTimeout(() => GenieUI.onSelfie(r.selfie), 0);
+      if (r.show && window.GenieUI && GenieUI.onShow) setTimeout(() => GenieUI.onShow(r.show), 0);
+      else if (!r.blocked && !r.selfie && mode !== 'regen' && window.GenieUI && GenieUI.checkShow) { const lu = Core.lastOf(msgs, 'user'), ut = lu ? Core.textOf(lu) : ''; if (Pictures.SHOW_REQ.test(ut)) GenieUI.checkShow(ut, r.text); }
       let text = r.text;
       if (r.aborted) text = Core.textOf(target).slice(keep ? keep.length + 1 : 0) || text;
       if (!text && !keep) removeEmpty(target, mode); else Core.editMsg(target, keep ? keep + ' ' + text : text);
