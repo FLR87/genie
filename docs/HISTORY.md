@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.11.6 — avatar falls back to the closest drawn look
+- When the outfit she wears now was never drawn, the bubble and the small faces use the closest drawn look of the same face (at least half of that look's words found in the new description; newest wins ties) instead of the plain default face. No match: the plain face as before.
+
 ## 0.11.5 — several shot redraws queue up
 - 🔄 / ✏️ on different shots of one series can be pressed one after another: each goes into the picture queue (before, a second tap was ignored while one shot was redrawing). The viewer lists the shots in the queue.
 

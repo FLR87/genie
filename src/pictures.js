@@ -131,6 +131,17 @@ const Pictures = (function () {
       'The same pose, stance and camera angle as in the reference, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
   // the same look twice costs nothing: a stable key from the face and the words
+  // no picture for exactly this outfit: the closest drawn one (the largest share of its words found in the new outfit; ties go to the newest), or none when they hardly match
+  const words = t => new Set(String(t || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2));
+  function nearestLook(looks, wear) {
+    const a = words(wear); let best = null, bs = 0;
+    for (const l of looks || []) {
+      const b = words(l.wear); let n = 0; a.forEach(w => { if (b.has(w)) n++; });
+      const sc = n / Math.max(1, b.size);
+      if (sc > bs || (sc === bs && best && (l.t || 0) > (best.t || 0))) { best = l; bs = sc; }
+    }
+    return bs >= 0.5 ? best : null;
+  }
   function outfitKey(faceId, wear) { let h = 5381; const s = String(wear || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return faceId + ':' + h.toString(36); }
 
   // ---------- providers ----------
@@ -617,6 +628,6 @@ const Pictures = (function () {
   // does this provider keep her face when she changes clothes (takes a reference picture)?
   const takesRef = st => st.picProvider === 'openrouter' || st.picProvider === 'comfy' || (st.picProvider === 'kobold' && (KPIC.presets[st.picPreset || 'kontext'] || {}).ref !== false);
 
-  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, showDraft, showAsk, parseShow, SHOW_REQ, SERIES_REQ, seriesCount, seriesAsk, parseSeries, seriesDraft, camera, RES, resScale, scaled, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, explicitOk, nudity, trAsk, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
+  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, showDraft, showAsk, parseShow, SHOW_REQ, SERIES_REQ, seriesCount, seriesAsk, parseSeries, seriesDraft, camera, RES, resScale, scaled, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, nearestLook, provider, takesRef, explicitOk, nudity, trAsk, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Pictures;

@@ -119,7 +119,7 @@
 
   // the bubble and every small face in the chat show how she looks NOW: the face cut from her picture in what she wears, or her plain face when that outfit was never drawn
   const cropCache = new Map(), cropWait = new Set();
-  const lookFor = c => { const w = ls.getItem('genie.wear.' + c.id) || c.appearance || '', k = Pictures.outfitKey(faceKey(c), w); return pics.find(p => p.kind === 'look' && p.key === k) || null; };
+  const lookFor = c => { const w = ls.getItem('genie.wear.' + c.id) || c.appearance || '', k = Pictures.outfitKey(faceKey(c), w); return pics.find(p => p.kind === 'look' && p.key === k) || Pictures.nearestLook(pics.filter(p => p.kind === 'look' && String(p.key).startsWith(faceKey(c) + ':')), w); };
   U.faceHook = c => {
     const f = faceOf(c), base = f ? f.thumb || f.src : null, l = c && lookFor(c);
     if (!l) return base;

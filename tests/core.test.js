@@ -682,3 +682,11 @@ test('series frame without genital wording does not name the genitals; all frame
   const b = P.seriesDraft(jin, { desc: 'sits with legs spread', wear: 'naked' }, '', true); assert.ok(/vagina/.test(b.prompt));
   const c2 = P.seriesDraft(jin, { desc: 'close-up of her breasts', wear: 'naked' }, '', true); assert.ok(c2.ok && !/genitals/.test(c2.prompt));
 });
+
+// ---- 0.11.6: the avatar falls back to the closest drawn look ----
+test('nearestLook picks the closest drawn outfit, none when they hardly match', () => {
+  const looks = [{ wear: 'a cream cable-knit sweater, blue jeans, ankle boots', t: 1 }, { wear: 'a white lace bodysuit', t: 2 }];
+  assert.strictEqual(P.nearestLook(looks, 'white lace bodysuit (without crotch) pulled down below the chest, nothing else'), looks[1]);
+  assert.strictEqual(P.nearestLook(looks, 'completely naked'), null);
+  assert.strictEqual(P.nearestLook([], 'x'), null);
+});
