@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.18 — Anatomy named for both bodies
+Owner: in an explicit pair photo the man came out with a vagina. SpaceDream names the anatomy of both bodies in the prompt (LoRA settings were already ported, the words were not). Ported: she gets «natural anatomically correct female genitals (vagina)», the partner «male genitals (penis), no vagina» (or female for a woman).
+
 ## 0.9.17 — Selfie waits in the queue; no 📷 lines from her
 Owner: an auto-selfie started with no place in the chat. A selfie asked while another picture is drawing used to be dropped silently; now it gets its chat placeholder and waits in the queue. Her own «📷 …» lines (copied from earlier picture messages) are cut from replies, and the rules forbid them.
 

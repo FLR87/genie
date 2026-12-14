@@ -590,3 +590,11 @@ test('tags written without brackets as the last lines are read and hidden', () =
 test('she cannot imitate the app\'s 📷 picture lines: they are cut from her reply', () => {
   const r = C.parseTags('"Я готова."\n\n📷 Вони вдвох у тиші кімнати.\n\n📷 Його слова ще звучать.'); assert(!/📷/.test(r.text) && /готова/.test(r.text));
 });
+test('explicit pictures name the anatomy of both bodies (ported from SpaceDream) so a man is not drawn with a vagina', () => {
+  const d = P.photoDraft(jin, { wear: 'nothing, completely naked', explicit: true, pair: true, userSex: 'man' });
+  assert(d.ok && d.male && /male genitals \(penis\), no vagina/.test(d.prompt) && /female genitals \(vagina\)/.test(d.prompt));
+  const w = P.photoDraft(jin, { wear: 'nothing, completely naked', explicit: true, pair: true, userSex: 'woman' }); assert(/woman is naked too, with natural anatomically correct female genitals/.test(w.prompt));
+  const solo = P.photoDraft(jin, { wear: 'nothing, completely naked', explicit: true }); assert(!/penis/.test(solo.prompt) && /vagina/.test(solo.prompt));
+  assert(!/genitals/.test(P.photoDraft(jin, { wear: 'a red dress', explicit: true, pair: true }).prompt));
+  assert(/female genitals \(vagina\)/.test(P.outfitDraft(jin, 'nothing, completely naked', { explicit: true }).prompt));
+});
