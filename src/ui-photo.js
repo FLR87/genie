@@ -220,7 +220,7 @@
           const pic = { id: PS().uid(), card: p.card, kind: 'series', src: await shrink(r.src, 1024, 0.88), caption: f.desc, aspect: f.aspect, t: Date.now() };
           pic.thumb = await shrink(pic.src, 360, 0.8); await PS().add(pic); m.series.push(pic.id); persist(m);
         }
-        m.pic = m.series[0]; m.versions[m.v] = '📷 ' + p.caption + ' (' + p.frames.length + ' shots)'; delete m.pending; persist(m);
+        m.pic = m.series[0]; m.versions[m.v] = '📷 ' + await U.trOne(p.caption) + ' (' + p.frames.length + ')'; delete m.pending; persist(m);
       } catch (e) { if (!job.cancelled) { p.error = (e.message || String(e)) + ' '; p.step = ''; persist(m); } }
       finally { live.delete(m.id); }
     }, 'Series: ' + String(p.caption || '').slice(0, 30), { key: m.id, onRemove: () => dropPending(m) });
@@ -233,7 +233,7 @@
     try {
       const q = await U.llm().complete(Pictures.seriesAsk(userText, reply, PS().wearNow() || c.appearance, n, ex), { maxTokens: 800, temperature: 0.3 });
       Core.addSpend(ls, q.cost, 'other'); const plan = Pictures.parseSeries(q.text, n); if (!plan) return U.checkShow(userText, reply);
-      const frames = []; for (const step of plan.steps) { const d = Pictures.seriesDraft(c, step, plan.place, ex); if (d.ok) frames.push({ prompt: d.prompt, nude: d.nude, desc: step.desc, aspect: /extreme close-up/.test(d.prompt) ? '1:1' : '2:3' }); }
+      const frames = []; for (const step of plan.steps) { const d = Pictures.seriesDraft(c, step, plan.place, ex); if (d.ok) frames.push({ prompt: d.prompt, nude: d.nude, desc: step.desc, aspect: '2:3' }); }
       if (frames.length < 2) return;
       const m = placeholder(c, { kind: 'series', aspect: '2:3', ex, frames, caption: plan.title, step: 'Starting the series…' });
       m.series = []; U.renderAll(); await runPending(m);

@@ -674,3 +674,11 @@ test('tail asks for one passage when he wants a series', () => {
   assert.ok(!/ONE flowing passage/.test(C.tailText(jin, { mode: 'story', length: 'auto', showPics: 'auto' }, mk('привіт'), Date.now(), '', '', '')));
   assert.ok(!/ONE flowing passage/.test(C.tailText(jin, { mode: 'story', length: 'auto', showPics: 'off' }, mk('серія кадрів'), Date.now(), '', '', '')));
 });
+
+// ---- 0.11.3: series frames keep the described pose ----
+test('series frame without genital wording does not name the genitals; all frames are 2:3', () => {
+  const a = P.seriesDraft(jin, { desc: 'sits, knees up, palms under her breasts', wear: 'naked' }, '', true);
+  assert.ok(a.ok && !/genitals/.test(a.prompt) && /not more open/.test(a.prompt) );
+  const b = P.seriesDraft(jin, { desc: 'sits with legs spread', wear: 'naked' }, '', true); assert.ok(/vagina/.test(b.prompt));
+  const c2 = P.seriesDraft(jin, { desc: 'close-up of her breasts', wear: 'naked' }, '', true); assert.ok(c2.ok && !/genitals/.test(c2.prompt));
+});

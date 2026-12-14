@@ -1,5 +1,10 @@
 # HISTORY — Genie (newest first)
 
+## 0.11.3 — series fixes from the first real run
+- All series frames are 2:3 (a 1:1 close-up left an empty band in the viewer).
+- A naked frame whose step does not mention the genitals or an open pose no longer names the genitals in the prompt: «her pose is not more open than described» (the first frame spread her legs although the story said knees only slightly apart). The planner is told to state hands, legs and camera in every step and not to open the pose beyond the story.
+- The message caption under the viewer is translated into the reply language.
+
 ## 0.11.2 — series: no frame-by-frame text
 - When he asks for a series, the prompt tail asks for ONE flowing passage (no «first shot / second shot» list); the frames are only in the viewer. The viewer no longer shows English step captions.
 
