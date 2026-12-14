@@ -122,6 +122,13 @@ const assert = require('assert');
   await p.locator('[data-sv="next"]').last().click(); assert.strictEqual(await p.locator('[data-sc]').last().textContent(), '2/3');
   await p.locator('[data-sv="play"]').last().click(); await p.waitForFunction(() => document.querySelector('[data-sc]') && [...document.querySelectorAll('[data-sc]')].pop().textContent === '3/3', null, { timeout: 4000 });
   await p.locator('[data-sv="play"]').last().click();
+  // one shot drawn again: same prompt, same place in the viewer; and from own words
+  const ids0 = await p.evaluate(() => GenieUI.msgs.find(m => m.series).series.slice()), nb3 = bodies.length;
+  await p.locator('[data-sv="redo"]').last().click(); await p.waitForFunction(n => GenieUI.msgs.find(m => m.series).series[2] !== n, ids0[2], { timeout: 8000 });
+  assert.strictEqual(bodies.length - nb3, 1); assert.strictEqual(bodies[nb3].prompt, bodies[nb2 + 2].prompt);
+  await p.locator('[data-sv="edit"]').last().click(); await p.fill('#fw-t', 'she drops it, from above'); await p.click('#fw-go');
+  await p.waitForFunction(n => GenieUI.msgs.find(m => m.series).series[2] !== n, (await p.evaluate(() => GenieUI.msgs.find(m => m.series).series[2])), { timeout: 8000 }).catch(() => {});
+  await p.waitForTimeout(800); assert(/high angle/i.test(bodies[bodies.length - 1].prompt));
   await p.fill('#txt', 'look at this'); await p.click('#bshow'); await p.setInputFiles('#sh-file', { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(PX, 'base64') });
   await p.waitForFunction(() => GenieUI.msgs.some(m => m.role === 'user' && m.pic), null, { timeout: 8000 });
   assert(/\[He shows you a picture: A long dark-red evening dress/.test(await p.evaluate(() => GenieUI.msgs.find(m => m.pic && m.role === 'user').versions[0])));

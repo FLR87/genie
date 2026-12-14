@@ -179,13 +179,13 @@
 
 
   // ---------- a series of shots: one framed viewer with ‹ › and ▶ (like a short GIF) ----------
-  const serIdx = new Map(); let serTimer = null;
+  const serIdx = new Map(), frBusy = new Map(); let serTimer = null;
   const serFrames = m => (m.series || []).map(id => PS().get(id)).filter(Boolean);
   function serHTML(m, pend) {
     const fr = serFrames(m), p = m.pending, n = pend ? p.frames.length : fr.length, i = Math.min(serIdx.get(m.id) || 0, Math.max(0, fr.length - 1)), f = fr[i];
     const box = 'width:100%;aspect-ratio:2/3;max-height:420px;object-fit:contain;background:#00000033;border-radius:10px;display:flex;align-items:center;justify-content:center;text-align:center;';
     const view = f ? `<img class="pimg" data-zoom="${f.id}" src="${f.src}" alt="" style="${box}">` : `<div style="${box}"><div>📷 ${esc((p && p.step) || (m.pending ? 'Drawing…' : '(the pictures are not on this device)'))}</div></div>`;
-    const bar = fr.length ? `<div class="btns" style="margin:4px 0 0;gap:4px;align-items:center"><button data-sv="prev">‹</button><button data-sv="play">${serTimer && serIdx.get('play') === m.id ? '⏸' : '▶'}</button><button data-sv="next">›</button><span class="sw" data-sc>${i + 1}/${n}</span></div>` : '';
+    const bar = fr.length ? `<div class="btns" style="margin:4px 0 0;gap:4px;align-items:center"><button data-sv="prev">‹</button><button data-sv="play">${serTimer && serIdx.get('play') === m.id ? '⏸' : '▶'}</button><button data-sv="next">›</button><span class="sw" data-sc>${i + 1}/${n}</span>${!pend && f.prompt ? '<button data-sv="redo">🔄</button><button data-sv="edit">✏️</button>' : ''}</div>${frBusy.has(m.id) ? `<div class="hint" data-sbusy>🔄 Redrawing shot ${frBusy.get(m.id) + 1}…</div>` : ''}` : '';
     const st2 = pend ? `<div class="hint">📷 ${esc(p.step || 'Drawing…')} (${fr.length}/${n} ready)</div><div class="btns"><button data-a="pcancel" data-id="${m.id}">Cancel</button></div>` : '';
     return `<div data-sid="${m.id}">${view}${bar}${st2}</div>`;
   }
@@ -199,12 +199,46 @@
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-sv]'); if (!b) return;
     const box = b.closest('[data-sid]'), m = box && U.msgs.find(x => x.id === box.dataset.sid); if (!m) return;
+    if (b.dataset.sv === 'redo' || b.dataset.sv === 'edit') {
+      serStop(); const i = serIdx.get(m.id) || 0, f = serFrames(m)[i]; if (!f || frBusy.has(m.id)) return;
+      if (b.dataset.sv === 'redo') return redrawFrame(m, i, { prompt: f.prompt, nude: f.nude, desc: f.caption, wear: f.wear });
+      return frameWords(m, i, f);
+    }
     if (b.dataset.sv === 'play') {
       if (serTimer && serIdx.get('play') === m.id) return serStop();
       serStop(); serIdx.set('play', m.id); b.textContent = '⏸';
       serTimer = setInterval(() => { const bx = document.querySelector(`[data-sid="${m.id}"]`); if (!bx) return serStop(); serGo(bx, m, 1); }, 1000);
     } else { serStop(); serGo(box, m, b.dataset.sv === 'next' ? 1 : -1); }
   });
+  function frameWords(m, i, f) {
+    U.sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Shot ${i + 1}: say it in your own words</h3>
+      <p class="hint">What this shot should show: the pose, the hands, the angle, how close. Any language. Her outfit stays as in this shot.</p>
+      <textarea id="fw-t" style="min-height:90px">${esc(f.caption || '')}</textarea>
+      <div class="btns"><button class="pri" id="fw-go">Redraw this shot</button></div><div class="msgline" id="say"></div>`);
+    $('x').onclick = U.closeSheet;
+    $('fw-go').onclick = async () => {
+      const t = $('fw-t').value.trim(); if (!t) return; if (!Core.checkText(t).ok) return say('That text is not allowed.', true);
+      const en = (await U.toEnglish([t]))[0], d = Pictures.seriesDraft(U.card(), { desc: en, wear: f.wear }, '', Pictures.explicitOk(U.st));
+      if (!d.ok) return say('That is not allowed here (18+ and a picture model on your PC are needed for explicit shots).', true);
+      U.closeSheet(); redrawFrame(m, i, { prompt: d.prompt, nude: d.nude, desc: en, wear: f.wear });
+    };
+  }
+  // one shot of a finished series drawn again (same prompt, or new words): it takes the same place in the viewer
+  async function redrawFrame(m, i, fr) {
+    const c = U.card(); frBusy.set(m.id, i); U.renderLog();
+    await PS().run(async job => {
+      try {
+        const why = PS().check(true); if (why) throw new Error(why);
+        const ref = PS().refOf(c); if (!ref) throw new Error('Make her face first (Faces and looks).');
+        const r = await PS().draw(fr.prompt, [ref], undefined, { nude: fr.nude, male: false, solo: true, aspect: '2:3', series: true });
+        if (job.cancelled) return;
+        const pic = { id: PS().uid(), card: c.id, kind: 'series', src: await shrink(r.src, 1024, 0.88), caption: fr.desc, prompt: fr.prompt, nude: fr.nude, wear: fr.wear, aspect: '2:3', t: Date.now() };
+        pic.thumb = await shrink(pic.src, 360, 0.8); await PS().add(pic);
+        const old = m.series[i]; m.series[i] = pic.id; m.pic = m.series[0]; if (old) PS().remove(old); U.saveChat();
+      } catch (e) { if (!job.cancelled) say(e.message || String(e), true); }
+      finally { frBusy.delete(m.id); U.renderLog(); }
+    }, 'Series shot ' + (i + 1), { key: m.id + ':' + i, onRemove: () => { frBusy.delete(m.id); U.renderLog(); } });
+  }
   async function runSeries(m, c) {
     const p = m.pending, s = U.st; m.series = m.series || [];
     await PS().run(async job => {
@@ -217,7 +251,7 @@
           const f = p.frames[i]; p.step = `Drawing shot ${i + 1} of ${p.frames.length}…`; persist(m);
           const r = await PS().draw(f.prompt, [ref], undefined, { nude: f.nude, male: false, solo: true, aspect: f.aspect, series: true });
           if (job.cancelled) return;
-          const pic = { id: PS().uid(), card: p.card, kind: 'series', src: await shrink(r.src, 1024, 0.88), caption: f.desc, aspect: f.aspect, t: Date.now() };
+          const pic = { id: PS().uid(), card: p.card, kind: 'series', src: await shrink(r.src, 1024, 0.88), caption: f.desc, prompt: f.prompt, nude: f.nude, wear: f.wear, aspect: f.aspect, t: Date.now() };
           pic.thumb = await shrink(pic.src, 360, 0.8); await PS().add(pic); m.series.push(pic.id); persist(m);
         }
         m.pic = m.series[0]; m.versions[m.v] = '📷 ' + await U.trOne(p.caption) + ' (' + p.frames.length + ')'; delete m.pending; persist(m);
@@ -233,7 +267,7 @@
     try {
       const q = await U.llm().complete(Pictures.seriesAsk(userText, reply, PS().wearNow() || c.appearance, n, ex), { maxTokens: 800, temperature: 0.3 });
       Core.addSpend(ls, q.cost, 'other'); const plan = Pictures.parseSeries(q.text, n); if (!plan) return U.checkShow(userText, reply);
-      const frames = []; for (const step of plan.steps) { const d = Pictures.seriesDraft(c, step, plan.place, ex); if (d.ok) frames.push({ prompt: d.prompt, nude: d.nude, desc: step.desc, aspect: '2:3' }); }
+      const frames = []; for (const step of plan.steps) { const d = Pictures.seriesDraft(c, step, plan.place, ex); if (d.ok) frames.push({ prompt: d.prompt, nude: d.nude, wear: step.wear, desc: step.desc, aspect: '2:3' }); }
       if (frames.length < 2) return;
       const m = placeholder(c, { kind: 'series', aspect: '2:3', ex, frames, caption: plan.title, step: 'Starting the series…' });
       m.series = []; U.renderAll(); await runPending(m);

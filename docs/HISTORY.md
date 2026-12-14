@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.11.4 — per-shot buttons in the series viewer
+- 🔄 draws the shown shot again (same prompt, new draw) and ✏️ redraws it from his own words (outfit of that shot kept, same safety checks); the new picture takes the same place in the viewer and the old one is removed. Series pictures now keep prompt/nude/wear.
+
 ## 0.11.3 — series fixes from the first real run
 - All series frames are 2:3 (a 1:1 close-up left an empty band in the viewer).
 - A naked frame whose step does not mention the genitals or an open pose no longer names the genitals in the prompt: «her pose is not more open than described» (the first frame spread her legs although the story said knees only slightly apart). The planner is told to state hands, legs and camera in every step and not to open the pose beyond the story.
