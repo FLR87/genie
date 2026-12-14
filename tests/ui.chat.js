@@ -126,6 +126,9 @@ const assert = require('assert');
   const ids0 = await p.evaluate(() => GenieUI.msgs.find(m => m.series).series.slice()), nb3 = bodies.length;
   await p.locator('[data-sv="redo"]').last().click(); await p.waitForFunction(n => GenieUI.msgs.find(m => m.series).series[2] !== n, ids0[2], { timeout: 8000 });
   assert.strictEqual(bodies.length - nb3, 1); assert.strictEqual(bodies[nb3].prompt, bodies[nb2 + 2].prompt);
+  // two shots in a row: both wait in the queue
+  const nb4 = bodies.length; await p.locator('[data-sv="redo"]').last().click(); await p.locator('[data-sv="prev"]').last().click(); await p.locator('[data-sv="redo"]').last().click();
+  await p.waitForTimeout(2500); assert.strictEqual(bodies.length - nb4, 2); await p.locator('[data-sv="next"]').last().click();
   await p.locator('[data-sv="edit"]').last().click(); await p.fill('#fw-t', 'she drops it, from above'); await p.click('#fw-go');
   await p.waitForFunction(n => GenieUI.msgs.find(m => m.series).series[2] !== n, (await p.evaluate(() => GenieUI.msgs.find(m => m.series).series[2])), { timeout: 8000 }).catch(() => {});
   await p.waitForTimeout(800); assert(/high angle/i.test(bodies[bodies.length - 1].prompt));

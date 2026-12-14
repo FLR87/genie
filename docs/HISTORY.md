@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.11.5 — several shot redraws queue up
+- 🔄 / ✏️ on different shots of one series can be pressed one after another: each goes into the picture queue (before, a second tap was ignored while one shot was redrawing). The viewer lists the shots in the queue.
+
 ## 0.11.4 — per-shot buttons in the series viewer
 - 🔄 draws the shown shot again (same prompt, new draw) and ✏️ redraws it from his own words (outfit of that shot kept, same safety checks); the new picture takes the same place in the viewer and the old one is removed. Series pictures now keep prompt/nude/wear.
 

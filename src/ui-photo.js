@@ -185,7 +185,7 @@
     const fr = serFrames(m), p = m.pending, n = pend ? p.frames.length : fr.length, i = Math.min(serIdx.get(m.id) || 0, Math.max(0, fr.length - 1)), f = fr[i];
     const box = 'width:100%;aspect-ratio:2/3;max-height:420px;object-fit:contain;background:#00000033;border-radius:10px;display:flex;align-items:center;justify-content:center;text-align:center;';
     const view = f ? `<img class="pimg" data-zoom="${f.id}" src="${f.src}" alt="" style="${box}">` : `<div style="${box}"><div>📷 ${esc((p && p.step) || (m.pending ? 'Drawing…' : '(the pictures are not on this device)'))}</div></div>`;
-    const bar = fr.length ? `<div class="btns" style="margin:4px 0 0;gap:4px;align-items:center"><button data-sv="prev">‹</button><button data-sv="play">${serTimer && serIdx.get('play') === m.id ? '⏸' : '▶'}</button><button data-sv="next">›</button><span class="sw" data-sc>${i + 1}/${n}</span>${!pend && f.prompt ? '<button data-sv="redo">🔄</button><button data-sv="edit">✏️</button>' : ''}</div>${frBusy.has(m.id) ? `<div class="hint" data-sbusy>🔄 Redrawing shot ${frBusy.get(m.id) + 1}…</div>` : ''}` : '';
+    const bar = fr.length ? `<div class="btns" style="margin:4px 0 0;gap:4px;align-items:center"><button data-sv="prev">‹</button><button data-sv="play">${serTimer && serIdx.get('play') === m.id ? '⏸' : '▶'}</button><button data-sv="next">›</button><span class="sw" data-sc>${i + 1}/${n}</span>${!pend && f.prompt ? '<button data-sv="redo">🔄</button><button data-sv="edit">✏️</button>' : ''}</div>${frBusy.has(m.id) ? `<div class="hint" data-sbusy>🔄 In the queue / redrawing: shot ${[...frBusy.get(m.id)].sort((a, b) => a - b).map(x => x + 1).join(', ')}</div>` : ''}` : '';
     const st2 = pend ? `<div class="hint">📷 ${esc(p.step || 'Drawing…')} (${fr.length}/${n} ready)</div><div class="btns"><button data-a="pcancel" data-id="${m.id}">Cancel</button></div>` : '';
     return `<div data-sid="${m.id}">${view}${bar}${st2}</div>`;
   }
@@ -200,7 +200,7 @@
     const b = e.target.closest && e.target.closest('[data-sv]'); if (!b) return;
     const box = b.closest('[data-sid]'), m = box && U.msgs.find(x => x.id === box.dataset.sid); if (!m) return;
     if (b.dataset.sv === 'redo' || b.dataset.sv === 'edit') {
-      serStop(); const i = serIdx.get(m.id) || 0, f = serFrames(m)[i]; if (!f || frBusy.has(m.id)) return;
+      serStop(); const i = serIdx.get(m.id) || 0, f = serFrames(m)[i]; if (!f || (frBusy.get(m.id) || new Set()).has(i)) return;
       if (b.dataset.sv === 'redo') return redrawFrame(m, i, { prompt: f.prompt, nude: f.nude, desc: f.caption, wear: f.wear });
       return frameWords(m, i, f);
     }
@@ -225,7 +225,8 @@
   }
   // one shot of a finished series drawn again (same prompt, or new words): it takes the same place in the viewer
   async function redrawFrame(m, i, fr) {
-    const c = U.card(); frBusy.set(m.id, i); U.renderLog();
+    const c = U.card(), done = () => { const b = frBusy.get(m.id); if (b) { b.delete(i); if (!b.size) frBusy.delete(m.id); } U.renderLog(); };
+    if (!frBusy.has(m.id)) frBusy.set(m.id, new Set()); frBusy.get(m.id).add(i); U.renderLog();
     await PS().run(async job => {
       try {
         const why = PS().check(true); if (why) throw new Error(why);
@@ -236,8 +237,8 @@
         pic.thumb = await shrink(pic.src, 360, 0.8); await PS().add(pic);
         const old = m.series[i]; m.series[i] = pic.id; m.pic = m.series[0]; if (old) PS().remove(old); U.saveChat();
       } catch (e) { if (!job.cancelled) say(e.message || String(e), true); }
-      finally { frBusy.delete(m.id); U.renderLog(); }
-    }, 'Series shot ' + (i + 1), { key: m.id + ':' + i, onRemove: () => { frBusy.delete(m.id); U.renderLog(); } });
+      finally { done(); }
+    }, 'Series shot ' + (i + 1), { key: m.id + ':' + i, onRemove: done });
   }
   async function runSeries(m, c) {
     const p = m.pending, s = U.st; m.series = m.series || [];
