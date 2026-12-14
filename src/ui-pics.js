@@ -29,10 +29,10 @@
   U.setWear = setWear;
   const faceKey = c => c.faceId || 'builtin';
 
-  async function crop(src) {   // a square of her face from a full-length picture
+  async function crop(src, tight) {   // a square of her face from a full-length picture; tight: head and neck only, never the body
     return new Promise(ok => { const im = new Image(); im.onload = () => { try {
-      const w = im.width, h = im.height, size = Math.round(Math.min(w * 0.5, h * 0.3)), cv = document.createElement('canvas'); cv.width = cv.height = 256;
-      cv.getContext('2d').drawImage(im, Math.round((w - size) / 2), Math.round(h * 0.015), size, size, 0, 0, 256, 256); ok(cv.toDataURL('image/jpeg', 0.85));
+      const w = im.width, h = im.height, size = Math.round(tight ? Math.min(w * 0.4, h * 0.19) : Math.min(w * 0.5, h * 0.3)), cv = document.createElement('canvas'); cv.width = cv.height = 256;
+      cv.getContext('2d').drawImage(im, Math.round((w - size) / 2), Math.round(h * (tight ? 0.012 : 0.015)), size, size, 0, 0, 256, 256); ok(cv.toDataURL('image/jpeg', 0.85));
     } catch (e) { ok(src); } }; im.onerror = () => ok(src); im.src = src; });
   }
 
@@ -119,12 +119,13 @@
 
   // the bubble and every small face in the chat show how she looks NOW: the face cut from her picture in what she wears, or her plain face when that outfit was never drawn
   const cropCache = new Map(), cropWait = new Set();
-  const lookFor = c => { const w = ls.getItem('genie.wear.' + c.id) || c.appearance || '', k = Pictures.outfitKey(faceKey(c), w); return pics.find(p => p.kind === 'look' && p.key === k) || null; };
+  const lookFor = c => { const w = ls.getItem('genie.wear.' + c.id) || c.appearance || '', k = Pictures.outfitKey(faceKey(c), w); if (Pictures.nudity(w)) return null;   // undressed: the small faces keep her plain face, never a crop of a nude picture
+    return pics.find(p => p.kind === 'look' && p.key === k) || null; };
   U.faceHook = c => {
     const f = faceOf(c), base = f ? f.thumb || f.src : null, l = c && lookFor(c);
     if (!l) return base;
     if (cropCache.has(l.id)) return cropCache.get(l.id);
-    if (!cropWait.has(l.id)) { cropWait.add(l.id); crop(l.src).then(u => { cropCache.set(l.id, u); cropWait.delete(l.id); repaint(); }); }
+    if (!cropWait.has(l.id)) { cropWait.add(l.id); crop(l.src, true).then(u => { cropCache.set(l.id, u); cropWait.delete(l.id); repaint(); }); }
     return base;
   };
   function repaint() { if (bub) paintBubble(); U.renderAll(); }

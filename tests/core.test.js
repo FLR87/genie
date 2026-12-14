@@ -573,3 +573,7 @@ test('micro bikini is spelled out only with explicit on; a new outfit without sh
   assert(!P.applyTags(['silk top', 'barefoot'], { wear: 'ivory bikini, white sandals' }).includes('barefoot'));
   assert(P.parseClothesCheck('{"off":[],"on":["micro bikini in ivory: two tiny triangles of fabric connected by thin strings that cross on the hips"],"wear":null}').on[0].length > 90);
 });
+test('a naked picture is always barefoot in the prompt (the reference boots must not stay)', () => {
+  const d = P.outfitDraft(jin, 'barefoot, otherwise completely naked', { explicit: true }); assert(d.ok && /no boots/.test(d.prompt));
+  assert(/no boots/.test(P.outfitDraft(jin, 'nothing, completely naked', { explicit: true }).prompt));
+});

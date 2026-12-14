@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.14 — Naked: bare feet, faces without the body
+Owner screenshot: a naked picture kept the reference ankle boots, and the bubble / small faces showed a bare chest. A naked prompt now always says barefoot; look crops are head-and-neck only; while she is undressed the small faces keep the plain face.
+
 ## 0.9.13 — Micro bikini, barefoot kept
 Owner: «micro bikini» came out as an ordinary bikini with sandals and a cut-off description. Checked pieces keep 200 chars; a new outfit that names no shoes keeps her barefoot; with explicit on, a micro bikini is spelled out (tiny cups, strings, minimal coverage).
 
