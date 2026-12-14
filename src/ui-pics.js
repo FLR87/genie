@@ -119,13 +119,12 @@
 
   // the bubble and every small face in the chat show how she looks NOW: the face cut from her picture in what she wears, or her plain face when that outfit was never drawn
   const cropCache = new Map(), cropWait = new Set();
-  const lookFor = c => { const w = ls.getItem('genie.wear.' + c.id) || c.appearance || '', k = Pictures.outfitKey(faceKey(c), w); if (Pictures.nudity(w)) return null;   // undressed: the small faces keep her plain face, never a crop of a nude picture
-    return pics.find(p => p.kind === 'look' && p.key === k) || null; };
+  const lookFor = c => { const w = ls.getItem('genie.wear.' + c.id) || c.appearance || '', k = Pictures.outfitKey(faceKey(c), w); return pics.find(p => p.kind === 'look' && p.key === k) || null; };
   U.faceHook = c => {
     const f = faceOf(c), base = f ? f.thumb || f.src : null, l = c && lookFor(c);
     if (!l) return base;
     if (cropCache.has(l.id)) return cropCache.get(l.id);
-    if (!cropWait.has(l.id)) { cropWait.add(l.id); crop(l.src, true).then(u => { cropCache.set(l.id, u); cropWait.delete(l.id); repaint(); }); }
+    if (!cropWait.has(l.id)) { cropWait.add(l.id); crop(l.src).then(u => { cropCache.set(l.id, u); cropWait.delete(l.id); repaint(); }); }
     return base;
   };
   function repaint() { if (bub) paintBubble(); U.renderAll(); }

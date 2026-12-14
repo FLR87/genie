@@ -577,3 +577,7 @@ test('a naked picture is always barefoot in the prompt (the reference boots must
   const d = P.outfitDraft(jin, 'barefoot, otherwise completely naked', { explicit: true }); assert(d.ok && /no boots/.test(d.prompt));
   assert(/no boots/.test(P.outfitDraft(jin, 'nothing, completely naked', { explicit: true }).prompt));
 });
+test('clothes safety net: a plain description of what she wears now is checked too', () => {
+  assert(C.clothesChange('Вона стоїть за три кроки від нього — тепер у короткій спідниці-пачці картатою, білих кедах без шкарпеток і величезному светрі кольору вишні.'));
+  assert(C.clothesChange('She wears a red sweater and a plaid skirt.')); assert(!C.clothesChange('Вона п\'є чай і дивиться у вікно.'));
+});

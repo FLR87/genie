@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.15 — Descriptions are read; faces as the owner wanted
+Owner: the bubble crop with a bit of chest was wanted, so the 0.9.14 narrowing is reverted (naked picture still always barefoot). A reply that only describes what she wears («now in a plaid skirt, sneakers, a sweater») had no verb and no check; two garment words or one with «now / on her» now trigger the clothes check.
+
 ## 0.9.14 — Naked: bare feet, faces without the body
 Owner screenshot: a naked picture kept the reference ankle boots, and the bubble / small faces showed a bare chest. A naked prompt now always says barefoot; look crops are head-and-neck only; while she is undressed the small faces keep the plain face.
 

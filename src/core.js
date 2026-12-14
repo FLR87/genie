@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.9.14';
+const BUILD = '0.9.15';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -206,9 +206,11 @@ const parseWear = parseTags;
 // a reply that talks about taking clothes off or putting them on (Ukrainian / Russian / English): the safety net when she forgot the hidden tag
 const CLOTH_CHANGE = /знімає|зняла|скидає|скинула|стягує|стягнула|розстібає|розстебнула|одягає|одягла|вдягає|вдягнула|натягує|натягнула|накидає|накинула|взуває|взула|роззува|роззул|босоніж|босиком|разувается|разулась|снимает|сняла|одевает|надевает|надела|take[sn]? off|took off|slips? off|slipped off|puts? on\b|put on\b|barefoot|unbutton|kicks? off|pulls? off|undress|unzips?|виріз|сповза|зісковз|спадає з плеч|відкриваючи (?:плеч|спин|груд|ключиц|лопатк)|neckline|off (?:one|her|the) shoulder|slides? (?:off|down)|slips? (?:down|from)/iu;
 // clothes that change without a «takes off / puts on» verb: «a bikini appears on her», «the dress turns into…», «instead she wears…»
-const GARMENT = /бікіні|бикини|bikini|купальник|swimsuit|лінжері|lingerie|білизн|бельё|белье|сукн|плать|dress|топ\b|top\b|блуз|сорочк|рубашк|shirt|штан|pants|спідниц|юбк|skirt|халат|robe|корсет|corset|боді|body\b|комбінезон|трусик|панчох|stockings|шорти|shorts|мікро|микро|micro|тканин|fabric|одяг|одежд|вбрання|наряд|outfit|clothes/iu;
+const GARMENT = /бікіні|бикини|bikini|купальник|swimsuit|лінжері|lingerie|білизн|бельё|белье|сукн|плать|dress|топ\b|top\b|блуз|сорочк|рубашк|shirt|штан|pants|спідниц|юбк|skirt|халат|robe|корсет|corset|боді|body\b|комбінезон|трусик|панчох|stockings|шорти|shorts|мікро|микро|micro|тканин|fabric|одяг|одежд|вбрання|наряд|outfit|clothes|светр|свитер|sweater|кеди|кедах|кроссовк|кросівк|sneaker|сандал|чобіт|чобот|туфл|взутт|пачк|топі\b|майк|футболк|джинс|jeans|курт|jacket|пальт|coat/iu;
 const APPEARS = /з['’ʼ]явля|змінює|змінил|змінюєт|перетвор|розчиня|замість|натомість|тепер на ній|тепер вона в|на ній тепер|стає |стала |вбрана|одягнен|аппеа|появля|превращ|вместо|instead|appears?|turns? into|now wears|is now wearing|replaced|transforms?|changes? into|becomes?/iu;
-const clothesChange = t => { t = String(t || ''); return CLOTH_CHANGE.test(t) || (GARMENT.test(t) && APPEARS.test(t)); };
+const GARMENTS = new RegExp(GARMENT.source, 'giu'), NOW = /тепер|зараз|now\b|стоїть у|стоїть в\b|на ній|вона в\b|вона у\b/iu;
+// a description of what she wears (two or more garment words, or one with «now / on her») is checked too: a one-cent call that mostly answers «no change»
+const clothesChange = t => { t = String(t || ''); return CLOTH_CHANGE.test(t) || (GARMENT.test(t) && (APPEARS.test(t) || NOW.test(t))) || (t.match(GARMENTS) || []).length >= 2; };
 function trimCut(text) {
   const t = String(text || '');
   let end = -1, m; const re = /[.!?…]+["»”*)]*(?=\s|$)/g;
