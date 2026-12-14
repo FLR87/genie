@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.22 — Shoes only when listed
+Owner: heels appeared on a look whose description had no shoes. The outfit prompt said «Shoes that suit the clothes»; now what is not listed is not drawn: no footwear listed = bare feet (outfits and photos), listed footwear = exactly that.
+
 ## 0.9.21 — «Lips» is not the mouth
 Owner: a close-up of intimate anatomy came out as an open mouth («lips»). The show-me prompt now says «vulva and labia», names it an anatomical close-up with no face or mouth in the frame, and any other close-up of a body place keeps the face out.
 

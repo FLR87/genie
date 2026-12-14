@@ -621,3 +621,9 @@ test('«show me» a close-up of intimate anatomy is not read as the mouth', () =
   const sh = P.showDraft(jin, 'close-up of the silk on her shoulder', 'a sweater', false); assert(/No face and no mouth/.test(sh.prompt));
   const mo = P.showDraft(jin, 'close-up of her smile', 'a sweater', false); assert(!/No face/.test(mo.prompt) && !/NOT her mouth/.test(mo.prompt));
 });
+test('footwear is drawn only when listed: no «shoes that suit», bare feet otherwise', () => {
+  const a = P.outfitDraft(jin, 'white floral lace bodysuit, deep neckline').prompt; assert(/bare feet, no shoes/.test(a) && !/Shoes that suit/.test(a));
+  const b = P.outfitDraft(jin, 'a red dress, white high heels').prompt; assert(/exactly the listed one/.test(b) && !/bare feet/.test(b));
+  assert(!/bare feet/.test(P.outfitDraft(jin, 'jeans, a shirt, thin socks').prompt));
+  assert(/feet are bare/.test(P.photoDraft(jin, { wear: 'a red dress' }).prompt) && !/feet are bare/.test(P.photoDraft(jin, { wear: 'a red dress, ankle boots' }).prompt));
+});
