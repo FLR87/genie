@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## Tidy-up (no version change)
+Owner: make the project compact, lose nothing. `STATUS.md` is now a short map of what exists (2 KB instead of 11 KB); its old per-version «Done» list and the old known-issues list moved word for word to `docs/STATUS-HISTORY.md`. `build.js` keeps only the current `dist/genie-v<x.y.z>.html` (old ones are in git); the local `dist/` went from 13 MB to under 1 MB. Icons are already losslessly minimal. No source code changed.
+
 ## 0.9.22 — Shoes only when listed
 Owner: heels appeared on a look whose description had no shoes. The outfit prompt said «Shoes that suit the clothes»; now what is not listed is not drawn: no footwear listed = bare feet (outfits and photos), listed footwear = exactly that.
 

@@ -17,6 +17,7 @@ const full = `${build}.${n}`;
 const out = html.replace('/*AVATAR*/', () => avatar).replace('/*CORE*/', () => core).replace('/*UI*/', () => ui).replace(`BUILD = '${build}'`, `BUILD = '${full}'`);
 fs.mkdirSync(path.join(__dirname, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(__dirname, 'dist', `genie-v${build}.html`), out);
+for (const f of fs.readdirSync(path.join(__dirname, 'dist'))) if (/^genie-v[\d.]+\.html$/.test(f) && f !== `genie-v${build}.html`) fs.unlinkSync(path.join(__dirname, 'dist', f));   // only the current versioned file stays (older ones are in git)
 fs.writeFileSync(path.join(__dirname, 'dist/genie.html'), out);
 fs.mkdirSync(path.join(__dirname, 'site'), { recursive: true });
 fs.writeFileSync(path.join(__dirname, 'site/index.html'), out);
