@@ -165,8 +165,8 @@ const Pictures = (function () {
   };
   function kbase(url) { return fixUrl(url, 'http://localhost:5001').replace(/\/(v1|api|sdapi)(\/.*)?$/, ''); }
   // nude: 18+ is on (the game decides; the hard bans are checked before any prompt is made)
-  async function koboldImageGen({ url, preset, prompt, refs, seed, nude, aspect }) {
-    const P = KPIC.presets[preset] || KPIC.presets.kontext, wh = { '1:1': [640, 640], '3:2': [768, 512] }[aspect] || [KPIC.w, KPIC.h];
+  async function koboldImageGen({ url, preset, prompt, refs, seed, nude, aspect, scale }) {
+    const P = KPIC.presets[preset] || KPIC.presets.kontext, wh = scaled({ '1:1': [640, 640], '3:2': [768, 512] }[aspect] || [KPIC.w, KPIC.h], scale || 1);
     const body = { prompt, negative_prompt: KPIC.negative + (nude ? '' : ', ' + KPIC.dressed), width: wh[0], height: wh[1], steps: P.steps, cfg_scale: P.cfg, seed: seed != null ? seed : -1, sampler_name: 'default' };
     if (P.guidance != null) body.distilled_guidance = P.guidance;
     if (P.ref && refs && refs.length) body.extra_images = refs.slice(0, 4);
@@ -258,9 +258,9 @@ const Pictures = (function () {
   function comfyName(d) { return d ? (d.kind === 'qwen' ? 'Qwen Image Edit' + (d.v2511 ? ' 2511' : '') + (d.lora ? ' + Lightning' : '') + (lorasOf(d).length ? ' + 18+ LoRA' + (lorasOf(d).length > 1 ? ' x' + lorasOf(d).length : '') : '') + (d.male ? ' + male LoRA' : '') + (d.couple ? ' + couple LoRA' : '') : 'Flux Kontext') + ' · ' + d.unet : ''; }
   // the workflow in ComfyUI's API format; image: the uploaded reference's name, or none (the four variants)
   // anatomy: an explicit picture (18+ on the player's PC): the 18+ anatomy LoRA joins in, with its trigger word
-  function comfyWorkflow(d, { prompt, seed, image, images, nude, anatomy, aspect, male, solo }) {
+  function comfyWorkflow(d, { prompt, seed, image, images, nude, anatomy, aspect, male, solo, scale }) {
     const more = (images || []).slice(0, COMFY.moreRefs);   // 0.19.2: pictures 2, 3 (things to wear)
-    const wh = COMFY.sizes[aspect] || [COMFY.w, COMFY.h];
+    const wh = scaled(COMFY.sizes[aspect] || [COMFY.w, COMFY.h], scale || 1);
     const neg = COMFY.negative + (nude ? '' : ', ' + COMFY.dressed), W = wh[0], H = wh[1], sd = seed != null ? seed : Math.floor(Math.random() * 1e9);
     const g = {}, out = { save: { class_type: 'SaveImage', inputs: { images: ['dec', 0], filename_prefix: 'genie' } } };
     g.unet = { class_type: 'UnetLoaderGGUF', inputs: { unet_name: d.unet } };
@@ -345,7 +345,7 @@ const Pictures = (function () {
     return new Blob([a], { type: m[1] });
   }
   function blobData(b) { return new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); }); }
-  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect, male, solo, onQueued }) {
+  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect, male, solo, scale, onQueued }) {
     const d = await comfyDetect(url), base = cbase(url);
     const up = async src => {
       const fd = new FormData(), b = dataBlob(src);
@@ -358,7 +358,7 @@ const Pictures = (function () {
     let image = '';
     const images = [];
     if (refs && refs[0]) { image = await up(refs[0]); for (const x of refs.slice(1, 1 + COMFY.moreRefs)) images.push(await up(x)); }   // 0.19.2
-    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, comfyWorkflow(d, { prompt, seed, image, images, nude, anatomy, aspect, male, solo })), client_id: 'genie' }) });
+    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, comfyWorkflow(d, { prompt, seed, image, images, nude, anatomy, aspect, male, solo, scale })), client_id: 'genie' }) });
     if (!r.ok) {
       let msg = 'ComfyUI error ' + r.status;
       try { const j = await r.json(); if (j.error) msg += ': ' + (j.error.message || '') + (j.node_errors ? ' ' + JSON.stringify(j.node_errors).slice(0, 300) : ''); } catch (e) {}
@@ -571,6 +571,10 @@ const Pictures = (function () {
 
   // ---------- one entry point for the chosen provider ----------
   // st: { picProvider, imageModel, comfyUrl, picUrl, picPreset }; keys: { key }. opt: { prompt, refs, seed, aspect, onQueued }
+  // picture detail levels: the side of the drawn picture, so a draw takes about half the time at «low» (rounded to the 16 px the models like)
+  const RES = { high: 1, mid: 0.7, low: 0.5 };
+  const resScale = (level, series) => { const k = ['low', 'mid', 'high'], i = k.indexOf(RES[level] ? level : 'high'); return RES[k[Math.max(0, series ? i - 1 : i)]]; };
+  const scaled = (wh, k) => k >= 1 ? wh : wh.map(v => Math.max(256, Math.round(v * k / 16) * 16));
   function provider(st) {
     const p = st.picProvider || 'off';
     return {
@@ -578,8 +582,8 @@ const Pictures = (function () {
       paid: p === 'openrouter',
       async draw(opt, keys) {
         if (p === 'openrouter') return imageGen({ key: keys.key, model: st.imageModel || PIC.model, prompt: opt.prompt, refs: opt.refs, seed: opt.seed, aspect: opt.aspect });
-        if (p === 'comfy') return comfyImageGen({ url: st.comfyUrl, prompt: opt.prompt, refs: opt.refs, seed: opt.seed, aspect: opt.aspect, onQueued: opt.onQueued, nude: !!opt.nude, anatomy: !!opt.nude, male: !!opt.male, solo: opt.solo !== false });
-        if (p === 'kobold') return koboldImageGen({ url: st.picUrl || st.localUrl, preset: st.picPreset || 'kontext', prompt: opt.prompt, refs: opt.refs, seed: opt.seed, aspect: opt.aspect, nude: !!opt.nude });
+        if (p === 'comfy') return comfyImageGen({ url: st.comfyUrl, prompt: opt.prompt, refs: opt.refs, seed: opt.seed, aspect: opt.aspect, scale: opt.scale, onQueued: opt.onQueued, nude: !!opt.nude, anatomy: !!opt.nude, male: !!opt.male, solo: opt.solo !== false });
+        if (p === 'kobold') return koboldImageGen({ url: st.picUrl || st.localUrl, preset: st.picPreset || 'kontext', prompt: opt.prompt, refs: opt.refs, seed: opt.seed, aspect: opt.aspect, scale: opt.scale, nude: !!opt.nude });
         throw new Error('Pictures are off: pick a picture provider in Settings → Pictures.');
       },
     };
@@ -589,6 +593,6 @@ const Pictures = (function () {
   // does this provider keep her face when she changes clothes (takes a reference picture)?
   const takesRef = st => st.picProvider === 'openrouter' || st.picProvider === 'comfy' || (st.picProvider === 'kobold' && (KPIC.presets[st.picPreset || 'kontext'] || {}).ref !== false);
 
-  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, showDraft, showAsk, parseShow, SHOW_REQ, camera, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, explicitOk, nudity, trAsk, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
+  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, showDraft, showAsk, parseShow, SHOW_REQ, camera, RES, resScale, scaled, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, outfitKey, provider, takesRef, explicitOk, nudity, trAsk, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Pictures;

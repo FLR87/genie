@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.11.0 — picture detail levels
+- Setting «Picture detail»: High / Medium (70% of the side) / Low (50%), applied to ComfyUI and KoboldCpp sizes (rounded to 16 px). «Series of shots» option: one level lower (default yes), ready for the series feature.
+
 ## 0.10.2 — angle and pose talk in plain chat
 - «Turn around», «from behind», «bend over», «зі спини», «повернись» … now trigger the show picture (RULES tag or the reading safety net); the camera words go into the prompt.
 

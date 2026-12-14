@@ -643,3 +643,13 @@ test('plain pose and angle requests trigger a picture check', () => {
     const hit = P.SHOW_REQ.test(t); assert.strictEqual(hit, t !== 'Привіт', t);
   }
 });
+
+// ---- 0.11.0: picture detail levels ----
+test('detail levels scale the picture side, series one level lower', () => {
+  assert.strictEqual(P.resScale('high'), 1); assert.strictEqual(P.resScale('mid'), 0.7); assert.strictEqual(P.resScale('low'), 0.5);
+  assert.strictEqual(P.resScale('high', true), 0.7); assert.strictEqual(P.resScale('low', true), 0.5); assert.strictEqual(P.resScale('weird'), 1);
+  assert.deepStrictEqual(P.scaled([832, 1248], 0.5), [416, 624]); assert.deepStrictEqual(P.scaled([832, 1248], 1), [832, 1248]);
+  assert.ok(P.scaled([1024, 1024], 0.7).every(v => v % 16 === 0));
+  const wf = P.comfyWorkflow({ kind: 'qwen', unet: 'u', vae: 'v', clip: 'c' }, { prompt: 'x', seed: 1, aspect: '2:3', scale: 0.5 });
+  assert.strictEqual(wf.lat.inputs.width, 416);
+});

@@ -86,7 +86,7 @@
   async function draw(prompt, refs, seed, extra) {
     const P = Pictures.provider(U.st);
     const j = job;   // the job this picture belongs to (the queue may have moved on if it was removed)
-    const r = await P.draw({ prompt, refs, seed, aspect: (extra && extra.aspect) || '2:3', nude: !!(extra && extra.nude && Pictures.explicitOk(U.st)), male: !!(extra && extra.male), solo: !extra || extra.solo !== false, onQueued: id => { if (j) j.comfyId = id; if (extra && extra.onQueued) extra.onQueued(id); } }, keys());
+    const r = await P.draw({ prompt, refs, seed, aspect: (extra && extra.aspect) || '2:3', scale: Pictures.resScale(U.st.picRes, !!(extra && extra.series) && U.st.seriesLower !== 'no'), nude: !!(extra && extra.nude && Pictures.explicitOk(U.st)), male: !!(extra && extra.male), solo: !extra || extra.solo !== false, onQueued: id => { if (j) j.comfyId = id; if (extra && extra.onQueued) extra.onQueued(id); } }, keys());
     if (r.cost) Core.addSpend(ls, r.cost, 'picture'); else if (P.paid) Core.addSpend(ls, 0.02, 'picture');
     return r;
   }
@@ -310,6 +310,8 @@
       <label class="f">She sends selfies on her own</label><select id="ps-self">${['off', 'rare', 'sometimes'].map(v => `<option value="${v}" ${(st.autoSelfie || 'off') === v ? 'selected' : ''}>${{ off: 'Off', rare: 'Rarely', sometimes: 'Sometimes' }[v]}</option>`).join('')}</select>
       <label class="f">At most per day</label><input id="ps-selfday" type="number" min="1" max="20" value="${esc(st.selfiesPerDay || 3)}"><p class="hint">Never two within 20 minutes. Each costs a picture (counted in the spend).</p>
       <label class="f">When I ask her to show something</label><select id="ps-show">${[['auto', 'She shows it: a close-up, or a pose that demonstrates it'], ['off', 'Only words, no picture']].map(([v, l]) => `<option value="${v}" ${(st.showPics || 'auto') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <label class="f">Picture detail (speed)</label><select id="ps-res">${[['high', 'High: full size, slowest'], ['mid', 'Medium: about 70% of the side, faster'], ['low', 'Low: about half the side, fastest']].map(([v, t]) => `<option value="${v}"${(st.picRes || 'high') === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <label class="f">Series of shots</label><select id="ps-serlow">${[['yes', 'One detail level lower, so a series draws quickly'], ['no', 'Same detail as single pictures']].map(([v, t]) => `<option value="${v}"${(st.seriesLower || 'yes') === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
       <label class="f">Her own initiative with clothes</label><select id="ps-init">${[['sometimes', 'Now and then she changes (or undresses, with 18+) on her own'], ['off', 'Only when I ask']].map(([v, l]) => `<option value="${v}" ${(st.outfitInitiative || 'sometimes') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <label class="f">When she changes clothes in the chat</label><select id="ps-outfit">${[['ask', 'Ask me (a button appears)'], ['auto', 'Draw by itself (only on your PC; with OpenRouter it still asks)'], ['off', 'Do nothing']].map(([v, l]) => `<option value="${v}" ${(st.outfitPics || 'ask') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <h3>Your appearance (for photos of the two of you)</h3>
@@ -318,7 +320,7 @@
       <label class="f">Model that reads pictures you show her (OpenRouter; empty = ${esc(Pictures.EYES.model)})</label><input id="ps-eyes" value="${esc(st.eyesModel || '')}">
       <div class="msgline" id="say">${esc(msg || '')}</div><div class="btns"><button class="pri" id="ps-save">Save</button></div>`);
     $('x').onclick = U.closeSheet;
-    const read = () => ({ picProvider: $('ps-prov').value, imageModel: $('ps-model').value.trim() || Pictures.PIC.model, comfyUrl: $('ps-curl').value.trim() || 'http://127.0.0.1:8188', picUrl: $('ps-purl').value.trim(), picPreset: $('ps-pset').value, autoSelfie: $('ps-self').value, selfiesPerDay: Math.min(20, Math.max(1, Number($('ps-selfday').value) || 3)), outfitPics: $('ps-outfit').value, outfitInitiative: $('ps-init').value, showPics: $('ps-show').value, userSex: $('ps-usex').value, userLooks: $('ps-ulooks').value.trim().slice(0, 400), eyesModel: $('ps-eyes').value.trim() });
+    const read = () => ({ picProvider: $('ps-prov').value, imageModel: $('ps-model').value.trim() || Pictures.PIC.model, comfyUrl: $('ps-curl').value.trim() || 'http://127.0.0.1:8188', picUrl: $('ps-purl').value.trim(), picPreset: $('ps-pset').value, autoSelfie: $('ps-self').value, selfiesPerDay: Math.min(20, Math.max(1, Number($('ps-selfday').value) || 3)), outfitPics: $('ps-outfit').value, outfitInitiative: $('ps-init').value, showPics: $('ps-show').value, picRes: $('ps-res').value, seriesLower: $('ps-serlow').value, userSex: $('ps-usex').value, userLooks: $('ps-ulooks').value.trim().slice(0, 400), eyesModel: $('ps-eyes').value.trim() });
     $('ps-prov').onchange = () => { const v = $('ps-prov').value; $('ps-or').hidden = v !== 'openrouter'; $('ps-cf').hidden = v !== 'comfy'; $('ps-kb').hidden = v !== 'kobold'; };
     $('ps-save').onclick = () => { Object.assign(U.st, read()); U.saveSettings(); say('Saved.'); };
     $('ps-inst').onclick = () => window.open(Pictures.COMFY.installer, '_blank');
