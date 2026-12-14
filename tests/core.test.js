@@ -636,3 +636,10 @@ test('camera words are spelled out in a show picture', () => {
   assert.ok(/high angle/i.test(e.prompt) && /extreme close-up/i.test(e.prompt));
   assert.strictEqual(P.camera('she smiles'), '');
 });
+
+// ---- 0.10.2: camera/pose talk in plain chat ----
+test('plain pose and angle requests trigger a picture check', () => {
+  for (const t of ['Повернись спиною', 'розвернись боком', 'Нагнись трохи', 'покрутись', 'Turn around', 'bend over for me', 'хочу бачити зверху', 'Зроби це збоку', 'Привіт, як справи?'.replace(/.*/, 'Привіт')]) {
+    const hit = P.SHOW_REQ.test(t); assert.strictEqual(hit, t !== 'Привіт', t);
+  }
+});

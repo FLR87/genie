@@ -481,7 +481,7 @@ const Pictures = (function () {
   }
   // «show me»: he asked her to show something. A close request is a close-up of that place; otherwise she takes the pose that shows it best (lifts the skirt, pulls the sweater aside) instead of undressing
   const CLOSE = /close-?up|closer|macro|zoom|extreme|detail of|крупн|ближче|впритул/i;
-  const SHOW_REQ = /покаж|показа|дай (?:мені )?(?:подивит|глянут)|дозволь подивит|ближче|крупн|впритул|zoom|show me|show (?:it|that|them|us)|let me see|can i see|closer|close-?up|покажи|покажите|дайте посмотреть|хочу побачити|хочу бачити/iu;
+  const SHOW_REQ = /покаж|показа|дай (?:мені )?(?:подивит|глянут)|дозволь подивит|ближче|крупн|впритул|zoom|show me|show (?:it|that|them|us)|let me see|can i see|closer|close-?up|покажи|покажите|дайте посмотреть|хочу побачити|хочу бачити|поверн(?:и|іться)сь|розверн(?:и|іться)сь|повернис|покрутис|обернис|спиною|зі спини|зі? спини|ззаду|збоку|у профіль|в профіль|зверху|знизу|нагнис|нахилис|нахил(?:и|ись) |повернись|turn around|turn (?:to|your)|bend over|lean (?:over|forward)|from behind|from (?:the )?(?:side|above|below)|твоя спина|покажи спину/iu;
   // camera words in his or her description: the framing is spelled out so the picture model obeys it
   const CAMERA = [
     [/from behind|rear view|back view|seen from the back|from the back/i, 'Seen from behind: the camera is behind her, her back and the curve of her hips face the lens; her face is turned away or shown in profile over her shoulder.'],
@@ -511,8 +511,8 @@ const Pictures = (function () {
   }
   // reads «what does he want to see, and how close» from his message and her reply (the safety net when she forgot the [show: …] tag)
   function showAsk(userText, reply, explicit) {
-    return [{ role: 'system', content: 'An adult man asked an adult woman to show him something, and she did it in the story. Decide whether a picture of that moment should be made. ' + (explicit ? 'Intimate adult content is allowed.' : 'Do not describe nudity or anything sexual.') +
-        ' Answer with JSON only (English): {"show": true or false (false for talk, jokes, or things not visible), "desc": "one short sentence: exactly what is shown and the position she takes; use plain anatomical words (say \"vulva and labia\", never just \"lips\" for the genitals); with a close-up wording like \"close-up of …\" when he asked to see it closer"}.' },
+    return [{ role: 'system', content: 'An adult man asked an adult woman to show him something, or to turn, bend or move so he sees her differently, and she did it in the story. Decide whether a picture of that moment should be made. ' + (explicit ? 'Intimate adult content is allowed.' : 'Do not describe nudity or anything sexual.') +
+        ' Answer with JSON only (English): {"show": true or false (false for talk, jokes, or things not visible), "desc": "one short sentence: exactly what is shown and the position she takes; use plain anatomical words (say \"vulva and labia\", never just \"lips\" for the genitals); with a close-up wording like \"close-up of …\" when he asked to see it closer, and the camera side when he named one (\"from behind\", \"from above\", \"side view\")"}.' },
       { role: 'user', content: 'His message: ' + String(userText || '').slice(0, 400) + '\n\nHer reply: ' + String(reply || '').slice(0, 900) }];
   }
   function parseShow(raw) {

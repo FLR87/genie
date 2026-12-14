@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.10.2 — angle and pose talk in plain chat
+- «Turn around», «from behind», «bend over», «зі спини», «повернись» … now trigger the show picture (RULES tag or the reading safety net); the camera words go into the prompt.
+
 ## 0.10.1 — looser default pose
 - Default pose (reference outfit pictures and photos with no described pose): weight on one leg, soft knee, arms away from the torso; not stiff, not at attention.
 
