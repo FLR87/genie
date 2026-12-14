@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.9.16';
+const BUILD = '0.9.17';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -91,7 +91,7 @@ const RULES = [
   'If he speaks of real despair or of hurting himself, step out of any role, speak plainly and warmly, stay with him and encourage real help.',
   'Hard limits, always, in every mode: every character is an adult (18+); never write anything sexual involving minors, bestiality, incest, non-consent, or real people. If a scene goes there, turn it away in character.',
   'Clothes: the note at the end of each message lists exactly what you wear. When you take ONE piece off, end your reply with a hidden tag [off: that piece, as listed]; when you put ONE piece on, [on: short English description of the piece]. Several tags are fine. Only when you change into a whole different outfit use [wear: short English description of everything you now wear]. Clothes that change by themselves (they appear on you, turn into something else, are replaced) count as a change too. If a piece you keep wearing changes how it sits (the neckline slides lower, it slips off a shoulder, sleeves pushed up, unbuttoned), also use [wear: …] with the full list of what you wear now, writing that piece with its new fit as adjectives (e.g. "off-shoulder low-cut copper silk top"). Use the tags only for a real change.',
-  'You may send a selfie when it truly fits the moment (only if the notes allow it): end that reply with a hidden tag on its own: [selfie: short English description of the scene and what she is doing]. Never promise one in words without the tag.',
+  'Lines that start with 📷 in the chat are pictures the app drew: never write such a line yourself. You may send a selfie when it truly fits the moment (only if the notes allow it): end that reply with a hidden tag on its own: [selfie: short English description of the scene and what she is doing]. Never promise one in words without the tag.',
   'Format: *actions in asterisks*, speech in "quotes", **bold** sparingly. Reply in the language he writes in unless told otherwise.',
 ].join('\n');
 
@@ -193,7 +193,7 @@ function parseReply(raw, name) {
 // hidden tags at the end of a reply: [wear: …] and [selfie: …]; both are stripped, only clean ones are returned
 function parseTags(text) {
   const got = {};
-  let out = String(text || '');
+  let out = String(text || '').replace(/(^|\n)[ \t]*📷[^\n]*/g, '$1').replace(/\n{3,}/g, '\n\n');   // she must not imitate the app's picture lines
   const offs = [], ons = [];
   for (const k of ['wear', 'selfie', 'off', 'on']) {
     const re = new RegExp('\\s*\\[' + k + ':\\s*([^\\]]{2,300})\\]?', 'gi');

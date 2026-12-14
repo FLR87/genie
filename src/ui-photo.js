@@ -118,7 +118,7 @@
   // ---------- her own selfie ----------
   U.onSelfie = async scene => {
     const st = U.st, c = U.card();
-    if (PS().busy() || !Pictures.selfieAllowed(ls, st) || PS().check(true) || !PS().refOf(c)) return;
+    if (!Pictures.selfieAllowed(ls, st) || PS().check(true) || !PS().refOf(c)) return;
     scene = (await U.toEnglish([scene]))[0];
     const d = Pictures.selfieDraft(c, scene, PS().wearNow() || c.appearance, Pictures.explicitOk(st)); if (!d.ok) return;
     Pictures.selfieNote(ls);

@@ -587,3 +587,6 @@ test('tags written without brackets as the last lines are read and hidden', () =
   const q = C.parseTags('Привіт.\n*off: shoes*\n(on: white socks)'); assert.deepStrictEqual([q.off, q.on, q.text], [['shoes'], ['white socks'], 'Привіт.']);
   assert.strictEqual(C.parseTags('Вона каже: wear: це слово посеред речення.').text.includes('wear:'), true);
 });
+test('she cannot imitate the app\'s 📷 picture lines: they are cut from her reply', () => {
+  const r = C.parseTags('"Я готова."\n\n📷 Вони вдвох у тиші кімнати.\n\n📷 Його слова ще звучать.'); assert(!/📷/.test(r.text) && /готова/.test(r.text));
+});

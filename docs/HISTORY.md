@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.17 — Selfie waits in the queue; no 📷 lines from her
+Owner: an auto-selfie started with no place in the chat. A selfie asked while another picture is drawing used to be dropped silently; now it gets its chat placeholder and waits in the queue. Her own «📷 …» lines (copied from earlier picture messages) are cut from replies, and the rules forbid them.
+
 ## 0.9.16 — Tags without brackets
 Owner screenshot: «wear: …» was printed in the chat as plain text. Tags written without square brackets as the last lines are now read and hidden too.
 
