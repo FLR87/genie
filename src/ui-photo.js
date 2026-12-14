@@ -185,7 +185,7 @@
     const fr = serFrames(m), p = m.pending, n = pend ? p.frames.length : fr.length, i = Math.min(serIdx.get(m.id) || 0, Math.max(0, fr.length - 1)), f = fr[i];
     const box = 'width:100%;aspect-ratio:2/3;max-height:420px;object-fit:contain;background:#00000033;border-radius:10px;display:flex;align-items:center;justify-content:center;text-align:center;';
     const view = f ? `<img class="pimg" data-zoom="${f.id}" src="${f.src}" alt="" style="${box}">` : `<div style="${box}"><div>📷 ${esc((p && p.step) || (m.pending ? 'Drawing…' : '(the pictures are not on this device)'))}</div></div>`;
-    const bar = fr.length ? `<div class="btns" style="margin:4px 0 0;gap:4px;align-items:center"><button data-sv="prev">‹</button><button data-sv="play">${serTimer && serIdx.get('play') === m.id ? '⏸' : '▶'}</button><button data-sv="next">›</button><span class="sw" data-sc>${i + 1}/${n}</span></div><div class="hint" data-scap>${esc(f.caption || '')}</div>` : '';
+    const bar = fr.length ? `<div class="btns" style="margin:4px 0 0;gap:4px;align-items:center"><button data-sv="prev">‹</button><button data-sv="play">${serTimer && serIdx.get('play') === m.id ? '⏸' : '▶'}</button><button data-sv="next">›</button><span class="sw" data-sc>${i + 1}/${n}</span></div>` : '';
     const st2 = pend ? `<div class="hint">📷 ${esc(p.step || 'Drawing…')} (${fr.length}/${n} ready)</div><div class="btns"><button data-a="pcancel" data-id="${m.id}">Cancel</button></div>` : '';
     return `<div data-sid="${m.id}">${view}${bar}${st2}</div>`;
   }
@@ -194,7 +194,6 @@
     const i = (((serIdx.get(m.id) || 0) + d) % fr.length + fr.length) % fr.length; serIdx.set(m.id, i);
     const im = box.querySelector('img.pimg'); if (im) { im.src = fr[i].src; im.dataset.zoom = fr[i].id; }
     const sc = box.querySelector('[data-sc]'); if (sc) sc.textContent = (i + 1) + '/' + (m.pending ? m.pending.frames.length : fr.length);
-    const cp = box.querySelector('[data-scap]'); if (cp) cp.textContent = fr[i].caption || '';
   }
   function serStop() { if (serTimer) clearInterval(serTimer); serTimer = null; serIdx.delete('play'); document.querySelectorAll('[data-sv="play"]').forEach(b => b.textContent = '▶'); }
   document.addEventListener('click', e => {

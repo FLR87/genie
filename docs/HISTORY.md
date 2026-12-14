@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.11.2 — series: no frame-by-frame text
+- When he asks for a series, the prompt tail asks for ONE flowing passage (no «first shot / second shot» list); the frames are only in the viewer. The viewer no longer shows English step captions.
+
 ## 0.11.1 — series of shots
 - He asks for a series («серія», «3 кадри», «step by step»): one reading call plans 2–6 steps (pose, camera side, her full outfit per step), the frames are drawn one after another (one detail level lower by default) into ONE chat message: a framed viewer with ‹ ›, ▶/⏸ (1 s per shot) and a caption. Ready frames can be browsed while the rest draw; cancel, retry (continues where it stopped), delete (removes all frames).
 - Same safety as «show me»: explicit steps only with 18+ and a local provider. Her outfit state is NOT rewritten by the series itself (her own [wear:] tags do that).

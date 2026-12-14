@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.11.1';
+const BUILD = '0.11.2';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -149,11 +149,13 @@ function wardrobeLine(w, st) {
     out.push('Now and then, when it truly fits the moment, you may change clothes on your own, or offer to, in your own words' + (st.adult ? '; in an intimate moment you may also take a piece off, one piece at a time, as the scene calls for' : '') + '. Never in every message.');
   return out.join('\n');
 }
+const SERIES_WORDS = /сері[яюї]|кадр|покроков|по кроках|крок за кроком|послідовн|series|step[- ]by[- ]step|sequence|several (?:shots|photos)/iu;
 function tailText(c, st, msgs, now, memText, wear, wardrobe) {
   const d = now ? new Date(now) : new Date();
   const lines = [memText || '', wear ? `Right now you are wearing exactly: ${String(wear).slice(0, 400)}. Nothing else; stay consistent with it until you change clothes.` : '', wardrobe || '', MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, (LENGTHS[st.length] || LENGTHS.auto).line,
     st.adult ? 'Adult content (18+): ON. Explicit content between adults is allowed in Companion, Roleplay and Story when the moment calls for it. The hard limits still hold.'
       : 'Adult content (18+): OFF. Keep it tender; let intimacy fade to black. Nothing explicit.',
+    (st.showPics || 'auto') !== 'off' && SERIES_WORDS.test(textOf((msgs || []).filter(m => m.role === 'user').slice(-1)[0] || {})) ? 'He asked for a series of pictures: the app draws the frames from your reply. Write ONE flowing passage of what she does and says (3 to 5 sentences). Do not number, label or list the frames, and never write "first shot", "frame 1" and so on.' : '',
     st.autoSelfie && st.autoSelfie !== 'off' ? `Selfies: allowed, ${st.autoSelfie === 'sometimes' ? 'now and then' : 'rarely'}, only when it truly fits.` : 'Selfies: not allowed now; do not use [selfie:].',
     (l => l ? `Reply in ${l}${LANG_PURE[l] || ''}` : '')(REPLY_LANG[st.replyLang] || (st.replyLang === 'auto' || !st.replyLang ? userLang(msgs) : '')),
     `Now: ${d.toDateString()}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}.`];

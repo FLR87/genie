@@ -665,3 +665,12 @@ test('series: request, count, plan parsing, per-frame draft', () => {
   const bare = P.seriesDraft(jin, { desc: 'stands', wear: 'naked' }, '', false); assert.strictEqual(bare.ok, false);
   const ex = P.seriesDraft(jin, { desc: 'stands', wear: 'naked' }, '', true); assert.ok(ex.ok && ex.nude);
 });
+
+// ---- 0.11.2: a series request keeps the frames out of the reply text ----
+test('tail asks for one passage when he wants a series', () => {
+  const mk = t => [{ id: '1', role: 'user', versions: [t], v: 0, t: 1 }];
+  const on = C.tailText(jin, { mode: 'story', length: 'auto', showPics: 'auto' }, mk('зроби серію з 4 кадрів'), Date.now(), '', '', '');
+  assert.ok(/ONE flowing passage/.test(on));
+  assert.ok(!/ONE flowing passage/.test(C.tailText(jin, { mode: 'story', length: 'auto', showPics: 'auto' }, mk('привіт'), Date.now(), '', '', '')));
+  assert.ok(!/ONE flowing passage/.test(C.tailText(jin, { mode: 'story', length: 'auto', showPics: 'off' }, mk('серія кадрів'), Date.now(), '', '', '')));
+});
