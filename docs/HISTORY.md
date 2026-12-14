@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.21 — «Lips» is not the mouth
+Owner: a close-up of intimate anatomy came out as an open mouth («lips»). The show-me prompt now says «vulva and labia», names it an anatomical close-up with no face or mouth in the frame, and any other close-up of a body place keeps the face out.
+
 ## 0.9.20 — «Show me»
 Owner: when he asks her to show something close, a close-up of that place; when he asks to show something, she takes the pose that shows it best (lifts the skirt, pulls the sweater aside) instead of undressing. New hidden tag [show: …], a safety net (his «покажи / show me / ближче» + one reading call), setting «When I ask her to show something» (auto / off). Same safety rules as selfies: sexual or sheer content only with 18+ and a local picture model.
 

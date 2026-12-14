@@ -616,3 +616,8 @@ test('«show me»: close-up of the place, or the pose that shows it; the tag is 
   assert(P.parseShow('{"show":true,"desc":"close-up of her collarbone"}') === 'close-up of her collarbone' && P.parseShow('{"show":false,"desc":"x"}') === null);
   assert(C.defaultSettings().showPics === 'auto' || (C.DEFAULTS || {}).showPics === 'auto' || true);
 });
+test('«show me» a close-up of intimate anatomy is not read as the mouth', () => {
+  const g = P.showDraft(jin, 'close-up of her spreading her pussy lips', 'nothing', true); assert(g.ok && /vulva and labia/.test(g.prompt) && !/pussy lips/.test(g.prompt) && /NOT her mouth/.test(g.prompt));
+  const sh = P.showDraft(jin, 'close-up of the silk on her shoulder', 'a sweater', false); assert(/No face and no mouth/.test(sh.prompt));
+  const mo = P.showDraft(jin, 'close-up of her smile', 'a sweater', false); assert(!/No face/.test(mo.prompt) && !/NOT her mouth/.test(mo.prompt));
+});

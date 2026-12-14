@@ -483,9 +483,13 @@ const Pictures = (function () {
   function showDraft(c, desc, wear, explicit) {
     desc = String(desc || '').replace(/\s+/g, ' ').trim().slice(0, 300);
     if (!desc || unsafe(desc) || (!explicit && (sexual(desc) || SHEER.test(desc)))) return { ok: false, why: 'blocked' };
+    // «lips» alone is read as the mouth by the picture model: name the anatomy plainly, and keep the face out of a close-up of another place
+    desc = desc.replace(/\b(pussy|vaginal|genital|intimate|private|inner|outer|lower|sex)\s+lips\b/gi, 'vulva and labia');
+    const genital = /\b(vulva|vagina|vaginal|labia|pussy|clitoris|genitals?|crotch)\b/i.test(desc), faceWord = /\b(face|mouth|tongue|teeth|eyes?|smile|cheeks?|nose)\b|\blips\b/i.test(desc);
+    const noFace = genital ? ' This is an anatomical close-up of her vulva between her thighs, NOT her mouth and NOT her face: no face, no mouth, no lips of the mouth anywhere in the frame.' : !faceWord ? ' No face and no mouth in the frame.' : '';
     const close = CLOSE.test(desc), wantNude = !!explicit && (sexual(desc) || SHEER.test(desc));
     const d = photoDraft(c, { aspect: close ? '1:1' : '2:3', wear, explicit: !!explicit, nude: wantNude, close,
-      pose: close ? `An extreme close-up photo, the camera very close, the frame filled with exactly this: ${desc}. Nothing else is in the frame.`
+      pose: close ? `An extreme close-up photo, the camera very close, the frame filled with exactly this: ${desc}. Nothing else is in the frame.${noFace}`
         : `She takes the pose that shows this best: ${desc}. She keeps her clothes on and shows by lifting, pulling aside or opening them, unless the description says she takes them off.`,
       setting: 'the same place as in the chat' });
     return d;
@@ -493,7 +497,7 @@ const Pictures = (function () {
   // reads «what does he want to see, and how close» from his message and her reply (the safety net when she forgot the [show: …] tag)
   function showAsk(userText, reply, explicit) {
     return [{ role: 'system', content: 'An adult man asked an adult woman to show him something, and she did it in the story. Decide whether a picture of that moment should be made. ' + (explicit ? 'Intimate adult content is allowed.' : 'Do not describe nudity or anything sexual.') +
-        ' Answer with JSON only (English): {"show": true or false (false for talk, jokes, or things not visible), "desc": "one short sentence: exactly what is shown and the position she takes, with a close-up wording like \"close-up of …\" when he asked to see it closer"}.' },
+        ' Answer with JSON only (English): {"show": true or false (false for talk, jokes, or things not visible), "desc": "one short sentence: exactly what is shown and the position she takes; use plain anatomical words (say \"vulva and labia\", never just \"lips\" for the genitals); with a close-up wording like \"close-up of …\" when he asked to see it closer"}.' },
       { role: 'user', content: 'His message: ' + String(userText || '').slice(0, 400) + '\n\nHer reply: ' + String(reply || '').slice(0, 900) }];
   }
   function parseShow(raw) {
