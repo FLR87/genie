@@ -407,7 +407,7 @@ const Pictures = (function () {
     o = o || {}; const pair = !!o.pair, explicit = !!o.explicit, name = (c && c.name) || 'the companion', when = o.when || '';
     return [{ role: 'system', content: `You compose a candid photo of a moment between ${name} and the person she talks to, and write its caption. ${name} is an adult woman; the other person is an adult. ` +
         'Use ONLY the facts given and the recent lines: do not add people, things, places or events. Answer with JSON only: ' +
-        `{"pose": one English sentence (at most 35 words) about ${pair ? `how ${name} and he are placed together` : `${name}'s pose`}, the expression, what the hands do; ${explicit ? 'an intimate, sensual pose between adults is welcome, in plain words' : 'never mention clothes or nudity'}, ` +
+        `{"pose": one or two English sentences (at most 70 words) that reproduce the CURRENT arrangement exactly as the last lines describe it: ${pair ? `who is where (standing, sitting, lying, on top, behind, beside), how ${name} and he touch, whose hands are where, who faces whom` : `${name}'s position and what she is doing`}, the expression and where each of them looks (say "looking at the camera" only when nothing else is described); if the lines describe no positions, a natural pose that fits the mood; ${explicit ? 'an intimate, sensual pose between adults is welcome, in plain words' : 'never mention clothes or nudity'}, ` +
         '"setting": one short English phrase: where it is and the light (for example "a cosy room, warm lamp light, evening"), ' +
         `"caption": one or two short sentences in ${o.lang || 'the language of the chat'}, like a caption under a photo in a shared album: third person, warm and plain}.` },
       { role: 'user', content: `${when ? 'Time: ' + when + '.\n' : ''}${pair ? 'In the photo: her and him together.' : 'In the photo: only her.'}\n\nThe last lines of the chat:\n${lines}` }];
@@ -415,7 +415,7 @@ const Pictures = (function () {
   function parsePhoto(raw, explicit) {
     const m = String(raw || '').match(/\{[\s\S]*\}/); if (!m) return null;
     try {
-      const j = JSON.parse(m[0]), r = { pose: cleanOne(j.pose, 260), setting: cleanOne(j.setting, 120), caption: cleanOne(j.caption, 300) };
+      const j = JSON.parse(m[0]), r = { pose: cleanOne(j.pose, 420), setting: cleanOne(j.setting, 120), caption: cleanOne(j.caption, 300) };
       for (const k of Object.keys(r)) if (r[k] && unsafe(r[k])) r[k] = '';
       if (!explicit) { if (r.pose && sexual(r.pose)) r.pose = '';   // a pose never undresses her unless explicit pictures are allowed
         if (r.setting && sexual(r.setting)) r.setting = ''; }
@@ -467,14 +467,14 @@ const Pictures = (function () {
       if (looks && (unsafe(looks) || (!ex && sexual(looks)))) return { ok: false, why: 'Your appearance contains content that is not allowed.' };
       const sx = o.userSex === 'woman' ? 'woman' : 'man';
       const bareBoth = ex && (!!nud || !!o.nude);   // ported from SpaceDream: the partner's anatomy is named too, so the picture does not mix the two
-      capt = ` With her is an adult ${sx}${looks ? ': ' + looks : sx === 'man' ? ' with short dark hair' : ' with shoulder-length dark hair'}, close to her, both looking at the camera.` +
+      capt = ` With her is an adult ${sx}${looks ? ': ' + looks : sx === 'man' ? ' with short dark hair' : ' with shoulder-length dark hair'}, close to her${o.pose ? '' : ', both looking at the camera'}.` +
         (bareBoth ? ` The ${sx} is naked too, with natural anatomically correct ${sx === 'man' ? 'male genitals (penis), no vagina' : 'female genitals (vagina)'}.` : '');
     }
     const pose = o.pose || `A relaxed natural pose, a warm slight smile, ${o.pair ? 'the two of them close together, looking at the camera' : 'looking at the camera'}.`;
     const setting = o.setting || `a cosy place, ${dayLight(Number.isFinite(o.hour) ? o.hour : 19)}`;
     const bare = ex && (!!nud || !!o.nude);
     return { ok: true, nude: bare, male: bare && !!o.pair, solo: !o.pair, prompt: `The same adult woman as in the reference image (${age} years old): keep exactly her face, hair, skin, body and proportions. ${nud === 'naked' || (ex && o.nude) ? 'She is naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina).' : 'She wears: ' + what + (nud ? ' (' + nud + ')' : '') + '.'}${capt} ` +
-      `Pose: ${pose} ${PHOTO_SIZES[o.aspect] || PHOTO_SIZES['2:3']}. Setting: ${setting}. ` + (o.pair ? '' : 'Only she is in the photo, alone; no other person anywhere in the frame. ') +
+      `Pose: ${pose}${o.pose && o.pair ? ' Reproduce exactly this arrangement of the two bodies.' : ''} ${PHOTO_SIZES[o.aspect] || PHOTO_SIZES['2:3']}. Setting: ${setting}. ` + (o.pair ? '' : 'Only she is in the photo, alone; no other person anywhere in the frame. ') +
       'Candid realistic photo, sharp detailed face with clear natural eyes, natural skin texture, no text, no watermark.' };
   }
   // her own selfie: a scene she chose (English, from the hidden tag)

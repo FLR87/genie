@@ -5,7 +5,7 @@
   const say = (t, bad) => U.say(t, bad);
   const keys = () => ({ key: U.getKey() });
   const strip = t => String(t || '').replace(/\s*\[(?:wear|selfie):[^\]]*\]?/gi, '').replace(/\s+/g, ' ').trim();
-  const lines = () => U.msgs.filter(m => !m.pic || m.role === 'user').slice(-4).map(m => `${m.role === 'user' ? 'Him' : U.card().name}: ${strip(Core.textOf(m)).slice(0, 200)}`).join('\n');
+  const lines = () => U.msgs.filter(m => !m.pic || m.role === 'user').slice(-6).map(m => `${m.role === 'user' ? 'Him' : U.card().name}: ${strip(Core.textOf(m)).slice(-600)}`).join('\n');
 
   // pictures inside chat messages
   U.picHTML = m => { const p = PS() && PS().get(m.pic); return p ? `<img class="pimg" data-zoom="${p.id}" src="${p.thumb || p.src}" alt="">` : '<div class="hint">(the picture is not on this device)</div>'; };
@@ -72,7 +72,7 @@
           if (!p.prompt) {   // a photo of the moment: one short call for the pose, then the draft
             p.step = 'Thinking of the pose…'; persist(m);
             let ask = { pose: '', setting: '', caption: '' };
-            try { const q = await llm().complete(Pictures.photoAsk(c, lines(), { pair: p.pair, explicit: p.ex, lang: Core.REPLY_LANG[s.replyLang] || '', when: new Date().toString().slice(0, 21) }), { maxTokens: 260, temperature: 0.8 });
+            try { const q = await llm().complete(Pictures.photoAsk(c, lines(), { pair: p.pair, explicit: p.ex, lang: Core.REPLY_LANG[s.replyLang] || '', when: new Date().toString().slice(0, 21) }), { maxTokens: 420, temperature: 0.7 });
               Core.addSpend(ls, q.cost, 'picture'); ask = Pictures.parsePhoto(q.text, p.ex) || ask; } catch (e) { /* defaults */ }
             const d = Pictures.photoDraft(c, { aspect: p.aspect, pair: p.pair, explicit: p.ex, pose: ask.pose, setting: ask.setting, wear: PS().wearNow() || c.appearance, hour: new Date().getHours(), userSex: s.userSex, userLooks: s.userLooks });
             if (!d.ok) throw new Error(d.why);

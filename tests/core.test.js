@@ -598,3 +598,10 @@ test('explicit pictures name the anatomy of both bodies (ported from SpaceDream)
   assert(!/genitals/.test(P.photoDraft(jin, { wear: 'a red dress', explicit: true, pair: true }).prompt));
   assert(/female genitals \(vagina\)/.test(P.outfitDraft(jin, 'nothing, completely naked', { explicit: true }).prompt));
 });
+test('photo of the moment reproduces the described arrangement of the bodies', () => {
+  const a = P.photoAsk(jin, 'Him: x\nJin: y', { pair: true, explicit: true })[0].content; assert(/CURRENT arrangement/.test(a) && /who faces whom/.test(a) && /at most 70 words/.test(a));
+  const d = P.photoDraft(jin, { wear: 'a red dress', pair: true, pose: 'She lies on her back, he kneels over her, they look at each other.' });
+  assert(d.ok && /Reproduce exactly this arrangement/.test(d.prompt) && !/both looking at the camera/.test(d.prompt));
+  assert(/both looking at the camera/.test(P.photoDraft(jin, { wear: 'a red dress', pair: true }).prompt));
+  assert(P.parsePhoto('{"pose":"' + 'a'.repeat(400) + '","setting":"s","caption":"c"}', true).pose.length === 400);
+});

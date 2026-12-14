@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.9.19 — The photo repeats the described positions
+Owner: if the chat describes how the bodies are placed, the photo should reproduce it. The pose call now reads the last 6 lines (600 chars each), asks for the exact current arrangement (who is where, touch, hands, gazes; up to 70 words), and a pair photo no longer forces «both looking at the camera» when a pose is given.
+
 ## 0.9.18 — Anatomy named for both bodies
 Owner: in an explicit pair photo the man came out with a vagina. SpaceDream names the anatomy of both bodies in the prompt (LoRA settings were already ported, the words were not). Ported: she gets «natural anatomically correct female genitals (vagina)», the partner «male genitals (penis), no vagina» (or female for a woman).
 
