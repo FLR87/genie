@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.10.1 — looser default pose
+- Default pose (reference outfit pictures and photos with no described pose): weight on one leg, soft knee, arms away from the torso; not stiff, not at attention.
+
 ## 0.10.0 — control the picture with words
 - Camera words (from behind, from above/below, side view, over the shoulder, POV, mirror, full body, waist up) in a «show» description are spelled out in the prompt (`Pictures.camera`).
 - Under every finished selfie/«show» picture: 🔍 Closer, 🎥 Angle (9 choices), ✏️ Words (his own words, any language; works even when auto «show» is off), 🔄 Again (same prompt, new draw). Photos of the moment get ✏️ and 🔄. Picture records now keep `prompt/nude/male/solo` for this.

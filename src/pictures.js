@@ -6,7 +6,7 @@ const Pictures = (function () {
 
   // ---------- prompts ----------
   const PIC = { model: 'bytedance-seed/seedream-5-0-flash', resolution: '1K', aspect: '2:3', variants: 4, colors: { black: 'black', white: 'white', red: 'red', blue: 'light-blue' } };
-  const PIC_POSE = 'She stands upright on both straight legs, feet slightly apart, relaxed and at ease: one hip slightly out, one hand resting lightly on her hip, the other arm hanging loosely, calm slight smile, looking at the camera. ';
+  const PIC_POSE = 'She stands in a loose, easy pose, not stiff and not at attention: her weight on one leg, the other knee soft, one hip slightly out, one hand resting lightly on her hip or in her hair, the other arm relaxed away from her body, so that nothing hides her torso; a calm slight smile, looking at the camera. ';
   const PIC_CAM = 'Full-length studio portrait taken from about five metres away with a telephoto lens, the camera level with her eyes, straight-on; her whole body in natural proportions, legs long. ';
   const PIC_FACE = 'Fresh, natural, well-rested face. ';
   const ageLook = age => { const d = Math.floor(age / 10) * 10, r = age - d, dec = ['', '', 'twenties', 'thirties', 'forties', 'fifties', 'sixties', 'seventies'][Math.min(7, d / 10)] || 'later years';
@@ -472,7 +472,7 @@ const Pictures = (function () {
       capt = ` With her is an adult ${sx}${looks ? ': ' + looks : sx === 'man' ? ' with short dark hair' : ' with shoulder-length dark hair'}, close to her${o.pose ? '' : ', both looking at the camera'}.` +
         (bareBoth ? ` The ${sx} is naked too, with natural anatomically correct ${sx === 'man' ? 'male genitals (penis), no vagina' : 'female genitals (vagina)'}.` : '');
     }
-    const pose = o.pose || `A relaxed natural pose, a warm slight smile, ${o.pair ? 'the two of them close together, looking at the camera' : 'looking at the camera'}.`;
+    const pose = o.pose || `A loose, easy, open pose, not stiff and not at attention: her weight on one leg, a soft curve of the hip, relaxed arms held away from her body so they do not cover her torso, a warm slight smile, ${o.pair ? 'the two of them close together, looking at the camera' : 'looking at the camera'}.`;
     const setting = o.setting || `a cosy place, ${dayLight(Number.isFinite(o.hour) ? o.hour : 19)}`;
     const bare = ex && (!!nud || !!o.nude);
     return { ok: true, nude: bare, male: bare && !!o.pair, solo: !o.pair, prompt: `The same adult woman as in the reference image (${age} years old): keep exactly her face, hair, skin, body and proportions. ${nud === 'naked' || (ex && o.nude) ? 'She is naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina).' : 'She wears: ' + what + (nud ? ' (' + nud + ')' : '') + '.' + (footListed(what) ? '' : ' No footwear is listed, so her feet are bare.')}${capt} ` +
