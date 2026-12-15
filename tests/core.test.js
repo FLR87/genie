@@ -927,3 +927,20 @@ test('books: extra text reaches the tail through prepare (budgeted), never the o
   const back = C.importData(JSON.stringify(C.exportData({ cards: [jin], chat: { jin: [u] } }))); assert.deepStrictEqual(back.chat.jin[0].book, { id: 'b1', pos: 2 });
   assert.strictEqual(C.importData({ format: 'genie', v: 1, cards: [jin], chat: { jin: [{ id: 'q', role: 'user', versions: ['x'], v: 0, t: 1 }] } }).chat.jin[0].book, undefined);
 });
+test('0.15.0 humour: in the cached opening unless the card is serious; names filled; the hard limits stay', () => {
+  const o = C.opening(jin, 'Max'); assert(/# Humour and banter/.test(o) && !/\{user\}|\{name\}/.test(o) && /Hard limits, always/.test(o));
+  const serious = Object.assign({}, jin, { sliders: Object.assign({}, jin.sliders, { playfulness: 2 }) }); assert(!/Humour and banter/.test(C.opening(serious, 'Max')));
+  const old = Object.assign({}, jin); delete old.sliders; assert(/Humour and banter/.test(C.opening(old, 'Max')));
+  assert.strictEqual(C.checkText(C.BANTER).ok, true);
+});
+test('0.15.0 humour: two replies ending in a question ask for one without it, in the tail only', () => {
+  const q = [C.newMsg('user', 'a'), C.newMsg('assistant', '"Well?" *She smiles.*'), C.newMsg('user', 'b'), C.newMsg('assistant', 'І що далі?'), C.newMsg('user', 'c')];
+  assert.strictEqual(C.questionStreak(q), true);
+  const m = C.buildMessages(jin, st(), q, {}); assert(/end this one with a statement/.test(m[m.length - 1].content) && !/end this one with a statement/.test(m[0].content));
+  assert(!/end this one with a statement/.test(C.tailText(jin, st({ mode: 'story' }), q)));
+  q[4].calm = true; assert(!/end this one with a statement/.test(C.tailText(jin, st(), q)));
+  q[3] = C.newMsg('assistant', 'Ні.'); assert.strictEqual(C.questionStreak(q), false); assert.strictEqual(C.questionStreak([]), false);
+});
+test('0.15.0 humour: jokes stop when he is unwell', () => {
+  const u = C.newMsg('user', 'x'); u.calm = true; assert(/joking at once/.test(C.moodLine(null, st(), [u])));
+});

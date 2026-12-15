@@ -1,7 +1,13 @@
 # HISTORY — Genie (newest first)
 
-## 0.14.1 — optional translation of book passages
+## 0.15.1 — optional translation of book passages
 - 📚 page: per-book select «No translation / → Ukrainian / → English» (`meta.tr`, off by default). The card shows the translation; tap its header to flip to the original. One extra model call per passage, lazily, skipped for the stub provider and when the budget is spent; the result passes the safety check. Cached in `genie.booktr.<bookId>` (newest 60), removed with the book, never exported. She still reads the original.
+## 0.15.0 — she can joke
+- Cause: the prompt had will, moods and warmth, but nothing on humour, and both card examples are tea and blankets, which a weak model copies.
+- `BANTER` in the opening: jokes from concrete details, teasing both ways, callbacks, honest first reaction, no explaining, no sore spots, no jokes when he is low; four invented examples (Ukrainian and English). Applies to every card, saved ones too, unless Playfulness is 0-3. No card text or slider is changed.
+- `questionStreak`: after two replies in a row that end with a question, the tail asks for one without it (not in Story, not when he is unwell).
+- Talk mode: her own take first. The «he is unwell» line also stops joking. Safety rules and filters untouched.
+- Tests: core 123.
 
 ## 0.14.0 — reading a book together (`docs/BOOKS.md`)
 - 📚 page: add a .txt / .fb2 (utf-8, BOM, windows-1251 detected; 6 MB, 30 books), rename, Read / Continue, restart, delete (two-tap). Books live in IndexedDB `genie-books`; bookmark in `genie.bookprog.<card>`; never exported, never in the repo.

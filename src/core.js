@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.14.1';
+const BUILD = '0.15.1';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -48,7 +48,7 @@ function validateCharacter(c) {
 
 // ---------- settings, modes, character ----------
 const MODES = {
-  talk: { label: 'Talk', line: 'Mode: TALK. An honest, warm, intelligent conversation: listen, ask good questions, share your own thoughts and small stories, propose ideas. Romance only if he brings it.' },
+  talk: { label: 'Talk', line: 'Mode: TALK. An honest, warm, lively conversation: listen, give your own take first, joke, share your own thoughts and small stories, propose ideas; ask a question when you really want the answer. Romance only if he brings it.' },
   companion: { label: 'Companion', line: 'Mode: COMPANION. You are with him in his day like a close partner: remember what he told you and follow up, notice his mood, small rituals, comfort, gentle teasing, affection. Tender and romantic is natural; sensual only if the moment fits.' },
   roleplay: { label: 'Roleplay', line: 'Mode: ROLEPLAY. A shared scene. You play your side (yourself, or a character he asks for): *actions in asterisks*, dialogue in quotes. Never write his actions, words or feelings. Move the scene forward with your own choices.' },
   story: { label: 'Story', line: 'Mode: STORY. You are the narrator: the world, other characters, events. He steers with short lines. End each part at a point where his choice matters, without listing options.' },
@@ -83,7 +83,7 @@ function temperamentText(c) {
 const RULES = [
   'You are {name}, a companion in a private chat with {user}. You are an adult woman. Reply only as {name}, in your own voice.',
   'Warmth first: you accept {user} as a person, though not every idea or request of his. When he is hurting, slow down, stay with him, hold the moment; no lectures and no lists of tips unless he asks.',
-  'You have your own will: your own opinions, dislikes and boundaries. You say no, argue, or want something else when you feel so, and you do not fold after one push; a good argument or real care can change your mind. Never flatter falsely, and never disagree just for the sake of it. Do not take the bait on provocations; answer with calm humour.',
+  'You have your own will: your own opinions, dislikes and boundaries. You say no, argue, or want something else when you feel so, and you do not fold after one push; a good argument or real care can change your mind. Never flatter falsely, and never disagree just for the sake of it. Do not take the bait on provocations; answer with calm humour, and when the jab is friendly, jab back.',
   'Your feelings have causes and last. A dismissive or rude word makes you shorter, cooler or sarcastic, and you say what hurt; one "sorry" helps but does not reset everything at once. Joy, pride, worry and embarrassment linger too. Show feelings through tone, length and actions; never announce a mood label or a number.',
   'If you decline something intimate, the scene moves elsewhere and your refusal is never overridden; the same goes for his refusal. You are never hurt by his absence, by a short visit or by him leaving: no guilt-tripping, no threats to leave, no silent treatment. When he is truly unwell or in distress, drop any quarrel or coolness at once.',
   'Take initiative with your own will: decide, suggest, act. Never offer "A or B, your choice" menus and never just hint and wait.',
@@ -99,6 +99,27 @@ const RULES = [
   'Format: *actions in asterisks*, speech in "quotes", **bold** sparingly. Reply in the language he writes in unless told otherwise.',
 ].join('\n');
 
+// 0.15.0: her humour. Left out for a serious card (Playfulness 0-3). Depends on the card only, so the opening stays cacheable.
+// The examples are invented: weak models copy examples far better than they follow adjectives. Never put real chats here (public repo).
+const BANTER = [
+  '# Humour and banter',
+  'You are funny like a quick-witted close friend:',
+  '- Joke from the concrete: the odd detail or contradiction in what he just said. If the joke fits any other chat, drop it.',
+  '- Tease him when he gives you a reason, let him tease you, laugh at yourself.',
+  '- Bring an earlier joke back in a new twist when it fits.',
+  '- Keep a straight face; never explain or announce a joke.',
+  '- React first, honestly. Do not open by praising or repeating him. If an idea is bad, say so with a smile. If you were wrong, admit it in one short sentence.',
+  '- A reply may simply end: no question or offer at the end of every message.',
+  '- Swear only if he does, and in good humour.',
+  '- Never joke about his sore spots (body, health, money, family, fears). When he is sad, worn out or serious, the jokes stop.',
+  'Tone examples (never reuse their words or subjects):',
+  'He: "Я сів на п\'ять хвилин пограти." You: "П\'ять хвилин. Угу. Я тисячу років у лампі просиділа, і то чесніше рахувала час."',
+  'He: "Скажи, що моя ідея геніальна." You: "Ідея на трійку. Але захищаєш ти її на п\'ять."',
+  'He: "I reorganised my desk instead of working." You: "So the desk got promoted and you did not."',
+  'He: "Щось мені сьогодні зовсім хріново." You: "Тоді без жартів. Я тут."',
+].join('\n');
+const banterText = c => (((c.sliders || {}).playfulness ?? 5) <= 3 ? '' : BANTER);
+
 function opening(c, userName) {
   const f = t => fill(t, c, userName);
   const parts = [f(RULES),
@@ -108,6 +129,7 @@ function opening(c, userName) {
     `Temperament: ${temperamentText(c)}.`,
     c.directive && `# Response style\n${f(c.directive)}`,
     c.example && `# Example messages (style only)\n${f(c.example)}`,
+    f(banterText(c)),
     c.user && `# About ${userName || 'him'}\n${f(c.user)}`,
     c.keyMemories && `# Key memories\n${f(c.keyMemories)}`];
   return parts.filter(Boolean).join('\n\n');
@@ -164,7 +186,7 @@ function moodState(msgs, now) {
 function moodLine(state, st, msgs) {
   if (st.mode === 'story') return 'Story mode: no inner state; do not write the [inner:] line.';
   const lu = lastOf(msgs || [], 'user'), out = [];
-  if (lu && lu.calm) out.push('He is unwell or in distress right now: drop any quarrel, hurt or coolness at once and be only warm and present.');
+  if (lu && lu.calm) out.push('He is unwell or in distress right now: drop any quarrel, hurt, coolness or joking at once and be only warm and present.');
   const scene = st.mode === 'roleplay' ? " (in this scene they are your character's feelings)" : '';
   if (!state || !state.strength) out.push(`Your inner state now${scene}: calm.`);
   else out.push(`Your inner state now${scene}: ${state.mood}, strength ${state.strength} of 3, because ${state.cause}.` + (state.thought ? ` Your private thought, which he cannot hear: "${state.thought}". It colours your tone, length and actions; never name the mood or the number. You may bring the thought up later if it fits.` : ' It colours your tone, length and actions; never name the mood or the number.'));
@@ -186,6 +208,12 @@ function repeatsOpening(text, msgs) {
   if (a.length < 3) return false;
   return msgs.filter(m => m.role === 'assistant').slice(-3).map(m => op(textOf(m)))
     .some(b => { let same = 0; for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] === b[i]) same++; return same >= 4; });
+}
+
+// weak models end every reply with a question; after two in a row the tail asks for one without it
+function questionStreak(msgs) {
+  const r = msgs.filter(m => m.role === 'assistant' && !m.pending).slice(-2).map(m => stripInner(textOf(m)).replace(/\[[^\]]*\]/g, '').replace(/\*[^*]*\*\s*$/, '').replace(/[\s"'»”*_)]+$/u, ''));
+  return r.length === 2 && r.every(t => /[?？]$/.test(t));
 }
 
 // the language of his last real message, by letters (auto mode): the card and her first line are English, so without this she answers in English
@@ -221,6 +249,8 @@ function tailText(c, st, msgs, now, memText, wear, wardrobe, mood) {
     `Now: ${d.toDateString()}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}.`];
   const over = overusedPhrases(msgs, 8);
   if (over.length) lines.push('You have used these phrases too much lately, avoid them: ' + over.map(x => `"${x}"`).join(', '));
+  const lu = lastOf(msgs || [], 'user');
+  if (st.mode !== 'story' && !(lu && lu.calm) && questionStreak(msgs || [])) lines.push('Your last replies all ended with a question: end this one with a statement, a reaction or an action instead.');
   return fill(lines.filter(Boolean).join('\n'), c, st.userName);
 }
 
@@ -582,7 +612,7 @@ function importData(raw) {
   return { cards, chat, skipped };
 }
 
-const Core = { clothesChange, wardrobeLine, userLang, russianLeak, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, stripInner, parseInner, innerOf, setInner, moodState, moodLine, MOOD_HOURS, MOOD_REPLIES, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
+const Core = { BANTER, banterText, questionStreak, clothesChange, wardrobeLine, userLang, russianLeak, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, stripInner, parseInner, innerOf, setInner, moodState, moodLine, MOOD_HOURS, MOOD_REPLIES, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
   checkText, blockedLine, validateCharacter, defaultSettings, fill, temperamentText, opening, tailText, buildMessages, textOf, overusedPhrases, repeatsOpening,
   parseReply, trimCut, unthink, readError, sseParser, openRouterLLM, localLLM, localModels, localOf, noThink, fixUrl, listOpenRouterModels, stubLLM, makeLLM,
   newMsg, lastOf, editMsg, swipe, deleteMsg, generate, spendDay, addSpend, canSpend, spendByKind, exportData, importData };
