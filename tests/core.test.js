@@ -839,3 +839,14 @@ test('bond: old memory and old export files load', () => {
   assert.strictEqual(old.bond, undefined); assert.strictEqual(M.bondLine(old), '');
   assert.strictEqual(C.importData({ format: 'genie', v: 1, cards: [jin], chat: {} }).cards.length, 1);
 });
+
+// ---- 0.13.1: the inner line is hidden even when the model renames or mis-spells it ----
+test('inner tag: look-alike letters and other labels are still hidden and parsed', () => {
+  const body = 'тепла чесність | 1 | визнання своїх слів | «я не брехала тоді й не буду»';
+  for (const x of ['Привіт. [inner: ' + body + ']', 'Привіт. [іnner: ' + body + ']', 'Привіт. [внутрішнє: ' + body + ']', 'Привіт. [Inner : ' + body + ']', 'Привіт.\nіnner: ' + body, 'Привіт. [inner: ' + body]) {
+    assert.strictEqual(C.textOf({ role: 'assistant', versions: [x], v: 0 }), 'Привіт.', x);
+    const r = C.parseTags(x); assert.strictEqual(r.text, 'Привіт.', x); assert.strictEqual(r.inner && r.inner.mood, 'тепла чесність', x);
+  }
+  assert.strictEqual(C.textOf({ role: 'assistant', versions: ['A [b] c. "ok" [see: 5]'], v: 0 }), 'A [b] c. "ok" [see: 5]');
+  assert.strictEqual(C.textOf({ role: 'assistant', versions: ['Hi. [внутр'], v: 0 }), 'Hi.');   // an open bracket at the very end while streaming
+});

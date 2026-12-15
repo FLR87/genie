@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.13.0';
+const BUILD = '0.13.1';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -115,13 +115,16 @@ function opening(c, userName) {
 
 // ---------- her hidden inner state: [inner: mood | strength 0-3 | cause | private thought] ----------
 // the tag lives on the version of the message it came with; the state is read from the latest replies, so swipe / regenerate / delete roll it back
-const INNER_BR = /[ \t]*\[\s*inner\s*:[^\]\n]*\]?/gi;                                  // closed, or still streaming (no ] yet)
-const INNER_OPEN = /[ \t]*\[\s*(?:i(?:n(?:n(?:e(?:r\s*)?)?)?)?)?$/i;                     // «[», «[inn» at the very end while the tag is arriving
-const INNER_BARE = /(?:^|\n)[ \t]*[*_`(<{]*[ \t]*inner:[^\n]*$/i;                         // the same line written without brackets
-const INNER_BARE_PART = /(?:^|\n)[ \t]*[*_`(<{]*[ \t]*inn(?:e(?:r)?)?$/i;                 // «inn», «inne», «inner» typed so far
+// the label is «inner» (also with Cyrillic look-alike letters) or, whatever it is called, the shape «label: mood | 0-3 | …» (weaker models rename it)
+const INNER_LABEL = String.raw`(?:[iіı][nп][nп][eе][rг]|[^\]\n:|]{2,20}(?=:[^\]\n|]{1,60}\|\s*[0-3]\s*\|))`;
+const INNER_BR = new RegExp(String.raw`[ \t]*\[\s*` + INNER_LABEL + String.raw`\s*:[^\]\n]*\]?`, 'giu');   // closed, or still streaming (no ] yet)
+const INNER_PARSE = new RegExp(String.raw`[ \t]*\[\s*` + INNER_LABEL + String.raw`\s*:([^\]\n]{2,700})\]?`, 'giu');
+const INNER_OPEN = /[ \t]*\[[^\]\n]*$/;                                                    // any bracket still open at the very end: a tag is arriving
+const INNER_BARE = /(?:^|\n)[ \t]*[*_`(<{]*[ \t]*[iіı][nп][nп][eе][rг]:[^\n]*$/iu;          // the same line written without brackets
+const INNER_BARE_PART = /(?:^|\n)[ \t]*[*_`(<{]*[ \t]*[iіı][nп][nп](?:[eе](?:[rг])?)?$/iu;   // «inn», «inne», «inner» typed so far
 function stripInner(t) {
   t = String(t || '');
-  if (t.indexOf('[') < 0 && !/inn/i.test(t)) return t;
+  if (t.indexOf('[') < 0 && t.indexOf(':') < 0 && !/[iіı][nп][nп]/i.test(t)) return t;
   t = t.replace(INNER_BR, '').replace(INNER_OPEN, '');
   for (let i = 0; i < 3; i++) { const n = t.replace(INNER_BARE, '').replace(INNER_BARE_PART, ''); if (n === t) break; t = n; }
   return t;
@@ -253,15 +256,15 @@ function parseTags(text) {
   const got = {};
   let out = String(text || '').replace(/(^|\n)[ \t]*📷[^\n]*/g, '$1').replace(/\n{3,}/g, '\n\n');   // she must not imitate the app's picture lines
   const offs = [], ons = [];
-  out = out.replace(/[ \t]*\[\s*inner\s*:([^\]\n]{2,700})\]?/gi, (m, v) => { got.inner = got.inner || v; return ''; });
+  out = out.replace(INNER_PARSE, (m, v) => { got.inner = got.inner || v; return ''; });
   for (const k of ['wear', 'selfie', 'show', 'off', 'on']) {
     const re = new RegExp('\\s*\\[' + k + ':\\s*([^\\]]{2,300})\\]?', 'gi');
     out = out.replace(re, (m, v) => { if (k === 'off') offs.push(v.trim()); else if (k === 'on') ons.push(v.trim()); else got[k] = v.trim(); return ''; });
   }
   // the same tags written without square brackets as the last lines («wear: …», «*off: …*», «(on: …)»): the weaker models do that
   for (let i = 0; i < 6; i++) {
-    const m = out.match(/(?:^|\n)[ \t]*[*_`(<{]*[ \t]*(wear|selfie|show|off|on|inner):[ \t]*([^\n]{2,700}?)[ \t]*[*_`)>}]*[ \t]*$/i); if (!m) break;
-    const k = m[1].toLowerCase(), v = m[2].trim(); out = out.slice(0, m.index);
+    const m = out.match(/(?:^|\n)[ \t]*[*_`(<{]*[ \t]*(wear|selfie|show|off|on|inner|іnner):[ \t]*([^\n]{2,700}?)[ \t]*[*_`)>}]*[ \t]*$/i); if (!m) break;
+    const k = /^[iіı][nп]{2}/i.test(m[1]) ? 'inner' : m[1].toLowerCase(), v = m[2].trim(); out = out.slice(0, m.index);
     if (k === 'off') offs.push(v); else if (k === 'on') ons.push(v); else if (!got[k]) got[k] = v;
   }
   const ok = v => v && checkText(v).ok && !MINOR_EN.test(v) && !MINOR_CYR.test(v) ? v : null;

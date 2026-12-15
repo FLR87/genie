@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.13.1 — the hidden `[inner:]` line really stays hidden
+- A Ukrainian reply showed the line in the bubble: the model wrote the label with a Cyrillic look-alike letter (or renamed it) and the filter looked only for the exact word. Now the line is recognised by its shape too («label: mood | 0-3 | …»), also with look-alike letters, and any bracket still open at the very end of a reply is hidden (streaming). Applies to the text shown and to parsing (`stripInner`, `parseTags`).
+
 ## 0.13.0 — the relationship and open threads (Part B of `docs/WILL.md`)
 - `mem.bond = { stage 0-3, note, threads[≤5] }` (`src/memory.js`): getting acquainted / at ease / trusting / close. Old memory has no bond and loads as before.
 - `maintain()`: the SAME fact-extraction call now returns `{ facts, bond }`; the old plain array of facts is still accepted (`parseExtract`). Only events move the stage (honesty, kept promise, quarrel, making up), at most one step per update, up or down; never message counts or time. With no bond yet (existing chat), the call also gets the saved summaries and facts and the first stage is taken as chosen.
