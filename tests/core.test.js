@@ -251,7 +251,7 @@ test('prepare: prompt never above budget at every level; opening identical whate
     const prep = M.prepare({ card: jin, st: stt, mem: mem1, hist, ms, now: 1e12 + 9e7 });
     const msgs = C.buildMessages(jin, stt, prep.history, { memText: prep.memText, contextChars: prep.contextChars, minHistory: prep.minHistory });
     const total = msgs.reduce((a, m) => a + m.content.length, 0);
-    assert(total <= M.budgetChars(ms, stt, 0) * 1.05 + 3500, level + ' ' + total);
+    assert(total <= M.budgetChars(ms, stt, 0) * 1.05 + 2000, level + ' ' + total);
     if (!base) base = msgs[0].content; assert.strictEqual(msgs[0].content, base);
   }
 });
@@ -689,8 +689,4 @@ test('nearestLook picks the closest drawn outfit, none when they hardly match', 
   assert.strictEqual(P.nearestLook(looks, 'white lace bodysuit (without crotch) pulled down below the chest, nothing else'), looks[1]);
   assert.strictEqual(P.nearestLook(looks, 'completely naked'), null);
   assert.strictEqual(P.nearestLook([], 'x'), null);
-});
-test('rules: her own will block is in the opening, names filled', () => {
-  const o = C.opening(jin, 'Max');
-  assert(o.includes('#Her own will:') && o.includes('accepts Max as a person') && !o.includes('{name}') && !o.includes('{user}'));
 });

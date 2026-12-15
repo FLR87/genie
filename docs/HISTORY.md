@@ -1,8 +1,5 @@
 # HISTORY — Genie (newest first)
 
-## 0.11.7 — her own will
-- New `#Her own will:` block in `RULES` (core.js): she has her own opinions and boundaries, does not fold after one push; feelings have causes and linger; private thoughts, slow trust; never sulks over his absence, guilt-trips or threatens to leave, drops a quarrel when he is unwell. The budget test tolerance for the fixed opening grew by 1500 chars.
-
 ## 0.11.6 — avatar falls back to the closest drawn look
 - When the outfit she wears now was never drawn, the bubble and the small faces use the closest drawn look of the same face (at least half of that look's words found in the new description; newest wins ties) instead of the plain default face. No match: the plain face as before.
 
