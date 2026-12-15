@@ -30,6 +30,8 @@ button.ic{padding:6px 9px;font-size:16px}
 .me .bub{background:var(--me)}
 .bub i{color:#cdbfe6}.bub .q{color:#fff}.bub.err{border:1px solid var(--bad)}
 .who{font-size:11px;color:var(--dim);margin-bottom:2px}
+.bookcard{white-space:normal;font-size:14px;line-height:1.5}.bookcard .bh{font-size:12px;color:var(--dim);margin-bottom:5px}.bookcard p{margin:0 0 6px}.bookcard h4{margin:6px 0;font-size:14px}
+#bookbar{display:flex;gap:6px;align-items:center;padding:5px 12px;background:var(--panel);border-top:1px solid var(--line);font-size:13px}#bookbar[hidden]{display:none}#bookbar .bt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}#bookbar button{padding:5px 10px}
 .thought{margin-top:3px;padding:5px 9px;border-radius:10px;background:var(--panel);color:var(--dim);font-size:12px;line-height:1.35}
 .acts{display:flex;gap:2px;flex-wrap:wrap;margin-top:2px;opacity:.55}
 .acts button{background:none;border:0;padding:1px 6px;font-size:13px;color:var(--dim)}
@@ -58,9 +60,10 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--dim);font-size:13px}
 </style></head><body>
 <div id="app">
   <header><div class="face" id="hface"></div><div class="hgrow"><div class="hname" id="hname"></div><div class="hsub" id="hsub"></div></div>
-    <button class="ic" id="bwar" title="Wardrobe">👗</button><button class="ic" id="bmem" title="Memory">🧠</button><button class="ic" id="bchar" title="Character">✎</button><button class="ic" id="bset" title="Settings">⚙</button></header>
+    <button class="ic" id="bbook" title="Books">📚</button><button class="ic" id="bwar" title="Wardrobe">👗</button><button class="ic" id="bmem" title="Memory">🧠</button><button class="ic" id="bchar" title="Character">✎</button><button class="ic" id="bset" title="Settings">⚙</button></header>
   <div id="chips"></div>
   <div id="log"></div>
+  <div id="bookbar" hidden></div>
   <div id="inp"><button class="ic" id="bcam" title="Photo of the moment">📷</button><button class="ic" id="bshow" title="Show her a picture">📎</button><textarea id="txt" rows="1" placeholder="Write to her…"></textarea><button class="pri" id="send">Send</button></div>
 </div>
 <div id="sheet"><div id="sheetbox"></div></div>

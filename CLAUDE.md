@@ -35,6 +35,7 @@ Save usage by reading and running less, **never by checking less**.
 - `build.js` — builds `site/` (Pages) and `dist/genie-v<x.y.z>.html` (one self-contained file); bumps `build-number.txt` (version `x.y.z.b`).
 - `tests/core.test.js` — Node tests, no dependencies. `tests/ui.*.js` — optional Playwright tests on `dist/genie.html` with mocked endpoints.
 - `docs/WILL.md` — spec of her will, moods, private thoughts (Part A, 0.12.0) and the relationship / open threads (Part B, 0.13.0).
+- `docs/BOOKS.md` — reading a book together (0.14.0): `src/books.js` (no DOM) and `src/ui-books.js`.
 - `docs/TZ.md` — the spec. `STATUS.md` — current state only (short). `docs/HISTORY.md` — per-version notes, newest first (grep, don't read through). `docs/STATUS-HISTORY.md` — the old per-version «Done» list of `STATUS.md` (0.1–0.9.7, grep). `docs/IDEAS.md` — owner's ideas bank: not requirements, never implement without his approval.
 - `.github/workflows/pages.yml` — tests → build → deploy `site/` to Pages.
 

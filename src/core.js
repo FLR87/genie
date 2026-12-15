@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.13.2';
+const BUILD = '0.14.0';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -576,7 +576,8 @@ function importData(raw) {
     const list = j.chat && Array.isArray(j.chat[c.id]) ? j.chat[c.id] : [];
     chat[c.id] = list.filter(m => m && (m.role === 'user' || m.role === 'assistant') && Array.isArray(m.versions) && m.versions.length)
       .map(m => ({ id: String(m.id || newId()), pic: typeof m.pic === 'string' ? m.pic.slice(0, 40) : undefined, role: m.role, versions: m.versions.map(String), v: Math.min(Math.max(0, m.v | 0), m.versions.length - 1), t: Number(m.t) || Date.now(),
-        inners: Array.isArray(m.inners) ? m.inners.map(i => i && parseInner([i.mood, i.strength, i.cause, i.thought].join(' | '))).slice(0, m.versions.length) : undefined, calm: m.calm ? true : undefined }));
+        inners: Array.isArray(m.inners) ? m.inners.map(i => i && parseInner([i.mood, i.strength, i.cause, i.thought].join(' | '))).slice(0, m.versions.length) : undefined, calm: m.calm ? true : undefined,
+        book: m.book && typeof m.book.id === 'string' ? { id: m.book.id.slice(0, 40), pos: Math.max(0, m.book.pos | 0) } : undefined }));
   }
   return { cards, chat, skipped };
 }

@@ -184,7 +184,7 @@ function firstUnsummarized(hist, mem) { const i = hist.findIndex(m => m.t > mem.
 
 // Everything generate() needs: the verbatim window, the memory text for the tail, the size left for the window.
 // hist: the whole history, the last entry is his new message (send) or her last reply (regen / goon / open).
-function prepare({ card, st, mem, hist, ms, now, rememberNote, modelContext }) {
+function prepare({ card, st, mem, hist, ms, now, rememberNote, modelContext, extra }) {
   now = now || Date.now(); const e = memEff(ms), budget = budgetChars(ms, st, modelContext);
   const len = hist.length, start = Math.max(0, Math.min(len - e.recent, firstUnsummarized(hist, mem)));
   const win = hist.slice(start);
@@ -201,6 +201,7 @@ function prepare({ card, st, mem, hist, ms, now, rememberNote, modelContext }) {
   const jr = triggeredJournals(mem, recentText, e.journalsMax);
   if (jr.length) parts.push('# Journal\n' + jr.map(j => f(j.text)).join('\n'));
   const bl = bondLine(mem, f); if (bl) parts.push(bl);
+  if (extra) parts.push(extra);   // the book she is reading with him (books.js), counted in the budget
   const winStartT = win.length ? win[0].t : Infinity;
   const q = lastText + '\n' + hist.slice(-4, -1).map(_Core.textOf).join('\n');
   const rec = recall(hist, q, { k: e.recall, exclude: m => m.t >= winStartT });

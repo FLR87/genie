@@ -858,3 +858,72 @@ test('«wearing: …» is a wear tag: hidden in the text, parsed as the outfit',
   assert.strictEqual(C.textOf({ role: 'assistant', versions: ['Hi.\nwearing: a cream sweater'], v: 0 }), 'Hi.');
   assert.strictEqual(C.parseTags('She is wearing: a hat.').text, 'She is wearing: a hat.');
 });
+
+// ---- 0.14.0: reading a book together ----
+const B = require('../src/books.js');
+const enc1251 = s => Uint8Array.from([...s].map(ch => { const c = ch.charCodeAt(0); return c >= 0x410 && c <= 0x44F ? c - 0x350 : c === 0x456 ? 0xB3 : c < 128 ? c : 63; }));
+const FB2 = `<?xml version="1.0" encoding="windows-1251"?><FictionBook><description><title-info><author><first-name>Ivan</first-name><last-name>Franko</last-name></author><book-title>Test &amp; Book</book-title></title-info></description>
+<body><section><title><p>Chapter One</p></title><p>First paragraph &quot;quoted&quot; here.<a type="note" href="#n1">[1]</a></p><empty-line/><p>Second paragraph.</p></section><section><title><p>Two</p></title><p>Third &#8212; and &#x41;.</p></section></body>
+<body name="notes"><section><p>NOTE TEXT MUST NOT APPEAR</p></section></body><binary id="a.jpg" content-type="image/jpeg">QUJDRA==</binary></FictionBook>`;
+const lorem = n => Array.from({ length: n }, (_, i) => `Paragraph number ${i} has some words about the sea and the tea and the long road home.`).join('\n\n');
+test('books: fb2 parsing (title, author, headings, entities, notes and binary dropped)', () => {
+  const r = B.parseFb2(FB2);
+  assert.strictEqual(r.title, 'Test & Book'); assert.strictEqual(r.author, 'Ivan Franko');
+  assert(/## Chapter One/.test(r.text) && /"quoted" here\./.test(r.text) && /Third — and A\./.test(r.text) && !/NOTE TEXT|\[1\]|QUJD/.test(r.text));
+});
+test('books: encodings (utf-8, utf-8 BOM, utf-16, windows-1251) and file errors', () => {
+  const cyr = 'Привіт, світе! '.repeat(30);
+  assert.strictEqual(B.decodeBytes(new TextEncoder().encode(cyr)), cyr);
+  assert.strictEqual(B.decodeBytes(Uint8Array.from([0xEF, 0xBB, 0xBF, ...new TextEncoder().encode(cyr)])), cyr);
+  assert.strictEqual(B.decodeBytes(enc1251('Привет мир')), 'Привет мир');
+  const x = B.parseFile('book.fb2', enc1251(FB2.replace(/&[^;]+;/g, '').replace('Second paragraph.', 'Second paragraph. ' + 'filler words '.repeat(30))));
+  assert.strictEqual(x.author, 'Ivan Franko');
+  assert(B.parseFile('a.txt', new Uint8Array(0)).error && B.parseFile('a.txt', new TextEncoder().encode('short')).error);
+  assert.strictEqual(B.parseFile('my_story.txt', new TextEncoder().encode(lorem(8))).title, 'my story');
+});
+test('books: passages stay near the target, lose no text, chapters start a new passage, long paragraphs split', () => {
+  const text = lorem(200), ch = B.chunk(text);
+  assert(ch.length > 10 && ch.every(c => c.length <= B.CHUNK * 1.8 && c.length > 0));
+  assert.strictEqual(ch.join('\n\n').replace(/\s+/g, ' '), text.replace(/\s+/g, ' '));
+  const withHead = B.chunk(lorem(3) + '\n\n## Chapter Two\n\n' + lorem(3)); assert(withHead.some(c => c.startsWith('## Chapter Two')));
+  const longP = B.chunk(Array.from({ length: 200 }, (_, i) => `Sentence ${i} is here.`).join(' ')); assert(longP.length > 1 && longP.every(c => c.length <= B.CHUNK * 1.8));
+  const wrapped = B.chunk('line one of the book\nline two goes on\nline three ends\n'.repeat(10)); assert(wrapped.length >= 1);   // hard-wrapped text without blank lines
+});
+test('books: the prompt block holds ONLY what is read so far (no spoilers), summarised passages leave it', () => {
+  const chunks = Array.from({ length: 10 }, (_, i) => `PASSAGE-${i}-TEXT`), meta = { id: 'b1', title: 'The Sea', author: 'A. Writer', n: 10 };
+  const pr = B.newProgress(); pr.pos = 4;
+  let b = B.blockFor(meta, pr, chunks);
+  assert(/PASSAGE-4-TEXT/.test(b) && /PASSAGE-3-TEXT/.test(b) && /PASSAGE-2-TEXT/.test(b) && !/PASSAGE-1-TEXT|PASSAGE-0-TEXT/.test(b)); for (let i = 5; i < 10; i++) assert(!b.includes('PASSAGE-' + i + '-'));
+  assert(/first time/.test(b) && /ONLY what has been read so far/.test(b) && /The Sea/.test(b));
+  pr.sum = 'She found the boat.'; pr.sumPos = 3; pr.notes = ['I loved the storm.']; b = B.blockFor(meta, pr, chunks);
+  assert(/She found the boat/.test(b) && /I loved the storm/.test(b) && !/PASSAGE-3-TEXT|PASSAGE-2-TEXT/.test(b) && /PASSAGE-4-TEXT/.test(b));
+  assert(/knows? nothing|know nothing about the book/.test(B.blockFor(meta, B.newProgress(), chunks)) && !/PASSAGE-0/.test(B.blockFor(meta, B.newProgress(), chunks)));
+  pr.pos = 9; assert(/last passage/.test(B.blockFor(meta, pr, chunks))); pr.pos = 0; pr.sumPos = -1; assert(/very beginning/.test(B.blockFor(meta, pr, chunks)));
+});
+test('books: summary every 3 passages (one call), impressions capped, unsafe or broken answers ignored', async () => {
+  const chunks = ['p0', 'p1', 'p2', 'p3', 'p4'], meta = { id: 'b', title: 'T', author: '', n: 5 }; let calls = 0, answer = '{"summary":"The boat sank.","impressions":["I was shocked.","He was brave."]}';
+  const llm = { complete: async () => { calls++; return { text: answer, cost: 0.001 }; } };
+  const pr = B.newProgress(); pr.pos = 1;
+  assert.deepStrictEqual(await B.summarize({ llm, meta, prog: pr, chunks, name: 'Jin', who: 'Max' }), { cost: 0, changed: false }); assert.strictEqual(calls, 0);
+  pr.pos = 2; const r = await B.summarize({ llm, meta, prog: pr, chunks, name: 'Jin', who: 'Max' });
+  assert(r.changed && calls === 1 && pr.sum === 'The boat sank.' && pr.sumPos === 2 && pr.notes.length === 2);
+  pr.pos = 3; await B.summarize({ llm, meta, prog: pr, chunks, name: 'Jin', who: 'Max' }); assert.strictEqual(calls, 1);   // one pending only
+  await B.summarize({ llm, meta, prog: pr, chunks, name: 'Jin', who: 'Max', force: true }); assert.strictEqual(calls, 2);       // at the end of the book
+  for (let i = 0; i < 10; i++) { pr.pos = 4; pr.sumPos = 0; await B.summarize({ llm, meta, prog: pr, chunks, name: 'Jin', who: 'Max' }); } assert(pr.notes.length <= B.NOTES_MAX);
+  const before = pr.sum; answer = '{"summary":"a 13 year old girl, naked","impressions":[]}'; pr.sumPos = 0; assert.strictEqual((await B.summarize({ llm, meta, prog: pr, chunks, name: 'Jin', who: 'Max' })).changed, false); assert.strictEqual(pr.sum, before);
+  answer = 'no json at all'; pr.sumPos = 0; assert.strictEqual((await B.summarize({ llm, meta, prog: pr, chunks, name: 'Jin', who: 'Max' })).changed, false);
+});
+test('books: digest of paused and finished books (max 3, not the active one); passages are safety-checked', () => {
+  const mk = (id, done, t, sum) => ({ meta: { id, title: 'Book ' + id, n: 10 }, prog: Object.assign(B.newProgress(), { pos: done ? 9 : 4, done, t, sum, notes: ['it moved me'] }) });
+  const d = B.digest([mk('a', true, 1, 'Sum A'), mk('b', false, 2, 'Sum B'), mk('c', true, 3, 'Sum C'), mk('d', true, 4, 'Sum D'), mk('e', true, 5, '')].map(x => (x.meta.id === 'e' ? (x.prog.notes = [], x) : x)), 'd');
+  assert(/Sum C/.test(d) && /Sum B/.test(d) && /Sum A/.test(d) && !/Sum D|Book e/.test(d) && /paused at 50%/.test(d) && /finished/.test(d));
+  assert.strictEqual(B.digest([], ''), '');
+  assert.strictEqual(B.passageOk('She walked along the shore at dawn.'), true); assert.strictEqual(B.passageOk('a 13 year old girl, naked'), false);
+});
+test('books: extra text reaches the tail through prepare (budgeted), never the opening; import keeps the passage mark', () => {
+  const p = M.prepare({ card: jin, st: st(), mem: M.newMemory(), hist: H('hi', 'hello', 'next'), ms: M.memDefaults(), extra: '# Reading together\nBOOKBLOCK' });
+  assert(/BOOKBLOCK/.test(p.memText)); const out = C.buildMessages(jin, st(), p.history, { memText: p.memText }); assert(!/BOOKBLOCK/.test(out[0].content) && /BOOKBLOCK/.test(out[out.length - 1].content));
+  const u = C.newMsg('user', '📖 «T», passage 3/9'); u.book = { id: 'b1', pos: 2 };
+  const back = C.importData(JSON.stringify(C.exportData({ cards: [jin], chat: { jin: [u] } }))); assert.deepStrictEqual(back.chat.jin[0].book, { id: 'b1', pos: 2 });
+  assert.strictEqual(C.importData({ format: 'genie', v: 1, cards: [jin], chat: { jin: [{ id: 'q', role: 'user', versions: ['x'], v: 0, t: 1 }] } }).chat.jin[0].book, undefined);
+});

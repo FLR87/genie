@@ -273,3 +273,26 @@ const assert = require('assert');
   await p.click('#b-reset'); await p.click('#b-reset'); assert.strictEqual(await bond(), undefined);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.bond ok');
 })().catch(e => { console.error(e); process.exit(1); });
+// 0.14.0: reading a book together: add a txt, read, next passage card, bookmark, pause, delete
+(async () => {
+  const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 400, height: 800 } })).newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + require('path').join(__dirname, '../dist/genie.html')); await p.waitForSelector('#bubble');
+  const text = Array.from({ length: 60 }, (_, i) => `Paragraph ${i}: the old lighthouse keeper watched the grey sea and counted the ships.`).join('\n\n');
+  await p.click('#bbook'); await p.setInputFiles('#bk-file', { name: 'lighthouse.txt', mimeType: 'text/plain', buffer: Buffer.from(text) });
+  await p.waitForSelector('[data-bk=read]'); assert(/lighthouse/.test(await p.inputValue('[data-bkt]')));
+  await p.click('[data-bk=read]'); await p.waitForSelector('#bookbar:not([hidden])');
+  await p.click('[data-bb=next]'); await p.waitForSelector('.bookcard'); await p.waitForTimeout(2500);
+  assert(/lighthouse keeper/.test(await p.textContent('.bookcard')));
+  const prog = () => p.evaluate(() => JSON.parse(localStorage.getItem('genie.bookprog.jin') || '{}'));
+  assert.strictEqual(Object.values(await prog())[0].pos, 0);
+  assert((await p.evaluate(() => window.__genie.msgs.slice(-1)[0].role)) === 'assistant');
+  await p.click('[data-bb=next]'); await p.waitForTimeout(2500); assert.strictEqual(Object.values(await prog())[0].pos, 1);
+  await p.click('[data-bb=back]'); assert.strictEqual(Object.values(await prog())[0].pos, 0);
+  await p.click('[data-bb=pause]'); assert(await p.locator('#bookbar').isHidden());
+  await p.reload(); await p.waitForSelector('#bubble'); assert(await p.locator('#bookbar').isHidden()); assert(await p.locator('.bookcard').count() >= 1);
+  await p.click('#bbook'); assert(/Continue/.test(await p.textContent('[data-bk=read]')));
+  await p.click('[data-bk=del]'); await p.click('[data-bk=del]');
+  assert.strictEqual(await p.locator('[data-bk=read]').count(), 0); assert.deepStrictEqual(await prog(), {});
+  assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.books ok');
+})().catch(e => { console.error(e); process.exit(1); });

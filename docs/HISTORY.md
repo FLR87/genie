@@ -1,5 +1,12 @@
 # HISTORY — Genie (newest first)
 
+## 0.14.0 — reading a book together (`docs/BOOKS.md`)
+- 📚 page: add a .txt / .fb2 (utf-8, BOM, windows-1251 detected; 6 MB, 30 books), rename, Read / Continue, restart, delete (two-tap). Books live in IndexedDB `genie-books`; bookmark in `genie.bookprog.<card>`; never exported, never in the repo.
+- Reading bar: Next ▶ shows the next ~1100-char passage as a quote card, Jin reacts; ⏪ moves the bookmark back; ✕ pauses. Passages failing the safety check are skipped (not shown, not sent).
+- No spoilers: the tail block contains only the summary so far, her impressions (≤12) and the last ≤3 unsummarised passages, with a first-time-reader instruction. A background call every 3 passages (and at the end) folds them into summary + impressions; skipped for the stub provider.
+- Other books (≤3, paused or finished) are listed as a digest, so she can talk about them later. 📌 on a card pins a quote.
+- Tests: core 120, ui.chat 11 scenarios.
+
 ## 0.13.2 — «wearing: …» lines are hidden
 - A reply could end with a visible line like «wearing: soft cream knit sweater, …» (the model's own wording of the wear tag). `wearing:` now counts as `wear:` (bracketed or bare): it is parsed as her outfit and hidden in the text, also while streaming.
 

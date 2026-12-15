@@ -60,7 +60,7 @@
     const pic = m.pic && window.GenieUI && GenieUI.picHTML ? GenieUI.picHTML(m) : '';
     const pend = m.pending && window.GenieUI && GenieUI.pendHTML ? GenieUI.pendHTML(m) : '';
     const acts2 = m.pending ? '' : m.pic && !isBusy ? `<div class="acts"><button data-a="copy" data-id="${m.id}">📋</button><button data-a="del" data-id="${m.id}">🗑</button></div>` : acts;
-    return `<div class="row ${me ? 'me' : ''}" data-row="${m.id}">${me ? '' : faceHTML(c)}<div><div class="who">${me ? esc(st.userName || 'You') : esc(c.name)}</div><div class="bub ${/^\[Scene stopped/.test(text) ? 'err' : ''}${isBusy && !text ? ' typing' : ''}">${pic}${pend}${m.pending ? '' : fmt(text)}</div>${thought}${acts2}</div></div>`;
+    return `<div class="row ${me ? 'me' : ''}" data-row="${m.id}">${me ? '' : faceHTML(c)}<div><div class="who">${me ? esc(st.userName || 'You') : esc(c.name)}</div><div class="bub ${/^\[Scene stopped/.test(text) ? 'err' : ''}${isBusy && !text ? ' typing' : ''}">${pic}${pend}${m.pending ? '' : m.book && window.GenieUI && GenieUI.bookHTML ? GenieUI.bookHTML(m) : fmt(text)}</div>${thought}${acts2}</div></div>`;
   }
   function renderLog(stick) {
     const log = $('log'), near = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
@@ -91,7 +91,7 @@
       + `<button class="chip" data-len="1">Length: ${Core.LENGTHS[st.length].label}</button>`
       + (st.adult ? `<button class="chip adult" data-adult="1">18+ on</button>` : '');
   }
-  const renderAll = () => { renderHead(); renderLog(true); $('send').textContent = busy ? 'Stop' : 'Send'; };
+  const renderAll = () => { renderHead(); renderLog(true); if (window.GenieUI && GenieUI.bookBar) GenieUI.bookBar(); $('send').textContent = busy ? 'Stop' : 'Send'; };
 
   // ---------- sending ----------
   async function run(mode, rememberNote) {
@@ -106,7 +106,8 @@
     const ctl = new AbortController(); busy = { id: target.id, ctl }; renderAll();
     const history = mode === 'goon' ? msgs : msgs.filter(m => m !== target);
     const m0 = models.find(x => x.id === st.model);
-    const prep = Memory.prepare({ card: card(), st, mem, hist: history, ms: ms(), rememberNote, modelContext: m0 && m0.context });
+    const extra = window.GenieUI && GenieUI.bookText ? await GenieUI.bookText() : '';   // the book she reads with him: only what is read so far
+    const prep = Memory.prepare({ card: card(), st, mem, hist: history, ms: ms(), rememberNote, modelContext: m0 && m0.context, extra });
     const keep = mode === 'goon' ? prefix : '';
     try {
       const r = await Core.generate({ llm: Core.makeLLM(st, { key: getKey(), token: getTok() }), card: card(), st, msgs: history, mode, signal: ctl.signal, prep, wear: ls.getItem('genie.wear.' + active) || '', wardrobe: window.GenieUI && GenieUI.wardrobeLine ? GenieUI.wardrobeLine() : '',
@@ -126,7 +127,7 @@
     } catch (e) {
       if (mode === 'open') Core.deleteMsg(msgs, target.id); else removeEmpty(target, mode, keep); notes = [{ t: e.message || String(e), bad: true }];
     }
-    busy = null; saveChat(); renderAll(); saveMem(); background();
+    busy = null; saveChat(); renderAll(); saveMem(); background(); if (window.GenieUI && GenieUI.onBookReply) GenieUI.onBookReply();
   }
   async function background() {
     if (st.provider === 'stub' || !Core.canSpend(ls, st) || mem.busy) return;
@@ -168,6 +169,7 @@
     const m = msgs.find(x => x.id === id); if (!m || busy) return;
     if (a === 'del') { if (m.pic && window.GenieUI && GenieUI.onPicDelete) GenieUI.onPicDelete(m.pic); (m.series || []).forEach(x => x !== m.pic && GenieUI.onPicDelete && GenieUI.onPicDelete(x)); Core.deleteMsg(msgs, id); saveChat(); renderLog(); }
     else if (a === 'copy') { try { navigator.clipboard.writeText(Core.textOf(m)); } catch (e) {} note('Copied.'); }
+    else if (a === 'pin' && m.book && window.GenieUI && GenieUI.pinPassage) GenieUI.pinPassage(m);
     else if (a === 'pin') { const f = Memory.addFact(mem, Core.textOf(m).replace(/\s+/g, ' '), true); saveMem(); note(f ? 'Pinned to memory.' : 'Could not pin that.', !f); }
     else if (a === 'prev' || a === 'next') { Core.swipe(m, a === 'next' ? 1 : -1); saveChat(); renderLog(); }
     else if (a === 'regen') run('regen');
@@ -435,7 +437,7 @@
   $('txt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !/Mobi|Android/i.test(navigator.userAgent)) { e.preventDefault(); sendText(); } });
   $('txt').addEventListener('input', e => { e.target.style.height = '42px'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; });
   window.GenieUI = { saveChat, $, esc, ls, get st() { return st; }, set st(v) { st = v; }, card, cards: () => cards, saveCards, saveSettings, sheet, closeSheet, say, getKey, note, renderAll, settingsSheet,
-    get msgs() { return msgs; }, addMsg: m => { msgs.push(m); saveChat(); renderLog(true); }, sendUser, busy: () => !!busy, renderLog, switchCard, cardsSheet, wearKey: () => 'genie.wear.' + active, mem: () => mem };
+    get msgs() { return msgs; }, addMsg: m => { msgs.push(m); saveChat(); renderLog(true); }, sendUser, saveMem, sendBook: m => { if (busy) return; msgs.push(m); saveChat(); run('send'); }, busy: () => !!busy, getTok, renderLog, switchCard, cardsSheet, wearKey: () => 'genie.wear.' + active, mem: () => mem };
   window.__genie = { get msgs() { return msgs; }, get st() { return st; } };
   (async () => {
     await loadChat(); renderAll(); if (window.GenieUI.resumePending) window.GenieUI.resumePending();

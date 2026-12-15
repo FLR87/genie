@@ -1,6 +1,6 @@
 # STATUS — Genie
 
-Build: **0.13.2**. The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
+Build: **0.14.0**. The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
 
 ## What exists (short map)
 - **Chat** (`src/core.js`, `src/ui.js`): one character (Jin, several cards), modes Talk / Companion / Roleplay / Story, 18+ switch (off by default), providers OpenRouter / local (KoboldCpp, LM Studio, Ollama) / test stub, streaming, spend counter and limit, export / import (no keys), PWA.
@@ -10,8 +10,9 @@ Build: **0.13.2**. The spec (stages 0.1–0.5) is finished; everything since is 
 - **Clothes**: worn pieces list with hidden `[wear: / off: / on:]` tags (also without brackets), safety net for prose, English inside / translated outside, footwear only when listed, wardrobe (`src/ui-wardrobe.js`, 👗), dynamic bubble and small faces.
 - **Her will** (`docs/WILL.md` Part A): own opinions and boundaries in `RULES`, slider Willfulness, hidden `[inner:]` mood and private thought per message version, fading in code, tail only, 💭 under the reply (setting «Her thoughts»).
 - **Relationship** (`docs/WILL.md` Part B): `mem.bond` (stage, note, ≤5 threads) updated in the same call as facts, one step per update, shown in the tail and on the 🧠 screen.
+- **Books** (`docs/BOOKS.md`, `src/books.js`, `src/ui-books.js`): 📚 page (txt / fb2, max 30), reading bar (Back / Next / Pause), passage cards, bookmark per character, prompt block holds only what is read (summary + impressions + last ≤3 passages), digest of other books, unsafe passages skipped. Books stay on the device (IndexedDB `genie-books`), never exported.
 - **Replies**: language follows the chat; Russian words in Ukrainian are rewritten.
-- Tests: `node tests/core.test.js` (86), `tests/ui.chat.js` (Playwright, 10 scenarios, mocks).
+- Tests: `node tests/core.test.js` (120), `tests/ui.chat.js` (Playwright, 11 scenarios, mocks).
 
 ## Next
 Fix what shows up in the owner's play. Ideas that need approval: voice, interface languages, a «show closer again» button, a filmstrip of undressing steps (see `docs/IDEAS.md`).
