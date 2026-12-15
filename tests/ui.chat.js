@@ -257,3 +257,19 @@ const assert = require('assert');
   assert.deepStrictEqual(await p.evaluate(() => window.__leak.filter(t => !/💭/.test(t))), []);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.thoughts ok');
 })().catch(e => { console.error(e); process.exit(1); });
+// 0.13.0: the relationship on the 🧠 screen: stage, note, threads, reset
+(async () => {
+  const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 400, height: 800 } })).newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + require('path').join(__dirname, '../dist/genie.html')); await p.waitForSelector('#bubble');
+  const bond = () => p.evaluate(() => JSON.parse(localStorage.getItem('genie.mem.jin')).bond);
+  await p.click('#bmem'); assert(/Not formed yet/.test(await p.textContent('#sheetbox')));
+  await p.selectOption('#b-stage', '2'); await p.fill('#b-note', 'She trusts him.'); await p.dispatchEvent('#b-note', 'change');
+  await p.fill('#b-new', 'the trip he promised'); await p.click('#b-add');
+  assert.deepStrictEqual(await bond(), { stage: 2, note: 'She trusts him.', threads: ['the trip he promised'] });
+  await p.fill('[data-bt="0"]', 'the trip, again'); await p.dispatchEvent('[data-bt="0"]', 'change');
+  assert.strictEqual((await bond()).threads[0], 'the trip, again');
+  await p.click('[data-bd="0"]'); assert.deepStrictEqual((await bond()).threads, []);
+  await p.click('#b-reset'); await p.click('#b-reset'); assert.strictEqual(await bond(), undefined);
+  assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.bond ok');
+})().catch(e => { console.error(e); process.exit(1); });

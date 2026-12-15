@@ -53,6 +53,41 @@ function parseFacts(text) {
   if (!m) return [];
   try { const a = JSON.parse(m[0]); return Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 5) : []; } catch (e) { return []; }
 }
+// ---------- the relationship: mem.bond = { stage 0-3, note, threads: [short strings] }; only events move it ----------
+const BOND_STAGES = ['getting acquainted', 'at ease', 'trusting', 'close'], BOND_THREADS = 5;
+const stageIdx = v => { if (typeof v === 'number') return Math.min(3, Math.max(0, Math.round(v))); const t = String(v || '').toLowerCase(); const i = BOND_STAGES.findIndex(x => t.includes(x) || (t.length > 3 && x.includes(t))); return i; };
+const cleanThread = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+function setThreads(bond, list) {
+  const out = [];
+  for (const x of Array.isArray(list) ? list : []) { const t = cleanThread(typeof x === 'string' ? x : x && x.text); if (t && _Core.checkText(t).ok && !out.some(o => similarity(o, t) >= 0.6)) out.push(t); }
+  bond.threads = out.slice(0, BOND_THREADS); return bond;
+}
+// b = { stage?, note?, threads? } from the model (or the owner). At most one step per update; the first stage of an existing chat is taken as given.
+function applyBond(mem, b) {
+  if (!b || typeof b !== 'object') return false;
+  const before = JSON.stringify(mem.bond || null), had = !!mem.bond;
+  const bond = mem.bond ? mem.bond : { stage: 0, note: '', threads: [] };
+  const i = b.stage === undefined ? -1 : stageIdx(b.stage);
+  if (i >= 0) bond.stage = had ? Math.min(3, Math.max(0, bond.stage + Math.max(-1, Math.min(1, i - bond.stage)))) : i;
+  if (typeof b.note === 'string') { const n = b.note.replace(/\s+/g, ' ').trim().slice(0, 300); if (n && _Core.checkText(n).ok) bond.note = n; }
+  if (Array.isArray(b.threads)) setThreads(bond, b.threads);
+  if (!had && i < 0 && !bond.note && !bond.threads.length) return false;
+  mem.bond = bond; return JSON.stringify(bond) !== before;
+}
+// the model answers { facts: [...], bond: {...} }, or the old plain array of facts (a weak model): both work
+function parseExtract(text) {
+  const t = String(text || ''), o = t.match(/\{[\s\S]*\}/);
+  if (o) { try { const j = JSON.parse(o[0]); if (j && typeof j === 'object' && !Array.isArray(j)) return { facts: Array.isArray(j.facts) ? j.facts.filter(x => typeof x === 'string').slice(0, 5) : [], bond: j.bond && typeof j.bond === 'object' ? j.bond : null }; } catch (e) { /* try the array */ } }
+  return { facts: parseFacts(t), bond: null };
+}
+function bondLine(mem, f) {
+  const b = mem && mem.bond; if (!b) return '';
+  f = f || (x => x);
+  const out = [`# Between you and him\nHow close you are: ${BOND_STAGES[b.stage] || BOND_STAGES[0]}. Act exactly that close, no closer and no more distant; it changes slowly, only through what happens between you. Never mention the stage or call it a level.`];
+  if (b.note) out.push(`How you see the two of you now: ${f(b.note)}`);
+  if (b.threads && b.threads.length) out.push('Unfinished between you (bring up at most ONE, only when it truly fits, never every message; once it is settled, let it go):\n' + b.threads.map(x => '- ' + f(x)).join('\n'));
+  return out.join('\n');
+}
 function addFact(mem, text, pinned) {
   text = String(text || '').trim().slice(0, MEM_LIMITS.factText);
   if (!text || !_Core.checkText(text).ok) return null;
@@ -165,6 +200,7 @@ function prepare({ card, st, mem, hist, ms, now, rememberNote, modelContext }) {
   if (facts.length) parts.push('# Facts you know\n' + facts.map(x => '- ' + f(x.text)).join('\n'));
   const jr = triggeredJournals(mem, recentText, e.journalsMax);
   if (jr.length) parts.push('# Journal\n' + jr.map(j => f(j.text)).join('\n'));
+  const bl = bondLine(mem, f); if (bl) parts.push(bl);
   const winStartT = win.length ? win[0].t : Infinity;
   const q = lastText + '\n' + hist.slice(-4, -1).map(_Core.textOf).join('\n');
   const rec = recall(hist, q, { k: e.recall, exclude: m => m.t >= winStartT });
@@ -206,9 +242,13 @@ async function maintain({ llm, card, st, mem, hist, ms }) {
   }
   if (mem.userSinceFacts >= e.factEvery) {
     mem.userSinceFacts = 0;
-    const r = await llm.complete([{ role: 'system', content: `From this conversation extract up to 5 durable facts worth remembering for weeks: about ${who} (name, likes, history, plans), about ${card.name}, or about their shared moments. Short sentences, in the language of the conversation. Return ONLY a JSON array of strings, or [] if nothing new.` }, { role: 'user', content: tr(hist.slice(-e.factEvery * 2)) }], opt(250, 0.2));
+    const b = mem.bond, first = !b, ctx = first ? '\nNo relationship is recorded yet: choose the first stage from these saved summaries and facts, and the talk below.\n' + sortedSummaries(mem).slice(-4).map(x => '- ' + x.text).join('\n') + '\n' + mem.facts.slice(-15).map(x => '- ' + x.text).join('\n')
+      : `\nRecorded now: stage "${BOND_STAGES[b.stage]}"; note: ${b.note || '(none)'}; unfinished: ${(b.threads || []).join(' / ') || '(none)'}.`;
+    const r = await llm.complete([{ role: 'system', content: `From this conversation extract up to 5 durable facts worth remembering for weeks: about ${who} (name, likes, history, plans), about ${card.name}, or about their shared moments. Also keep ${card.name}'s private view of the relationship between her and ${who}. Return ONLY a JSON object: {"facts": [short sentences], "bond": {"stage": one of "getting acquainted" | "at ease" | "trusting" | "close", "note": 1-2 sentences: how ${card.name} sees the two of them now, "threads": [at most ${BOND_THREADS} short unfinished things: promises, disagreements, topics she wants to return to; leave out those that are settled]}}. Only an event moves the stage, by one step at most: honesty, a kept promise, a quarrel, making up. Never use the number of messages or the time. If nothing happened, keep the stage. Write facts, note and threads in the language of the conversation; the stage name stays in English. Use [] for facts if nothing is new.${ctx}` }, { role: 'user', content: tr(hist.slice(-e.factEvery * 2)) }], opt(500, 0.2));
     cost += r.cost || 0;
-    for (const x of parseFacts(r.text)) if (addFact(mem, x, false)) changed = true;
+    const ex = parseExtract(r.text);
+    for (const x of ex.facts) if (addFact(mem, x, false)) changed = true;
+    if (applyBond(mem, ex.bond)) changed = true;
   }
   return { cost, changed };
 }
@@ -229,6 +269,6 @@ function search(hist, query, max) {
   return out.slice(0, max || 40);
 }
 
-const Memory = { estimate, search, MEM_LEVELS, MEM_LIMITS, LIFELINE, memDefaults, memEff, budgetChars, newMemory, stem, stems, similarity, parseFacts, addFact, addJournal, triggeredJournals, selectFacts,
+const Memory = { estimate, search, MEM_LEVELS, MEM_LIMITS, LIFELINE, memDefaults, memEff, budgetChars, newMemory, stem, stems, similarity, parseFacts, parseExtract, applyBond, bondLine, BOND_STAGES, BOND_THREADS, addFact, addJournal, triggeredJournals, selectFacts,
   sortedSummaries, detectRemember, crisis, unwell, crisisLine, recall, gapLine, prepare, maintain };
 if (typeof module !== 'undefined' && module.exports) module.exports = Memory;

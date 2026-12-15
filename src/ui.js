@@ -365,6 +365,12 @@
       <h3>Facts (${mem.facts.length})</h3><p class="hint">📌 pinned facts are always in her mind; others come up when they fit the talk.</p>
       ${mem.facts.map(f => `<div class="item"><input data-fe="${f.id}" value="${esc(f.text)}"><button data-fp="${f.id}">${f.pinned ? '📌' : '📍'}</button><button data-fd="${f.id}">🗑</button></div>`).join('') || '<p class="hint">Nothing yet.</p>'}
       <div class="item"><input id="f-new" placeholder="Add a fact"><button id="f-add">+</button></div>
+      <h3>Relationship</h3><p class="hint">How she sees the two of you. She updates it herself from what happens between you; you can correct it.${mem.bond ? '' : ' Not formed yet.'}</p>
+      <select id="b-stage">${Memory.BOND_STAGES.map((n, i) => `<option value="${i}" ${(mem.bond ? mem.bond.stage : 0) === i ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <textarea id="b-note" rows="2" placeholder="How she sees the two of you now (1-2 sentences)">${esc(mem.bond ? mem.bond.note : '')}</textarea>
+      ${(mem.bond ? mem.bond.threads : []).map((t, i) => `<div class="item"><input data-bt="${i}" value="${esc(t)}"><button data-bd="${i}">🗑</button></div>`).join('')}
+      ${(mem.bond ? mem.bond.threads.length : 0) < Memory.BOND_THREADS ? '<div class="item"><input id="b-new" placeholder="Add an unfinished thing (a promise, a topic to return to)"><button id="b-add">+</button></div>' : ''}
+      <div class="btns"><button id="b-reset">Reset relationship</button></div>
       <h3>Journals (${mem.journals.length})</h3><p class="hint">Text that appears only when one of its keywords is in the talk.</p>
       ${mem.journals.map(j => `<div class="item"><div style="flex:1"><input data-jk="${j.id}" value="${esc(j.keys.join(', '))}" placeholder="keywords, separated by commas"><textarea data-jt="${j.id}" rows="2">${esc(j.text)}</textarea></div><button data-jo="${j.id}">${j.enabled === false ? '○' : '●'}</button><button data-jd="${j.id}">🗑</button></div>`).join('')}
       <div class="item"><div style="flex:1"><input id="j-keys" placeholder="New journal: keywords, separated by commas"><textarea id="j-text" rows="2" placeholder="Text"></textarea></div><button id="j-add">+</button></div>
@@ -377,15 +383,22 @@
     const again = () => { const y = $('sheetbox').scrollTop; memSheet(); $('sheetbox').scrollTop = y; };
     $('k-save').onclick = () => { const n = Object.assign({}, c, { keyMemories: $('k-text').value }); const er = Core.validateCharacter(n); if (er.length) return say(er.join(' '), true); cards[cards.indexOf(c)] = n; saveCards(); say('Saved.'); };
     $('f-add').onclick = () => { if (!Memory.addFact(mem, $('f-new').value, true)) return say('Empty or not allowed.', true); saveMem(); again(); };
+    const bondSet = o => { Memory.applyBond(mem, o); if (mem.bond && o.stage !== undefined) mem.bond.stage = Number(o.stage); saveMem(); };   // his own edit is never limited to one step
+    $('b-stage').onchange = () => { bondSet({ stage: Number($('b-stage').value) }); say('Saved.'); };
+    $('b-note').onchange = () => { bondSet({ note: $('b-note').value }); say('Saved.'); };
+    if ($('b-add')) $('b-add').onclick = () => { const t = $('b-new').value.trim(); if (!t) return; Memory.applyBond(mem, { threads: [...(mem.bond ? mem.bond.threads : []), t] }); if (!mem.bond) mem.bond = { stage: Number($('b-stage').value), note: '', threads: [t] }; saveMem(); again(); };
+    $('b-reset').onclick = () => { const b = $('b-reset'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again: she will form it anew'; return; } delete mem.bond; saveMem(); again(); };
     $('j-add').onclick = () => { const r = Memory.addJournal(mem, $('j-keys').value, $('j-text').value); if (r.error) return say(r.error, true); saveMem(); again(); };
     const sb = $('sheetbox'), by = (arr, id) => arr.find(x => String(x.id) === id);
     sb.onchange = e => { const d = e.target.dataset;
       if (d.fe) { const f = by(mem.facts, d.fe), t = e.target.value.trim().slice(0, 200); if (t && Core.checkText(t).ok) f.text = t; else e.target.value = f.text; }
+      if (d.bt !== undefined && mem.bond) { const t = e.target.value.trim(); const l = mem.bond.threads.slice(); if (t) l[Number(d.bt)] = t; else l.splice(Number(d.bt), 1); Memory.applyBond(mem, { threads: l }); again(); }
       if (d.jk) by(mem.journals, d.jk).keys = e.target.value.split(',').map(x => x.trim()).filter(Boolean).slice(0, 6);
       if (d.jt) { const t = e.target.value.trim().slice(0, 600); const j = by(mem.journals, d.jt); if (t && Core.checkText(t).ok) j.text = t; else e.target.value = j.text; }
       saveMem(); };
     sb.onclick = e => { const b = e.target.closest('button'); if (!b) { const h = e.target.closest('[data-hit]'); if (h) jumpTo(Number(h.dataset.hit)); return; } const d = b.dataset;
       if (d.fp) { const f = by(mem.facts, d.fp); f.pinned = !f.pinned; saveMem(); again(); }
+      if (d.bd !== undefined && mem.bond) { mem.bond.threads.splice(Number(d.bd), 1); saveMem(); again(); }
       if (d.fd) { mem.facts = mem.facts.filter(f => String(f.id) !== d.fd); saveMem(); again(); }
       if (d.jo) { const j = by(mem.journals, d.jo); j.enabled = j.enabled === false; saveMem(); again(); }
       if (d.jd) { mem.journals = mem.journals.filter(j => String(j.id) !== d.jd); saveMem(); again(); }

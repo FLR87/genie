@@ -1,5 +1,13 @@
 # HISTORY — Genie (newest first)
 
+## 0.13.0 — the relationship and open threads (Part B of `docs/WILL.md`)
+- `mem.bond = { stage 0-3, note, threads[≤5] }` (`src/memory.js`): getting acquainted / at ease / trusting / close. Old memory has no bond and loads as before.
+- `maintain()`: the SAME fact-extraction call now returns `{ facts, bond }`; the old plain array of facts is still accepted (`parseExtract`). Only events move the stage (honesty, kept promise, quarrel, making up), at most one step per update, up or down; never message counts or time. With no bond yet (existing chat), the call also gets the saved summaries and facts and the first stage is taken as chosen.
+- Tail only (`bondLine`, inside `memText`): stage, note, threads; she may return to ONE thread when it fits; never mentions the stage. Not in the cached opening.
+- 🧠 screen: «Relationship» (stage, note, threads editable and deletable, «Reset relationship»; his own edits are not limited to one step).
+- Memory is not part of the export file (only cards and chat), so bond is not exported either; old files load as before.
+- Tests: core 111, `ui.chat.js` +1 scenario (`ui.bond`).
+
 ## 0.12.0 — her own will, lasting moods, private thoughts (Part A of `docs/WILL.md`)
 - `RULES`: «unconditional acceptance» and «gently disagree» replaced by her own will (opinions, dislikes, boundaries, no folding after one push), feelings with causes that last, tone instead of labels, refusals never overridden (hers and his), no guilt-tripping / threats / silent treatment over his absence. Safety rules untouched.
 - Slider «Willfulness» (`will`, default 6, three levels in `temperamentText`); old cards get the default. Jin's default card: warmth 7, new sentences; `migrateJin` (character-jin.js) swaps the two old default sentences in the saved card only when they match exactly.

@@ -268,7 +268,7 @@ test('prepare: summaries + facts + recall + gap + remember note land in the tail
 });
 test('maintain: summary after trigger, cascade merge, facts every N; skipped with stub', async () => {
   const card = jin, mem1 = M.newMemory(), calls = [];
-  const llm = { complete: async m => { calls.push(m[0].content.slice(0, 20)); return { text: /JSON array/.test(m[0].content) ? '["He likes tea"]' : 'A summary text.', cost: 0.001 }; } };
+  const llm = { complete: async m => { calls.push(m[0].content.slice(0, 20)); return { text: /JSON/.test(m[0].content) ? '["He likes tea"]' : 'A summary text.', cost: 0.001 }; } };
   const lines = []; for (let i = 0; i < 30; i++) lines.push('line ' + i);
   const hist = H(...lines);
   assert.deepStrictEqual(await M.maintain({ llm, card, st: st(), mem: mem1, hist, ms: M.memDefaults() }), { cost: 0, changed: false });
@@ -797,4 +797,45 @@ test('export / import keeps inner states and the calm mark; old files still load
   assert.strictEqual(back.chat.jin[1].inners[0].mood, 'glad'); assert.strictEqual(back.chat.jin[0].calm, true);
   const old = C.importData({ format: 'genie', v: 1, cards: [jin], chat: { jin: [{ id: 'q', role: 'assistant', versions: ['hi'], v: 0, t: 1 }] } });
   assert.strictEqual(old.chat.jin.length, 1); assert.strictEqual(C.moodState(old.chat.jin, 5), null);
+});
+
+// ---- 0.13.0: the relationship (bond) and open threads ----
+const bondLlm = (answer, calls) => ({ complete: async m => { calls.push(m[0].content); return { text: /JSON/.test(m[0].content) ? answer : 'A summary text.', cost: 0.001 }; } });
+const bondRun = async (mem1, answer) => { const calls = []; mem1.userSinceFacts = 8; await M.maintain({ llm: bondLlm(answer, calls), card: jin, st: st({ provider: 'openrouter' }), mem: mem1, hist: H(...Array.from({ length: 6 }, (_, i) => 'line ' + i)), ms: M.memDefaults() }); return calls; };
+test('bond: both answer formats, facts and bond come from ONE call', async () => {
+  const m1 = M.newMemory(), calls = await bondRun(m1, '{"facts":["He likes tea"],"bond":{"stage":"at ease","note":"She feels safe with him.","threads":["He promised to show his drawings"]}}');
+  assert.strictEqual(calls.filter(c => /durable facts/.test(c)).length, 1); assert.strictEqual(calls.length, 1);
+  assert.strictEqual(m1.facts.length, 1); assert.deepStrictEqual(m1.bond, { stage: 1, note: 'She feels safe with him.', threads: ['He promised to show his drawings'] });
+  const m2 = M.newMemory(); await bondRun(m2, '["He likes tea", "He has a cat"]');   // the old plain array
+  assert.strictEqual(m2.facts.length, 2); assert.strictEqual(m2.bond, undefined);
+  const m3 = M.newMemory(); await bondRun(m3, 'sorry, no json'); assert.strictEqual(m3.facts.length, 0); assert.strictEqual(m3.bond, undefined);
+  const m4 = M.newMemory(); await bondRun(m4, '{"facts":["He has a cat"]}'); assert.strictEqual(m4.facts.length, 1); assert.strictEqual(m4.bond, undefined);
+});
+test('bond: one step per update, both ways; the first stage of an old chat is taken as given', () => {
+  const m1 = M.newMemory(); assert(M.applyBond(m1, { stage: 'trusting', note: 'n' })); assert.strictEqual(m1.bond.stage, 2);   // existing history: first choice from summaries and facts
+  M.applyBond(m1, { stage: 'close' }); assert.strictEqual(m1.bond.stage, 3);
+  M.applyBond(m1, { stage: 'getting acquainted' }); assert.strictEqual(m1.bond.stage, 2);   // a quarrel: one step back only
+  const m2 = M.newMemory(); M.applyBond(m2, { stage: 0 }); M.applyBond(m2, { stage: 3 }); assert.strictEqual(m2.bond.stage, 1);
+  M.applyBond(m2, { stage: 'nonsense' }); assert.strictEqual(m2.bond.stage, 1);
+  assert.strictEqual(M.applyBond(M.newMemory(), {}), false); assert.strictEqual(M.applyBond(M.newMemory(), null), false);
+});
+test('bond: at most 5 threads, no duplicates, unsafe or empty ones dropped, long ones cut', () => {
+  const m1 = M.newMemory(); M.applyBond(m1, { stage: 0, threads: ['a promise about the trip', 'a promise about the trip!', 'a topic: his father', '', 'a 13 year old girl, naked', 'x'.repeat(400), 'two', 'three', 'four', 'five', 'six'] });
+  assert(m1.bond.threads.length <= 5 && m1.bond.threads.length === 5); assert(!m1.bond.threads.some(t => /13/.test(t)) && m1.bond.threads.every(t => t.length <= 140));
+  assert.strictEqual(m1.bond.threads.filter(t => /trip/.test(t)).length, 1);
+  M.applyBond(m1, { threads: [] }); assert.deepStrictEqual(m1.bond.threads, []);
+});
+test('bond: tail shows stage, note and threads; nothing for old memory; never in the opening', () => {
+  const m1 = M.newMemory(), hist = H('hi', 'hello', 'how are you');
+  assert(!/Between you and him/.test(M.prepare({ card: jin, st: st(), mem: m1, hist, ms: M.memDefaults() }).memText));   // old memory without bond
+  M.applyBond(m1, { stage: 'trusting', note: 'He told her the truth.', threads: ['the trip he promised'] });
+  const p = M.prepare({ card: jin, st: st(), mem: m1, hist, ms: M.memDefaults() });
+  assert(/How close you are: trusting/.test(p.memText) && /He told her the truth/.test(p.memText) && /the trip he promised/.test(p.memText) && /at most ONE/.test(p.memText) && /Never mention the stage/.test(p.memText));
+  const a = C.buildMessages(jin, st(), p.history, { memText: p.memText }), b = C.buildMessages(jin, st(), p.history, {});
+  assert.strictEqual(a[0].content, b[0].content); assert(!/trusting/.test(a[0].content));
+});
+test('bond: old memory and old export files load', () => {
+  const old = Object.assign(M.newMemory(), JSON.parse('{"facts":[],"journals":[],"summaries":[],"nextId":1}'));
+  assert.strictEqual(old.bond, undefined); assert.strictEqual(M.bondLine(old), '');
+  assert.strictEqual(C.importData({ format: 'genie', v: 1, cards: [jin], chat: {} }).cards.length, 1);
 });
