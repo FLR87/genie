@@ -15,11 +15,12 @@
   if (st.drawAhead) { st.outfitPics = 'auto'; delete st.drawAhead; }   // 0.7: the old checkbox became ask / auto / off
   st.memory = Object.assign(Memory.memDefaults(), st.memory);
   if (!st.memory._v) { st.memory._v = 1; if (st.memory.recall === 0) st.memory.recall = null; if (st.memory.recent === 0) st.memory.recent = null; }   // 0.2.0 saved 0 for «by level»
-  let mem = Memory.newMemory(), crisisNote = '', shown = 120;
+  let mem = Memory.newMemory(), crisisNote = '', shown = 120, openThought = '';
   let msgs = [], models = [], localList = [], busy = null, notes = [], adultAsk = false;
   const card = () => cards.find(c => c.id === active);
   const saveCards = () => { ls.setItem('genie.cards', JSON.stringify(cards)); ls.setItem('genie.active', active); };
   const saveSettings = () => ls.setItem('genie.settings', JSON.stringify(st));
+  if (cards.map(migrateJin).some(Boolean)) saveCards();   // 0.12.0: the new default sentences, only where the old default text is untouched
   const ms = () => st.memory;
   const saveMem = () => ls.setItem('genie.mem.' + active, JSON.stringify(mem));
   const loadMem = () => { mem = Object.assign(Memory.newMemory(), jget('genie.mem.' + active, {})); };
@@ -51,13 +52,15 @@
   }
   const faceHTML = (c, cls) => face(c) ? `<img class="face" ${cls || ''} src="${face(c)}" alt="">` : `<div class="face">${esc((c.name || '?')[0])}</div>`;
   function bubble(m, last) {
-    const c = card(), me = m.role === 'user', text = Core.textOf(m), isBusy = busy && busy.id === m.id;
+    const c = card(), me = m.role === 'user', thoughtsOn = st.thoughts === 'show', text = Core.textOf(m), isBusy = busy && busy.id === m.id;
     const sw = !me && m.versions.length > 1 ? `<button data-a="prev" data-id="${m.id}">‹</button><span class="sw">${m.v + 1}/${m.versions.length}</span><button data-a="next" data-id="${m.id}">›</button>` : '';
-    const acts = isBusy ? '' : `<div class="acts"><button data-a="edit" data-id="${m.id}">✎</button><button data-a="copy" data-id="${m.id}">📋</button><button data-a="pin" data-id="${m.id}">📌</button><button data-a="del" data-id="${m.id}">🗑</button>${!me && last ? `<button data-a="regen" data-id="${m.id}">↻</button><button data-a="goon" data-id="${m.id}">⏩</button>` : ''}${sw}</div>`;
+    const acts = isBusy ? '' : `<div class="acts"><button data-a="edit" data-id="${m.id}">✎</button><button data-a="copy" data-id="${m.id}">📋</button><button data-a="pin" data-id="${m.id}">📌</button><button data-a="del" data-id="${m.id}">🗑</button>${!me && thoughtsOn && Core.innerOf(m) ? `<button data-a="think" data-id="${m.id}">💭</button>` : ''}${!me && last ? `<button data-a="regen" data-id="${m.id}">↻</button><button data-a="goon" data-id="${m.id}">⏩</button>` : ''}${sw}</div>`;
+    const inn = !me && thoughtsOn && openThought === m.id ? Core.innerOf(m) : null;
+    const thought = inn ? `<div class="thought">💭 ${esc(inn.mood)}${inn.strength ? ' · ' + inn.strength + '/3' : ''}${inn.cause ? ' — ' + esc(inn.cause) : ''}${inn.thought ? '<br><i>' + esc(inn.thought) + '</i>' : ''}</div>` : '';
     const pic = m.pic && window.GenieUI && GenieUI.picHTML ? GenieUI.picHTML(m) : '';
     const pend = m.pending && window.GenieUI && GenieUI.pendHTML ? GenieUI.pendHTML(m) : '';
     const acts2 = m.pending ? '' : m.pic && !isBusy ? `<div class="acts"><button data-a="copy" data-id="${m.id}">📋</button><button data-a="del" data-id="${m.id}">🗑</button></div>` : acts;
-    return `<div class="row ${me ? 'me' : ''}" data-row="${m.id}">${me ? '' : faceHTML(c)}<div><div class="who">${me ? esc(st.userName || 'You') : esc(c.name)}</div><div class="bub ${/^\[Scene stopped/.test(text) ? 'err' : ''}${isBusy && !text ? ' typing' : ''}">${pic}${pend}${m.pending ? '' : fmt(text)}</div>${acts2}</div></div>`;
+    return `<div class="row ${me ? 'me' : ''}" data-row="${m.id}">${me ? '' : faceHTML(c)}<div><div class="who">${me ? esc(st.userName || 'You') : esc(c.name)}</div><div class="bub ${/^\[Scene stopped/.test(text) ? 'err' : ''}${isBusy && !text ? ' typing' : ''}">${pic}${pend}${m.pending ? '' : fmt(text)}</div>${thought}${acts2}</div></div>`;
   }
   function renderLog(stick) {
     const log = $('log'), near = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
@@ -108,6 +111,7 @@
     try {
       const r = await Core.generate({ llm: Core.makeLLM(st, { key: getKey(), token: getTok() }), card: card(), st, msgs: history, mode, signal: ctl.signal, prep, wear: ls.getItem('genie.wear.' + active) || '', wardrobe: window.GenieUI && GenieUI.wardrobeLine ? GenieUI.wardrobeLine() : '',
         onToken: (d, full) => { Core.editMsg(target, keep ? keep + ' ' + full : full); paintBusy(target); } });
+      if (r.inner && !r.blocked) Core.setInner(target, r.inner);   // on this version of the message: swipe / regenerate / delete roll the mood back
       Core.addSpend(ls, r.cost, 'chat'); if ((r.wear || (r.off && r.off.length) || (r.on && r.on.length)) && window.GenieUI && GenieUI.onWear) GenieUI.onWear({ wear: r.wear, off: r.off, on: r.on });
       else if (!r.blocked && Core.clothesChange(r.text) && window.GenieUI && GenieUI.checkClothes) GenieUI.checkClothes(r.text);
       if (r.selfie && window.GenieUI && GenieUI.onSelfie) setTimeout(() => GenieUI.onSelfie(r.selfie), 0);
@@ -149,6 +153,7 @@
     const rem = Memory.detectRemember(t); if (rem) Memory.addFact(mem, rem, true);
     mem.userSinceFacts = (mem.userSinceFacts || 0) + 1; saveMem();
     const cl = Memory.crisisLine(ls, t); if (cl) crisisNote = cl;
+    if (Memory.crisis(t) || Memory.unwell(t)) { m.calm = true; saveChat(); }   // a hurt or a quarrel is dropped at once
     run('send', rem);
   }
 
@@ -158,6 +163,7 @@
     if (a === 'earlier') { shown += 120; return renderLog(); }
     if (a === 'pcancel' || a === 'pretry' || a === 'pdel') return U2().pendAction && U2().pendAction(a, id);
     if (a === 'outfit') { notes = []; renderLog(); return U2().drawOutfit && U2().drawOutfit(); }
+    if (a === 'think') { openThought = openThought === id ? '' : id; return renderLog(); }
     if (a === 'crisisx') { crisisNote = ''; return renderLog(); }
     const m = msgs.find(x => x.id === id); if (!m || busy) return;
     if (a === 'del') { if (m.pic && window.GenieUI && GenieUI.onPicDelete) GenieUI.onPicDelete(m.pic); (m.series || []).forEach(x => x !== m.pic && GenieUI.onPicDelete && GenieUI.onPicDelete(x)); Core.deleteMsg(msgs, id); saveChat(); renderLog(); }
@@ -213,6 +219,7 @@
       <h3>Chat</h3>
       <label class="f">Your name</label><input id="s-user" value="${esc(st.userName)}" placeholder="how she calls you">
       <label class="f">Her reply language</label><select id="s-lang">${sel('auto', st.replyLang, 'Auto (the language you write in)')}${sel('uk', st.replyLang, 'Українська')}${sel('ru', st.replyLang, 'Русский')}${sel('en', st.replyLang, 'English')}</select>
+      <label class="f">Her thoughts</label><select id="s-thoughts">${sel('off', st.thoughts || 'off', 'Hidden')}${sel('show', st.thoughts || 'off', 'Show a 💭 under her replies (her mood and private thought)')}</select>
       <label class="c"><input type="checkbox" id="s-adult" ${st.adult ? 'checked' : ''}><span>Adult content (18+). I confirm I am 18 or older.<br><span class="hint">Minors, bestiality, incest, non-consent and real people are always blocked, in every mode.</span></span></label>
       <div class="msgline" id="say"></div>
       <h3>Memory</h3>${memSettingsHTML()}
@@ -271,7 +278,7 @@
   function readForm() {
     const n = Object.assign({}, st, { provider: $('s-prov').value, model: ($('s-model').value || '').trim() || Core.CFG.defaultModel, sceneModel: ($('s-smodel').value || '').trim(),
       localApp: $('s-lapp').value, localUrl: $('s-url').value.trim(), localModel: $('s-lmodel').value.trim(), localThink: $('s-think').checked, stream: $('s-stream').checked,
-      dailyLimit: Math.max(0, Number($('s-limit').value) || 0), userName: $('s-user').value.trim().slice(0, 40), replyLang: $('s-lang').value, adult: $('s-adult').checked });
+      dailyLimit: Math.max(0, Number($('s-limit').value) || 0), userName: $('s-user').value.trim().slice(0, 40), replyLang: $('s-lang').value, thoughts: $('s-thoughts').value, adult: $('s-adult').checked });
     n.memory = readMem();
     return { st: n, key: $('s-key').value.trim(), tok: $('s-ltok').value.trim() };
   }
@@ -298,7 +305,7 @@
   // ---------- character editor ----------
   const FIELDS = [['name', 'Name', 1], ['age', 'Age (18+)', 1], ['looks', 'Looks (body and face)', 3], ['appearance', 'Usual clothes', 3], ['backstory', 'Who she is', 8], ['keyMemories', 'Key memories (always in her mind)', 5],
     ['directive', 'Response style', 4], ['example', 'Example messages', 5], ['user', 'How she sees you', 3]];
-  const SLIDERS = [['warmth', 'Warmth'], ['playfulness', 'Playfulness'], ['sensuality', 'Sensuality'], ['initiative', 'Initiative'], ['depth', 'Depth']];
+  const SLIDERS = [['warmth', 'Warmth'], ['playfulness', 'Playfulness'], ['sensuality', 'Sensuality'], ['initiative', 'Initiative'], ['depth', 'Depth'], ['will', 'Willfulness']];
   // ---------- several characters ----------
   async function switchCard(id) {
     if (busy || !cards.some(c => c.id === id)) return;
@@ -331,7 +338,7 @@
       <p class="hint">Write {name} and {user} instead of names: renaming her is one field. She is always an adult.</p>
       <details><summary>Paste a Kindroid card</summary><textarea id="c-paste" rows="5" placeholder="Backstory: …&#10;Key Memories: …&#10;Response Directive: …&#10;Example Message: …"></textarea><div class="btns"><button id="c-fill">Fill the fields</button></div></details>
       ${FIELDS.map(([k, l, r]) => `<label class="f">${l}</label>` + (r === 1 ? `<input id="c-${k}" value="${esc(c[k])}">` : `<textarea id="c-${k}" rows="${r}">${esc(c[k])}</textarea>`)).join('')}
-      <h3>Temperament</h3>${SLIDERS.map(([k, l]) => `<label class="f">${l}: <span id="v-${k}">${(c.sliders || {})[k] ?? 5}</span></label><input type="range" id="c-${k}" min="0" max="10" value="${(c.sliders || {})[k] ?? 5}">`).join('')}
+      <h3>Temperament</h3>${SLIDERS.map(([k, l]) => `<label class="f">${l}: <span id="v-${k}">${(c.sliders || {})[k] ?? (k === 'will' ? 6 : 5)}</span></label><input type="range" id="c-${k}" min="0" max="10" value="${(c.sliders || {})[k] ?? (k === 'will' ? 6 : 5)}">`).join('')}
       <div class="msgline" id="say"></div>
       <div class="btns"><button class="pri" id="c-save">Save</button><button id="c-reset">Reset to default Jin</button></div>`);
     $('x').onclick = closeSheet;

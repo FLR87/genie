@@ -95,6 +95,9 @@ function detectRemember(text) {
 }
 const CRISIS = /(kill myself|want to die|wanna die|end my life|suicid|hurt myself|harm myself|self[- ]harm|don'?t want to (?:live|be alive)|better off dead|покінчити з собою|хочу померти|не хочу жити|вбити себе|самогубств|нашкодити собі|завдати собі шкоди|покончить с собой|хочу умереть|не хочу жить|убить себя|самоубийств|навредить себе)/i;
 const crisis = text => CRISIS.test(String(text || ''));
+// he says he is clearly unwell (ill, in pain, feeling awful): her quarrel or coolness is dropped at once
+const UNWELL = /\b(?:i(?:'m| am| feel) (?:really |very |so )?(?:sick|ill|unwell|awful|terrible)|i have (?:a )?(?:fever|migraine|flu|high temperature)|i(?:'m| am) in (?:a lot of )?pain)\b|мені (?:дуже |так )?(?:погано|зле|кепсько)|я (?:дуже )?(?:хворий|хвора|захворів|захворіла)|у мене (?:температура|мігрень|грип|болить)|мне (?:очень |так )?(?:плохо|худо)|я (?:очень )?(?:болен|больна|заболел|заболела)|у меня (?:температура|мигрень|грипп|болит)/iu;
+const unwell = text => UNWELL.test(String(text || ''));
 const LIFELINE = 'Lifeline Ukraine: 7333 (free, 24/7)';
 // once per day: store = { getItem, setItem }
 function crisisLine(store, text, d) {
@@ -227,5 +230,5 @@ function search(hist, query, max) {
 }
 
 const Memory = { estimate, search, MEM_LEVELS, MEM_LIMITS, LIFELINE, memDefaults, memEff, budgetChars, newMemory, stem, stems, similarity, parseFacts, addFact, addJournal, triggeredJournals, selectFacts,
-  sortedSummaries, detectRemember, crisis, crisisLine, recall, gapLine, prepare, maintain };
+  sortedSummaries, detectRemember, crisis, unwell, crisisLine, recall, gapLine, prepare, maintain };
 if (typeof module !== 'undefined' && module.exports) module.exports = Memory;

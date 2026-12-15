@@ -1,5 +1,13 @@
 # HISTORY — Genie (newest first)
 
+## 0.12.0 — her own will, lasting moods, private thoughts (Part A of `docs/WILL.md`)
+- `RULES`: «unconditional acceptance» and «gently disagree» replaced by her own will (opinions, dislikes, boundaries, no folding after one push), feelings with causes that last, tone instead of labels, refusals never overridden (hers and his), no guilt-tripping / threats / silent treatment over his absence. Safety rules untouched.
+- Slider «Willfulness» (`will`, default 6, three levels in `temperamentText`); old cards get the default. Jin's default card: warmth 7, new sentences; `migrateJin` (character-jin.js) swaps the two old default sentences in the saved card only when they match exactly.
+- Hidden `[inner: mood | strength 0-3 | cause | private thought]` at the end of each reply (`parseTags`, also without brackets), stored in `msg.inners[v]` (per version), stripped everywhere by `textOf`/`stripInner` (also partial tags while streaming). State = `moodState(msgs)` from the latest replies; fades -1 per 6 h and -1 per 8 replies with the same cause; missing tag carries on. Tail only (`moodLine`), never the cached opening. Story: off; Roleplay: her character's feelings. Reply token limit +110 (`INNER_ROOM`) outside Story.
+- Crisis (`Memory.crisis`) or «unwell» (`Memory.unwell`) in his message sets `calm` on it: the mood is dropped at once (all moods, not only negative ones) and the tail tells her to drop any quarrel.
+- Setting «Her thoughts» (off / show): 💭 under her reply shows mood and private thought. The test stub now ends replies with an `[inner:]` line.
+- Export/import keep `inners` and `calm`. Tests: core 106, `ui.chat.js` +1 scenario (hidden while streaming, 💭).
+
 ## 0.11.6 — avatar falls back to the closest drawn look
 - When the outfit she wears now was never drawn, the bubble and the small faces use the closest drawn look of the same face (at least half of that look's words found in the new description; newest wins ties) instead of the plain default face. No match: the plain face as before.
 

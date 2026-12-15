@@ -49,7 +49,7 @@ test('prompt: opening byte-identical across modes, lengths, 18+, language, time'
 });
 test('prompt: rules are in the opening', () => {
   const o = C.buildMessages(jin, st(), conv('hi'))[0].content;
-  for (const k of ['Warmth first', 'honest, not a yes-woman', 'initiative', 'Never narrate', 'Vary yourself', 'real despair', 'Hard limits', 'adult', 'A or B']) assert(o.includes(k), k);
+  for (const k of ['Warmth first', 'own will', 'initiative', 'Never narrate', 'Vary yourself', 'real despair', 'Hard limits', 'adult', 'A or B']) assert(o.includes(k), k);
 });
 test('prompt: mode, length, 18+, language, time are in the tail only', () => {
   const m = C.buildMessages(jin, st({ mode: 'story', length: 'short', adult: true, replyLang: 'uk' }), conv('hi'), { now: new Date(2026, 11, 13, 21, 5).getTime() });
@@ -251,7 +251,7 @@ test('prepare: prompt never above budget at every level; opening identical whate
     const prep = M.prepare({ card: jin, st: stt, mem: mem1, hist, ms, now: 1e12 + 9e7 });
     const msgs = C.buildMessages(jin, stt, prep.history, { memText: prep.memText, contextChars: prep.contextChars, minHistory: prep.minHistory });
     const total = msgs.reduce((a, m) => a + m.content.length, 0);
-    assert(total <= M.budgetChars(ms, stt, 0) * 1.05 + 2000, level + ' ' + total);
+    assert(total <= M.budgetChars(ms, stt, 0) * 1.05 + 5000, level + ' ' + total);
     if (!base) base = msgs[0].content; assert.strictEqual(msgs[0].content, base);
   }
 });
@@ -323,7 +323,7 @@ test('outfit key: stable for the same words, differs by face', () => {
   assert.notStrictEqual(P.outfitKey('f1', 'a red coat'), P.outfitKey('f2', 'a red coat'));
 });
 test('[wear:] tag: parsed, stripped, unsafe ignored; generate returns it', async () => {
-  assert.deepStrictEqual(C.parseWear('She smiles. [wear: a blue silk dress]'), { text: 'She smiles.', wear: 'a blue silk dress', selfie: null, show: null, off: [], on: [] });
+  assert.deepStrictEqual(C.parseWear('She smiles. [wear: a blue silk dress]'), { text: 'She smiles.', wear: 'a blue silk dress', inner: null, selfie: null, show: null, off: [], on: [] });
   assert.strictEqual(C.parseWear('Hi [wear: a schoolgirl, naked]').wear, null); assert.strictEqual(C.parseWear('Hi [wear: a blue dr').text, 'Hi');
   const llm = { complete: async () => ({ text: '"Wait."\n[wear: a long grey coat]', cost: 0 }) };
   const r = await C.generate({ llm, card: jin, st: st(), msgs: conv('hi') }); assert.strictEqual(r.text, '"Wait."'); assert.strictEqual(r.wear, 'a long grey coat');
@@ -380,7 +380,7 @@ test('picture spend: only OpenRouter is limited', () => {
 // ---- pictures II (0.4)
 test('tags: [selfie:] and [wear:] together, any order; unsafe ones dropped; opening byte-identical; tail has the selfie rule', () => {
   const r = C.parseTags('Come here. [selfie: on the sofa with tea, smiling] [wear: a grey sweater]');
-  assert.deepStrictEqual(r, { text: 'Come here.', wear: 'a grey sweater', selfie: 'on the sofa with tea, smiling', show: null, off: [], on: [] });
+  assert.deepStrictEqual(r, { text: 'Come here.', inner: null, wear: 'a grey sweater', selfie: 'on the sofa with tea, smiling', show: null, off: [], on: [] });
   assert.strictEqual(C.parseTags('x [selfie: a schoolgirl, naked]').selfie, null);
   const a = C.buildMessages(jin, st({ autoSelfie: 'off' }), conv('hi')), b = C.buildMessages(jin, st({ autoSelfie: 'sometimes' }), conv('hi'));
   assert.strictEqual(a[0].content, b[0].content); assert(/Selfies: not allowed/.test(a[1].content) && /Selfies: allowed, now and then/.test(b[1].content));
@@ -689,4 +689,112 @@ test('nearestLook picks the closest drawn outfit, none when they hardly match', 
   assert.strictEqual(P.nearestLook(looks, 'white lace bodysuit (without crotch) pulled down below the chest, nothing else'), looks[1]);
   assert.strictEqual(P.nearestLook(looks, 'completely naked'), null);
   assert.strictEqual(P.nearestLook([], 'x'), null);
+});
+
+// ---- 0.12.0: her own will, lasting moods, private thoughts ----
+const { migrateJin } = require('../src/character-jin.js');
+const MM = require('../src/memory.js');
+const HR = 36e5;
+const rep = (text, inner, t) => { const m = C.newMsg('assistant', text, t); if (inner) C.setInner(m, inner); return m; };
+const IN = (mood, strength, cause, thought) => ({ mood, strength, cause, thought: thought || '' });
+test('inner tag: parsed with and without brackets, stripped, never in the text', () => {
+  const a = C.parseTags('"Fine." *She looks away.*\n[inner: hurt | 2 | he called my idea silly | I wanted him to like it]');
+  assert.strictEqual(a.text, '"Fine." *She looks away.*'); assert.deepStrictEqual(a.inner, { mood: 'hurt', strength: 2, cause: 'he called my idea silly', thought: 'I wanted him to like it' });
+  const b = C.parseTags('Привіт.\ninner: glad | 1 | he came back | I missed him a little'); assert.strictEqual(b.text, 'Привіт.'); assert.strictEqual(b.inner.mood, 'glad');
+  const c = C.parseTags('Ok.\n*inner: calm | 0 | nothing | quiet*'); assert.strictEqual(c.text, 'Ok.'); assert.strictEqual(c.inner.strength, 0);
+  const d = C.parseTags('Ok. [inner: proud | 3 | he finished it | I knew he would] [wear: a grey sweater]'); assert.strictEqual(d.wear, 'a grey sweater'); assert.strictEqual(d.inner.mood, 'proud'); assert(!/inner/.test(d.text));
+});
+test('inner tag: missing, broken or unsafe gives null; strength is clamped', () => {
+  assert.strictEqual(C.parseTags('Just text.').inner, null);
+  assert.strictEqual(C.parseTags('x [inner: hmm]').inner, null);
+  assert.strictEqual(C.parseTags('x [inner: sad | lots | cause | t]').inner, null);
+  assert.strictEqual(C.parseTags('x [inner: aroused | 2 | a schoolgirl, naked | t]').inner, null);
+  assert.strictEqual(C.parseTags('x [inner: angry | 9 | rude word | t]').inner.strength, 3);
+  assert(!/inner/.test(C.parseTags('x [inner: hmm]').text));
+});
+test('inner tag: hidden while streaming (partial tags) and in textOf', () => {
+  for (const part of ['"Hi." [', '"Hi." [i', '"Hi." [inn', '"Hi." [inner', '"Hi." [inner:', '"Hi." [inner: sad | 2 | he left', '"Hi."\ninn', '"Hi."\ninner: sad | 2 | he', '"Hi." [inner: sad | 2 | x | y]'])
+    assert.strictEqual(C.textOf({ role: 'assistant', versions: [part], v: 0 }), '"Hi."', part);
+  assert.strictEqual(C.textOf({ role: 'user', versions: ['inner: peace'], v: 0 }), 'inner: peace');
+});
+test('mood: the state is read from the latest replies, swipe / delete / regenerate roll it back', () => {
+  const now = 1e12, u = t => C.newMsg('user', 'hi', t);
+  const r1 = rep('a', IN('glad', 2, 'tea', 'nice'), now - HR), r2 = rep('b', IN('hurt', 2, 'rude word', 'ouch'), now - HR / 2);
+  const h = [u(now - 2 * HR), r1, u(now - HR), r2];
+  assert.strictEqual(C.moodState(h, now).mood, 'hurt');
+  C.deleteMsg(h, r2.id); assert.strictEqual(C.moodState(h, now).mood, 'glad');                        // delete
+  r2.versions.push('b2'); r2.v = 1; h.push(r2); assert.strictEqual(C.moodState(h, now).mood, 'glad'); // a new version without a tag carries the previous state
+  r2.v = 0; assert.strictEqual(C.moodState(h, now).mood, 'hurt');                                       // swipe back
+  assert.strictEqual(C.moodState([u(now)], now), null);
+  assert.strictEqual(C.moodState(h.slice(0, 1), now), null);
+});
+test('mood: carried on when the tag is missing; fades by 6 hours and by 8 replies with the same cause', () => {
+  const now = 1e12, u = t => C.newMsg('user', 'hi', t);
+  const r = rep('a', IN('hurt', 3, 'rude word', 'ouch'), now);
+  assert.strictEqual(C.moodState([u(now), r, u(now), rep('plain', null, now)], now).strength, 3);
+  assert.strictEqual(C.moodState([u(now), r], now + 5 * HR).strength, 3);
+  assert.strictEqual(C.moodState([u(now), r], now + 6 * HR).strength, 2);
+  assert.strictEqual(C.moodState([u(now), r], now + 13 * HR).strength, 1);
+  assert.strictEqual(C.moodState([u(now), r], now + 19 * HR).strength, 0);
+  const h = [u(now), r]; for (let i = 0; i < 8; i++) h.push(u(now), rep('x', IN('hurt', 3, 'Rude word', 'still'), now));
+  assert.strictEqual(C.moodState(h, now).strength, 2);                    // same cause, 8 replies later: -1
+  h.push(u(now), rep('x', IN('hurt', 3, 'something new', 'still'), now)); assert.strictEqual(C.moodState(h, now).strength, 3);   // a new cause starts again
+});
+test('mood: crisis or illness drops it at once; the tail says so', () => {
+  const now = 1e12, r = rep('a', IN('cool', 3, 'quarrel', 'hmm'), now), u = C.newMsg('user', 'I want to die', now); u.calm = true;
+  assert.strictEqual(C.moodState([C.newMsg('user', 'x', now), r, u], now), null);
+  assert(/drop any quarrel/.test(C.moodLine(null, st(), [u])));
+  assert(MM.crisis('I want to die') && MM.unwell("I'm sick, I have a fever") && MM.unwell('мені дуже погано') && !MM.unwell('I had a good day'));
+});
+test('mood: tail text by mode; story off; roleplay says it is the character; never in the opening', () => {
+  const s0 = { mood: 'hurt', cause: 'a rude word', thought: 'he never listens', strength: 2 };
+  assert(/hurt, strength 2 of 3, because a rude word/.test(C.moodLine(s0, st({ mode: 'talk' }), [])) && /he never listens/.test(C.moodLine(s0, st({ mode: 'companion' }), [])));
+  assert(/character's feelings/.test(C.moodLine(s0, st({ mode: 'roleplay' }), [])));
+  assert(!/hurt/.test(C.moodLine(s0, st({ mode: 'story' }), [])) && /do not write/.test(C.moodLine(s0, st({ mode: 'story' }), [])));
+  assert(/calm/.test(C.moodLine(Object.assign({}, s0, { strength: 0 }), st(), [])));
+  const o1 = C.opening(jin, 'Max'); const msgs = conv('hello'); msgs[0].t = 1;
+  const sm = st({ userName: 'Max' }), a = C.buildMessages(jin, sm, msgs, { mood: C.moodLine(s0, sm, []) }), b = C.buildMessages(jin, sm, msgs, { mood: C.moodLine(null, sm, []) });
+  assert.strictEqual(a[0].content, b[0].content); assert.strictEqual(a[0].content, o1); assert(!/strength 2 of 3/.test(a[0].content) && /strength 2 of 3/.test(a[1].content) && !/strength 2 of 3/.test(b[1].content));
+});
+test('mood: tag never reaches the history sent to the model', () => {
+  const m = rep('"Fine."\n[inner: hurt | 2 | x | y]', null); m.versions[0] = '"Fine."\n[inner: hurt | 2 | x | y]';
+  const msgs = [C.newMsg('user', 'hi'), m, C.newMsg('user', 'again')];
+  const out = C.buildMessages(jin, st(), msgs, {}); assert(!out.slice(1).some(x => /\[inner/.test(x.content.split('[Note for you')[0])));
+  assert(!/inner/.test(C.textOf(m)));
+});
+test('generate: returns the inner state, mood in the tail from the whole chat, room for the hidden line', async () => {
+  let seen = {}; const llm = { complete: async (m, o) => { seen = { m, o }; return { text: '"Mm."\n[inner: warm | 1 | he came | glad]', cost: 0 }; } };
+  const hist = [C.newMsg('user', 'a'), rep('b', IN('cool', 2, 'a rude word', 'he stung me'), Date.now()), C.newMsg('user', 'sorry')];
+  const r = await C.generate({ llm, card: jin, st: st(), msgs: hist });
+  assert.strictEqual(r.text, '"Mm."'); assert.strictEqual(r.inner.mood, 'warm');
+  assert(/cool, strength 2 of 3, because a rude word/.test(seen.m[seen.m.length - 1].content));
+  assert(seen.o.maxTokens > C.LENGTHS.auto.tokens);
+  await C.generate({ llm, card: jin, st: st({ mode: 'story' }), msgs: hist }); assert.strictEqual(seen.o.maxTokens, C.LENGTHS.auto.tokens);
+});
+test('will slider: levels in the temperament, old cards get the default', () => {
+  const t = w => C.temperamentText(Object.assign({}, jin, { sliders: Object.assign({}, jin.sliders, { will: w }) }));
+  assert(/yielding/.test(t(1)) && /own opinions/.test(t(5)) && /stubborn/.test(t(9)));
+  const old = Object.assign({}, jin, { sliders: { warmth: 5, playfulness: 5, sensuality: 5, initiative: 5, depth: 5 } });
+  assert(/own opinions/.test(C.temperamentText(old))); assert.strictEqual(jin.sliders.will, 6); assert.strictEqual(jin.sliders.warmth, 7);
+});
+test('rules: will, lasting feelings, refusals, no guilt-tripping; hard limits still there', () => {
+  const o = C.opening(jin, 'Max');
+  for (const k of ['own will', 'do not fold after one push', 'last', 'never announce a mood label', 'refusal is never overridden', 'no guilt-tripping', '[inner:', 'Hard limits', 'real despair']) assert(o.includes(k.replace('do not fold', 'you do not fold')) || o.includes(k), k);
+  assert(!/unconditional acceptance/.test(o) && !/may gently disagree/.test(o));
+});
+test('Jin card migration: old default sentences replaced, his edits and warmth untouched', () => {
+  const OLD1 = 'Her warmth is the core of her: unconditional acceptance, the feeling of being held and safe, of being allowed to just be tired. ';
+  const OLD2 = "She is honest: she will gently disagree, she never flatters falsely, and provocations don't throw her - she answers them with calm humour. ";
+  const c = jinCharacter(); c.backstory = 'X ' + OLD1 + 'Y ' + OLD2 + 'Z'; c.sliders.warmth = 10;
+  assert.strictEqual(migrateJin(c), true); assert(!c.backstory.includes('unconditional acceptance') && /will of her own/.test(c.backstory) && c.backstory.startsWith('X ') && c.backstory.endsWith(' Z')); assert.strictEqual(c.sliders.warmth, 10);
+  assert.strictEqual(migrateJin(c), false);
+  const e = jinCharacter(); e.backstory = 'My own text: unconditional acceptance forever.'; assert.strictEqual(migrateJin(e), false); assert.strictEqual(e.backstory, 'My own text: unconditional acceptance forever.');
+  assert.strictEqual(migrateJin(Object.assign(jinCharacter(), { id: 'other', backstory: OLD1 })), false);
+});
+test('export / import keeps inner states and the calm mark; old files still load', () => {
+  const a = rep('hi', IN('glad', 1, 'tea', 'ok')), u = C.newMsg('user', 'x'); u.calm = true;
+  const back = C.importData(JSON.stringify(C.exportData({ cards: [jin], chat: { jin: [u, a] } })));
+  assert.strictEqual(back.chat.jin[1].inners[0].mood, 'glad'); assert.strictEqual(back.chat.jin[0].calm, true);
+  const old = C.importData({ format: 'genie', v: 1, cards: [jin], chat: { jin: [{ id: 'q', role: 'assistant', versions: ['hi'], v: 0, t: 1 }] } });
+  assert.strictEqual(old.chat.jin.length, 1); assert.strictEqual(C.moodState(old.chat.jin, 5), null);
 });

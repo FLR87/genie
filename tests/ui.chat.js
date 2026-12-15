@@ -238,3 +238,22 @@ const assert = require('assert');
   assert.strictEqual(await p.locator('[data-a="pcancel"]').count(), 0); assert.strictEqual(n, 2);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.queue ok');
 })().catch(e => { console.error(e); process.exit(1); });
+// 0.12.0: the hidden [inner:] line is never visible, not even while streaming; 💭 shows mood and private thought when the setting is on
+(async () => {
+  const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 400, height: 800 } })).newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + require('path').join(__dirname, '../dist/genie.html')); await p.waitForSelector('#bubble');
+  await p.evaluate(() => { window.__leak = []; new MutationObserver(() => { const t = document.getElementById('log').textContent; if (/inner|\[i|glad he is here/i.test(t) && !/💭/.test(t)) window.__leak.push(t.slice(-80)); }).observe(document.getElementById('log'), { subtree: true, childList: true, characterData: true }); });
+  await p.fill('#txt', 'Hello Jin'); await p.click('#send'); await p.waitForTimeout(2500);
+  assert.deepStrictEqual(await p.evaluate(() => window.__leak), []);
+  const m = await p.evaluate(() => window.__genie.msgs[1]);
+  assert(!/inner/.test(m.versions[0]) && m.inners[0].mood === 'warm');
+  assert.strictEqual(await p.locator('[data-a=think]').count(), 0);               // off by default
+  await p.click('#bset'); await p.selectOption('#s-thoughts', 'show'); await p.click('#s-save'); await p.click('#x');
+  await p.click('[data-a=think]'); assert(/warm/.test(await p.textContent('.thought')) && /glad he is here/.test(await p.textContent('.thought')));
+  await p.click('[data-a=think]'); assert.strictEqual(await p.locator('.thought').count(), 0);
+  await p.click('[data-a=regen]'); await p.waitForTimeout(2500);
+  assert.strictEqual(await p.evaluate(() => window.__genie.msgs[1].inners.filter(Boolean).length), 2);
+  assert.deepStrictEqual(await p.evaluate(() => window.__leak.filter(t => !/💭/.test(t))), []);
+  assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.thoughts ok');
+})().catch(e => { console.error(e); process.exit(1); });

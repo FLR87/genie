@@ -1,6 +1,6 @@
 # STATUS — Genie
 
-Build: **0.11.6**. The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
+Build: **0.12.0**. The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
 
 ## What exists (short map)
 - **Chat** (`src/core.js`, `src/ui.js`): one character (Jin, several cards), modes Talk / Companion / Roleplay / Story, 18+ switch (off by default), providers OpenRouter / local (KoboldCpp, LM Studio, Ollama) / test stub, streaming, spend counter and limit, export / import (no keys), PWA.
@@ -8,11 +8,12 @@ Build: **0.11.6**. The spec (stages 0.1–0.5) is finished; everything since is 
 - **Memory** (`src/memory.js`): facts, journals, summaries, recall, budget levels, 🧠 screen.
 - **Pictures** (`src/pictures.js`, `src/ui-pics.js`, `src/ui-photo.js`): face and looks, photo of the moment (reproduces the described positions), selfies (queued, with a chat placeholder), «show me» (close-up / demonstrating pose), show her a picture, one FIFO queue (🖼). Explicit only with 18+ AND ComfyUI / KoboldCpp.
 - **Clothes**: worn pieces list with hidden `[wear: / off: / on:]` tags (also without brackets), safety net for prose, English inside / translated outside, footwear only when listed, wardrobe (`src/ui-wardrobe.js`, 👗), dynamic bubble and small faces.
+- **Her will** (`docs/WILL.md` Part A): own opinions and boundaries in `RULES`, slider Willfulness, hidden `[inner:]` mood and private thought per message version, fading in code, tail only, 💭 under the reply (setting «Her thoughts»).
 - **Replies**: language follows the chat; Russian words in Ukrainian are rewritten.
-- Tests: `node tests/core.test.js` (86), `tests/ui.chat.js` (Playwright, 8 scenarios, mocks).
+- Tests: `node tests/core.test.js` (86), `tests/ui.chat.js` (Playwright, 9 scenarios, mocks).
 
 ## Next
-Nothing planned. Fix what shows up in the owner's play. Ideas that need approval: voice, interface languages, a «show closer again» button, a filmstrip of undressing steps (see `docs/IDEAS.md`).
+**Part B of `docs/WILL.md` (0.13.0): relationship stage, note and open threads in her memory.** Then fix what shows up in the owner's play. Ideas that need approval: voice, interface languages, a «show closer again» button, a filmstrip of undressing steps (see `docs/IDEAS.md`).
 
 ## Known issues
 - Default OpenRouter model `deepseek/deepseek-v4-flash` is weak in Ukrainian: pick a stronger model or fix the reply language.
