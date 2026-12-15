@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.14.1 — optional translation of book passages
+- 📚 page: per-book select «No translation / → Ukrainian / → English» (`meta.tr`, off by default). The card shows the translation; tap its header to flip to the original. One extra model call per passage, lazily, skipped for the stub provider and when the budget is spent; the result passes the safety check. Cached in `genie.booktr.<bookId>` (newest 60), removed with the book, never exported. She still reads the original.
+
 ## 0.14.0 — reading a book together (`docs/BOOKS.md`)
 - 📚 page: add a .txt / .fb2 (utf-8, BOM, windows-1251 detected; 6 MB, 30 books), rename, Read / Continue, restart, delete (two-tap). Books live in IndexedDB `genie-books`; bookmark in `genie.bookprog.<card>`; never exported, never in the repo.
 - Reading bar: Next ▶ shows the next ~1100-char passage as a quote card, Jin reacts; ⏪ moves the bookmark back; ✕ pauses. Passages failing the safety check are skipped (not shown, not sent).

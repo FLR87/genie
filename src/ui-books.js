@@ -24,8 +24,30 @@
 
   // ---------- the passage card in the chat ----------
   const paras = t => String(t || '').split(/\n\n/).map(p => /^## /.test(p) ? `<h4>${esc(p.slice(3))}</h4>` : `<p>${esc(p)}</p>`).join('');
+  // translation of a passage (per book: meta.tr = target language or ''); kept in `genie.booktr.<bookId>` (newest 60), never exported
+  const TK = id => 'genie.booktr.' + id, trying = new Set(), showOrig = new Set();
+  const trOf = (id, pos) => (jget(TK(id), {})[pos] || '');
+  async function translate(id, pos) {
+    const key = id + ':' + pos, meta = metaOf(id), st = U.st;
+    if (trying.has(key) || !meta || !meta.tr || st.provider === 'stub' || !Core.canSpend(ls, st) || trOf(id, pos)) return;
+    const c = await chunksOf(id); if (!c || !c[pos]) return;
+    trying.add(key);
+    try {
+      const r = await Core.makeLLM(st, { key: U.getKey(), token: U.getTok() }).complete([{ role: 'system', content: `You translate a passage of a book into ${meta.tr}. Keep the paragraphs, a line starting with "## " stays a heading, keep the style and names. Return ONLY the translation, nothing else.` }, { role: 'user', content: c[pos] }], { maxTokens: 1600, temperature: 0.3 });
+      Core.addSpend(ls, r.cost, 'memory');
+      const t = String(r.text || '').trim();
+      if (t && Books.passageOk(t)) { const a = jget(TK(id), {}); a[pos] = t; const ks = Object.keys(a).sort((x, y) => x - y); while (ks.length > 60) delete a[ks.shift()]; ls.setItem(TK(id), JSON.stringify(a)); U.renderLog(); }
+    } catch (e) { /* the original stays */ }
+    trying.delete(key);
+  }
   U.bookHTML = m => {
     const c = cache.get(m.book.id), meta = metaOf(m.book.id);
+    if (c && c[m.book.pos] && meta && meta.tr) {
+      const t = trOf(m.book.id, m.book.pos);
+      if (!t) translate(m.book.id, m.book.pos);
+      else if (!showOrig.has(m.book.id + ':' + m.book.pos)) return `<div class="bookcard"><div class="bh" data-bko="${m.book.id}:${m.book.pos}" title="Tap for the original">📖 ${esc(meta.title)} · ${m.book.pos + 1}/${c.length} · ${esc(meta.tr)} ⇄</div>${paras(t)}</div>`;
+      else return `<div class="bookcard"><div class="bh" data-bko="${m.book.id}:${m.book.pos}" title="Tap for the translation">📖 ${esc(meta.title)} · ${m.book.pos + 1}/${c.length} · original ⇄</div>${paras(c[m.book.pos])}</div>`;
+    }
     if (!c || !c[m.book.pos]) { if (!loading.has(m.book.id)) { loading.add(m.book.id); chunksOf(m.book.id).then(x => { loading.delete(m.book.id); if (x) U.renderLog(); }); } return esc(Core.textOf(m)); }
     return `<div class="bookcard"><div class="bh">📖 ${esc(meta ? meta.title : 'Book')} · ${m.book.pos + 1}/${c.length}</div>${paras(c[m.book.pos])}</div>`;
   };
@@ -91,6 +113,7 @@
       <div class="btns"><button class="pri" id="bk-add" ${list.length >= MAXB ? 'disabled' : ''}>Add a book</button></div><input type="file" id="bk-file" accept=".txt,.fb2,.xml,text/plain" hidden>
       <div class="msgline" id="say"></div>
       ${list.map(b => { const pr = Object.assign(Books.newProgress(), pg[b.id] || {}), pc = Books.percent(pr, b.n); return `<div class="item"><div style="flex:1"><input data-bkt="${b.id}" value="${esc(b.title)}"><small class="hint">${esc(b.author || '')}${b.author ? ' · ' : ''}${b.n} passages · ${pr.done ? 'finished' : pr.pos < 0 ? 'not started' : pc + '% read'}${act === b.id ? ' · reading now' : ''}</small></div>
+        <select data-bkl="${b.id}" title="Translate passages in the chat"><option value="">No translation</option><option ${b.tr === 'Ukrainian' ? 'selected' : ''} value="Ukrainian">→ Ukrainian</option><option ${b.tr === 'English' ? 'selected' : ''} value="English">→ English</option></select>
         <button data-bk="read" data-id="${b.id}">${pr.pos < 0 || pr.done ? '▶ Read' : '▶ Continue'}</button><button data-bk="restart" data-id="${b.id}" title="Start over">${ask === 'r' + b.id ? 'Sure?' : '↺'}</button><button data-bk="del" data-id="${b.id}">${ask === 'd' + b.id ? 'Sure?' : '🗑'}</button></div>`; }).join('') || '<p class="hint">No books yet.</p>'}`);
     $('x').onclick = U.closeSheet;
     $('bk-add').onclick = () => $('bk-file').click();
@@ -104,19 +127,20 @@
         cache.set(meta.id, chunks); const l = books(); l.push(meta); saveBooks(l); page(); say(`Added «${meta.title}»: ${meta.n} passages.`);
       } catch (err) { say('Could not read that file.', true); }
     };
-    $('sheetbox').onchange = e => { const id = e.target.dataset.bkt; if (!id) return; const l = books(), b = l.find(x => x.id === id), t = e.target.value.trim().slice(0, 120); if (b && t && Core.checkText(t).ok) { b.title = t; saveBooks(l); } else if (b) e.target.value = b.title; };
+    $('sheetbox').onchange = e => { const lid = e.target.dataset.bkl; if (lid) { const l = books(), b = l.find(x => x.id === lid); if (b) { b.tr = e.target.value; saveBooks(l); U.renderLog(); } return; } const id = e.target.dataset.bkt; if (!id) return; const l = books(), b = l.find(x => x.id === id), t = e.target.value.trim().slice(0, 120); if (b && t && Core.checkText(t).ok) { b.title = t; saveBooks(l); } else if (b) e.target.value = b.title; };
     $('sheetbox').onclick = e => {
       const b = e.target.closest('button'); if (!b || !b.dataset.bk) return; const id = b.dataset.id, k = b.dataset.bk;
       if (k === 'read') { ask = ''; ls.setItem(AK(U.card().id), id); const m = metaOf(id); U.closeSheet(); U.note(`Reading «${m.title}». Tap Next ▶ when you are ready.`); }
       else if (k === 'restart') { if (ask !== 'r' + id) { ask = 'r' + id; return page(); } ask = ''; setProg(id, Books.newProgress()); page(); say('Started over (her memory of this book is cleared too).'); }
       else if (k === 'del') {
         if (ask !== 'd' + id) { ask = 'd' + id; return page(); } ask = '';
-        saveBooks(books().filter(x => x.id !== id)); cache.delete(id); del(id);
+        saveBooks(books().filter(x => x.id !== id)); cache.delete(id); del(id); ls.removeItem(TK(id));
         for (const c of U.cards()) { const a = jget(PK(c.id), {}); if (a[id]) { delete a[id]; ls.setItem(PK(c.id), JSON.stringify(a)); } if (ls.getItem(AK(c.id)) === id) ls.removeItem(AK(c.id)); }
         page(); say('Deleted.');
       }
     };
   }
+  document.addEventListener('click', e => { const h = e.target.closest && e.target.closest('[data-bko]'); if (!h) return; const k = h.dataset.bko; showOrig.has(k) ? showOrig.delete(k) : showOrig.add(k); U.renderLog(); });
   $('bbook').onclick = () => { ask = ''; page(); };
   U.bookBar();
 })();

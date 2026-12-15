@@ -296,3 +296,22 @@ const assert = require('assert');
   assert.strictEqual(await p.locator('[data-bk=read]').count(), 0); assert.deepStrictEqual(await prog(), {});
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.books ok');
 })().catch(e => { console.error(e); process.exit(1); });
+// 0.14.1: per-book translation of passage cards (preset translation shown, tap for the original, setting persists)
+(async () => {
+  const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 400, height: 800 } })).newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + require('path').join(__dirname, '../dist/genie.html')); await p.waitForSelector('#bubble');
+  const text = Array.from({ length: 60 }, (_, i) => `Paragraph ${i}: the old lighthouse keeper watched the grey sea and counted the ships.`).join('\n\n');
+  await p.click('#bbook'); await p.setInputFiles('#bk-file', { name: 'lh.txt', mimeType: 'text/plain', buffer: Buffer.from(text) });
+  await p.waitForSelector('[data-bk=read]'); await p.selectOption('[data-bkl]', 'Ukrainian');
+  const id = await p.evaluate(() => JSON.parse(localStorage.getItem('genie.books'))[0].id);
+  assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('genie.books'))[0].tr), 'Ukrainian');
+  await p.evaluate(i => localStorage.setItem('genie.booktr.' + i, JSON.stringify({ 0: 'Старий доглядач маяка дивився на море.' })), id);
+  await p.click('[data-bk=read]'); await p.click('[data-bb=next]'); await p.waitForSelector('.bookcard'); await p.waitForTimeout(1500);
+  assert(/доглядач/.test(await p.textContent('.bookcard')));
+  await p.click('[data-bko]'); assert(/lighthouse keeper/.test(await p.textContent('.bookcard')));
+  await p.click('[data-bko]'); assert(/доглядач/.test(await p.textContent('.bookcard')));
+  await p.click('#bbook'); await p.click('[data-bk=del]'); await p.click('[data-bk=del]');
+  assert.strictEqual(await p.evaluate(i => localStorage.getItem('genie.booktr.' + i), id), null);
+  assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.booktr ok');
+})().catch(e => { console.error(e); process.exit(1); });
