@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.13.2 — «wearing: …» lines are hidden
+- A reply could end with a visible line like «wearing: soft cream knit sweater, …» (the model's own wording of the wear tag). `wearing:` now counts as `wear:` (bracketed or bare): it is parsed as her outfit and hidden in the text, also while streaming.
+
 ## 0.13.1 — the hidden `[inner:]` line really stays hidden
 - A Ukrainian reply showed the line in the bubble: the model wrote the label with a Cyrillic look-alike letter (or renamed it) and the filter looked only for the exact word. Now the line is recognised by its shape too («label: mood | 0-3 | …»), also with look-alike letters, and any bracket still open at the very end of a reply is hidden (streaming). Applies to the text shown and to parsing (`stripInner`, `parseTags`).
 

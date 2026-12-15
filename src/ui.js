@@ -47,7 +47,7 @@
 
   // ---------- chat rendering ----------
   function fmt(t) {
-    return esc(String(t).replace(/\s*\[(?:wear|selfie):[^\]]*\]?/gi, '')).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\*([^*\n]+)\*/g, '<i>$1</i>')
+    return esc(String(t).replace(/\s*\[(?:wear(?:ing)?|selfie|off|on|show):[^\]]*\]?/gi, '')).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\*([^*\n]+)\*/g, '<i>$1</i>')
       .replace(/(&quot;[^\n]*?&quot;|“[^\n]*?”|«[^\n]*?»)/g, '<span class="q">$1</span>');
   }
   const faceHTML = (c, cls) => face(c) ? `<img class="face" ${cls || ''} src="${face(c)}" alt="">` : `<div class="face">${esc((c.name || '?')[0])}</div>`;

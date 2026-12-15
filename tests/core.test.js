@@ -850,3 +850,11 @@ test('inner tag: look-alike letters and other labels are still hidden and parsed
   assert.strictEqual(C.textOf({ role: 'assistant', versions: ['A [b] c. "ok" [see: 5]'], v: 0 }), 'A [b] c. "ok" [see: 5]');
   assert.strictEqual(C.textOf({ role: 'assistant', versions: ['Hi. [внутр'], v: 0 }), 'Hi.');   // an open bracket at the very end while streaming
 });
+
+test('«wearing: …» is a wear tag: hidden in the text, parsed as the outfit', () => {
+  for (const x of ['Hi.\n*wearing: soft cream knit sweater, jeans*', 'Hi.\nWearing: soft cream knit sweater, jeans', 'Hi. [wearing: soft cream knit sweater, jeans]']) {
+    assert.strictEqual(C.parseTags(x).text, 'Hi.', x); assert(/soft cream knit sweater/.test(C.parseTags(x).wear), x);
+  }
+  assert.strictEqual(C.textOf({ role: 'assistant', versions: ['Hi.\nwearing: a cream sweater'], v: 0 }), 'Hi.');
+  assert.strictEqual(C.parseTags('She is wearing: a hat.').text, 'She is wearing: a hat.');
+});
