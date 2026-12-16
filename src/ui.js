@@ -10,11 +10,12 @@
 
   let cards = jget('genie.cards', null), active = ls.getItem('genie.active') || 'jin';
   if (!Array.isArray(cards) || !cards.length) cards = [jinCharacter()];
-  // 0.17.0, once: the fiery text leaves the card that wore it, and Marisol, who it was for, moves in as a character of her own
-  if (!ls.getItem('genie.marisol')) {
-    ls.setItem('genie.marisol', '1');
-    const worn = cards.filter(undoFire); if (worn.length) ls.setItem('genie.firemove', worn[0].id);
-    if (!cards.some(c => c.id === 'marisol')) { cards.push(marisolCharacter()); if (!ls.getItem('genie.wardrobe.marisol')) ls.setItem('genie.wardrobe.marisol', JSON.stringify(starterWardrobe(marisolCharacter()))); }
+  // 0.17.0, once: the fiery text leaves the card that wore it
+  if (!ls.getItem('genie.marisol')) { const worn = cards.filter(undoFire); if (worn.length) ls.setItem('genie.firemove', worn[0].id); }
+  // each new built-in character moves in once, with her starter wardrobe; deleted, she stays away until he brings her back
+  for (const id of Object.keys(BUILTIN)) {
+    if (id === 'jin' || ls.getItem('genie.' + id)) continue; ls.setItem('genie.' + id, '1');
+    if (!cards.some(c => c.id === id)) { const n = BUILTIN[id](); cards.push(n); if (!ls.getItem('genie.wardrobe.' + id)) ls.setItem('genie.wardrobe.' + id, JSON.stringify(starterWardrobe(n))); }
     ls.setItem('genie.cards', JSON.stringify(cards));
   }
   if (!cards.some(c => c.id === active)) active = cards[0].id;

@@ -1,9 +1,9 @@
 # STATUS — Genie
 
-Build: **0.17.0**. The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
+Build: **0.18.0**. The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
 
 ## What exists (short map)
-- **Chat** (`src/core.js`, `src/ui.js`): two built-in characters (Jin, Marisol) and the owner's own, in slots,, modes Talk / Companion / Roleplay / Story, 18+ switch (off by default), providers OpenRouter / local (KoboldCpp, LM Studio, Ollama) / test stub, streaming, spend counter and limit, export / import (no keys), PWA.
+- **Chat** (`src/core.js`, `src/ui.js`): three built-in characters (Jin, Marisol, Ruta) and the owner's own, in slots,, modes Talk / Companion / Roleplay / Story, 18+ switch (off by default), providers OpenRouter / local (KoboldCpp, LM Studio, Ollama) / test stub, streaming, spend counter and limit, export / import (no keys), PWA.
 - **Safety** is code (`checkText`, minor and hard bans, adults only), in every mode.
 - **Memory** (`src/memory.js`): facts, journals, summaries, recall, budget levels, 🧠 screen.
 - **Pictures** (`src/pictures.js`, `src/ui-pics.js`, `src/ui-photo.js`): face and looks, photo of the moment (reproduces the described positions), selfies (queued, with a chat placeholder), «show me» (close-up / demonstrating pose), show her a picture, one FIFO queue (🖼). Explicit only with 18+ AND ComfyUI / KoboldCpp.
@@ -12,10 +12,10 @@ Build: **0.17.0**. The spec (stages 0.1–0.5) is finished; everything since is 
 - **Humour** (`BANTER` in `src/core.js`): how she jokes, with examples, in the cached opening; off when Playfulness is 0-3; after two replies ending in a question the tail asks for one without it.
 - **Relationship** (`docs/WILL.md` Part B): `mem.bond` (stage, note, ≤5 threads) updated in the same call as facts, one step per update, shown in the tail and on the 🧠 screen.
 - **Books** (`docs/BOOKS.md`, `src/books.js`, `src/ui-books.js`): 📚 page (txt / fb2, max 30), reading bar (Back / Next / Pause), passage cards, bookmark per character, prompt block holds only what is read (summary + impressions + last ≤3 passages), digest of other books, unsafe passages skipped; optional per-book translation of the card (→ Ukrainian / English, tap the header for the original). Books stay on the device (IndexedDB `genie-books`), never exported.
-- **Characters** (0.17.0): Jin and Marisol (`src/character-*.js`, list `BUILTIN`), slots page, optional `whims` (one a day on her mind), `greeting`, starter `outfits`, `tag`.
-- **Boldness** slider (7+, Marisol has 9): the bold rules line, freer swearing, «bold, physical, acts first», a Spanish exclamation allowed, impulses in the tail (Companion / Roleplay).
+- **Characters**: Jin, Marisol, Ruta (`src/character-*.js`, list `BUILTIN` in `src/characters.js`), slots page, optional `whims` (one a day on her mind), `greeting`, starter `outfits`, `tag`.
+- **Boldness** slider (7+; Marisol 9, Ruta 7): the bold rules line, freer swearing, «bold, physical, acts first», a Spanish exclamation allowed, impulses in the tail (Companion / Roleplay).
 - **Replies**: language follows the chat; Russian words in Ukrainian are rewritten.
-- Tests: `node tests/core.test.js` (135), `tests/ui.chat.js` (Playwright, 13 scenarios, mocks).
+- Tests: `node tests/core.test.js` (136), `tests/ui.chat.js` (Playwright, 13 scenarios, mocks).
 
 - **Intimate scenes** (`closeScene`): impulses are off, the tail tells her to stay in the moment.
 - **Default poses**: only `ARMS` / `stance` in `src/pictures.js`; looks carry `pv` (`POSE_V`), older ones are redrawn from the wardrobe.
@@ -29,6 +29,6 @@ Fix what shows up in the owner's play. Ideas that need approval: voice, interfac
 - The humour rules (0.15.0) are tested for structure only, not on a live model: the owner judges the tone.
 - Memory background work (summaries, facts) is tested on mocks only.
 - Deleting a character wipes its chat, memory and pictures from this device.
-- Marisol's tone is tested for structure only, not on a live model: the owner judges it.
+- Marisol's and Ruta's tone is tested for structure only, not on a live model: the owner judges it.
 - Export files hold chat messages, not picture data.
 - Not ported by plan: `sexify` (male companion pronouns). PWA install and offline use not tried on a phone.

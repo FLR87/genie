@@ -1,5 +1,9 @@
 # HISTORY — Genie (newest first)
 
+## 0.18.0 — Ruta
+- Third built-in character (`src/character-ruta.js`), with her face, first words, whims, starter wardrobe; Boldness 7.
+- `src/characters.js`: the list `BUILTIN`. Every new built-in character moves in once by herself (flag `genie.<id>`); deleted, she stays away until brought back.
+
 ## 0.17.0 — Marisol; Jin is Jin again; character slots
 - The fiery temperament of 0.16 is no longer a costume for Jin: the 🔥 button is gone, and once, at the first start, a card that wore it gets its own four fields back (`undoFire`). Boldness, the bold rules, impulses and close scenes stay in core for any card with Boldness 7+.
 - New built-in character **Marisol** (`src/character-marisol.js`) with her own face, biography, people, weak spots, starter wardrobe and first words. Added once; deleting her is respected, her slot can bring her back.

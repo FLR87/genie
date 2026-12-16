@@ -69,9 +69,4 @@ function marisolCharacter() {
   };
 }
 
-// the built-in characters by id: the editor's «Reset», the gallery's «Bring back» and the first start use this list
-const BUILTIN = { jin: typeof jinCharacter !== 'undefined' ? jinCharacter : require('./character-jin.js').jinCharacter, marisol: marisolCharacter };
-// the wardrobe she starts with: descriptions only, drawn when he asks
-const starterWardrobe = c => ({ items: [], outfits: ((c && c.outfits) || []).map(([name, desc], i) => ({ id: 'start' + i, name, desc })) });
-
-if (typeof module !== 'undefined' && module.exports) module.exports = { marisolCharacter, MARISOL_LOOKS, BUILTIN, starterWardrobe };
+if (typeof module !== 'undefined' && module.exports) module.exports = { marisolCharacter, MARISOL_LOOKS };

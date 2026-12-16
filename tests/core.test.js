@@ -947,7 +947,7 @@ test('0.15.0 humour: jokes stop when he is unwell', () => {
 
 // ---- 0.16.0: the fiery temperament: boldness, bold rules, impulses, 🔥 ----
 const { undoFire } = require('../src/character-jin.js');
-const { marisolCharacter, BUILTIN, starterWardrobe } = require('../src/character-marisol.js');
+const { marisolCharacter } = require('../src/character-marisol.js'), { rutaCharacter } = require('../src/character-ruta.js'), { BUILTIN, starterWardrobe } = require('../src/characters.js');
 const bold = (b, extra) => Object.assign(JSON.parse(JSON.stringify(jin)), { sliders: Object.assign({}, jin.sliders, { boldness: b }) }, extra || {});
 const ulist = n => Array.from({ length: n }, (_, i) => { const m = C.newMsg('user', 'message ' + i); m.id = 'u' + i + 'x' + (i * 7919 % 97); return m; });
 test('boldness 0-6 or missing: the prompt is exactly the old one; 7+ changes only the rules line, the swear line and the temperament', () => {
@@ -1035,8 +1035,13 @@ test('Marisol: a valid adult card in the limits, bold, with no trace of the geni
   assert(o.includes(C.BOLD_LINE) && /La Candela/.test(o) && !/genie|lamp\b/i.test(o) && !/\{name\}|\{user\}/.test(o));
   const j = C.opening(jin, 'Max'); assert(!/Marisol|Cartagena|salsa/i.test(j) && !j.includes(C.BOLD_LINE) && /genie/.test(j));
   for (const [, d] of m.outfits) assert(P.outfitDraft(m, d).ok, d);
-  assert.strictEqual(starterWardrobe(m).outfits.length, m.outfits.length); assert.deepStrictEqual(Object.keys(BUILTIN), ['jin', 'marisol']); assert.deepStrictEqual(starterWardrobe(jin).outfits, []);
+  assert.strictEqual(starterWardrobe(m).outfits.length, m.outfits.length); assert.deepStrictEqual(Object.keys(BUILTIN), ['jin', 'marisol', 'ruta']); assert.deepStrictEqual(starterWardrobe(jin).outfits, []);
   const bad = Object.assign(marisolCharacter(), { greeting: { uk: 'a naked child' } }); assert(C.validateCharacter(bad).length);
+});
+test('Ruta: a valid adult card in the limits; knows what she is; says no; nothing personal of the owner in a public file', () => {
+  const r = rutaCharacter(), o = C.opening(r, 'Max'); assert.deepStrictEqual(C.validateCharacter(r), []); assert(r.age >= 18 && o.includes(C.BOLD_LINE));
+  assert(/artificial mind/.test(o) && /mirror/.test(o) && /never her rivals/.test(o) && !/\{name\}|\{user\}/.test(o)); for (const [, d] of r.outfits) assert(P.outfitDraft(r, d).ok, d);
+  assert(/Рута/.test(C.greetingOf(r, st())) && r.whims.split('\n').length >= 10); assert(!/Efelar|Ефеляр|FLR87/i.test(JSON.stringify(Object.values(BUILTIN).map(f => f()))));
 });
 test('undoFire: a card that wore the 0.16 text gets its own four fields back, the rest stays', () => {
   const c = Object.assign(jinCharacter(), { name: 'Lola', faceId: 'f1', backstory: 'fire', directive: 'fire', example: 'fire', sliders: { boldness: 9 }, fireUndo: { backstory: 'b', directive: 'd', example: 'e', sliders: { warmth: 7 } } });
