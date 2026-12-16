@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.18.1 — Ruta's new look
+- 30, honey-blonde, a new face and full-length reference; the character is the same. A saved default card is updated once (`migrateRuta`); texts and faces the owner made are never touched. `lookV` on a card is part of the picture key, so looks drawn with the old built-in face are not shown any more; her outfits stay.
+
 ## 0.18.0 — Ruta
 - Third built-in character (`src/character-ruta.js`), with her face, first words, whims, starter wardrobe; Boldness 7.
 - `src/characters.js`: the list `BUILTIN`. Every new built-in character moves in once by herself (flag `genie.<id>`); deleted, she stays away until brought back.

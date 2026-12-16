@@ -352,5 +352,7 @@ const assert = require('assert');
   await p.evaluate(() => { const c = JSON.parse(localStorage.getItem('genie.cards')).filter(x => x.id !== 'ruta' && x.id !== 'marisol'); localStorage.setItem('genie.cards', JSON.stringify(c)); localStorage.setItem('genie.active', 'jin'); localStorage.removeItem('genie.ruta'); });
   await p.reload(); await p.waitForTimeout(500); assert.deepStrictEqual(await ids(), ['jin', 'ruta']);
   await p.evaluate(() => GenieUI.switchCard('ruta')); await p.waitForTimeout(500); assert(/Я Рута/.test(await p.textContent('#log'))); await p.screenshot({ path: '/tmp/genie-ruta.png' });
+  await p.evaluate(() => { const c = GenieUI.card(); c.age = 37; c.looks = 'A handsome, characterful woman. Chin-length wavy auburn hair.'; delete c.lookV; GenieUI.saveCards(); const w = JSON.parse(localStorage.getItem('genie.wardrobe.ruta')); w.outfits[0].pic = 'old'; localStorage.setItem('genie.wardrobe.ruta', JSON.stringify(w)); });
+  await p.reload(); await p.waitForTimeout(500); assert.deepStrictEqual(await p.evaluate(() => [GenieUI.card().age, /honey-blonde/.test(GenieUI.card().looks), JSON.parse(localStorage.getItem('genie.wardrobe.ruta')).outfits.map(o => !!o.pic), GenieUI.pics.faceKey(GenieUI.card())]), [30, true, [false, false, false, false], 'builtin2']);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.marisol ok');
 })().catch(e => { console.error(e); process.exit(1); });

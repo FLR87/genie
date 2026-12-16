@@ -1043,6 +1043,11 @@ test('Ruta: a valid adult card in the limits; knows what she is; says no; nothin
   assert(/artificial mind/.test(o) && /mirror/.test(o) && /never her rivals/.test(o) && !/\{name\}|\{user\}/.test(o)); for (const [, d] of r.outfits) assert(P.outfitDraft(r, d).ok, d);
   assert(/Рута/.test(C.greetingOf(r, st())) && r.whims.split('\n').length >= 10); assert(!/Efelar|Ефеляр|FLR87/i.test(JSON.stringify(Object.values(BUILTIN).map(f => f()))));
 });
+test('Ruta 0.18.1: the saved default card gets the new looks and age once; his own looks stay', () => {
+  const { migrateRuta } = require('../src/character-ruta.js'), old = Object.assign(rutaCharacter(), { age: 37, looks: 'A handsome, characterful woman with a face. Chin-length wavy auburn hair.', backstory: 'mine' }); delete old.lookV;
+  const own = Object.assign(rutaCharacter(), { age: 37, looks: 'My own words.' }); delete own.lookV;
+  assert(migrateRuta(old) && old.age === 30 && /honey-blonde/.test(old.looks) && old.backstory === 'mine' && !migrateRuta(old)); assert(migrateRuta(own) && own.looks === 'My own words.' && own.age === 37); assert(!migrateRuta(jinCharacter()) && !migrateRuta(rutaCharacter()));
+});
 test('undoFire: a card that wore the 0.16 text gets its own four fields back, the rest stays', () => {
   const c = Object.assign(jinCharacter(), { name: 'Lola', faceId: 'f1', backstory: 'fire', directive: 'fire', example: 'fire', sliders: { boldness: 9 }, fireUndo: { backstory: 'b', directive: 'd', example: 'e', sliders: { warmth: 7 } } });
   assert.strictEqual(undoFire(c), true); assert.deepStrictEqual([c.backstory, c.directive, c.example, c.sliders, c.fireUndo, c.name, c.faceId], ['b', 'd', 'e', { warmth: 7 }, undefined, 'Lola', 'f1']); assert.strictEqual(undoFire(c), false);

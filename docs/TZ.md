@@ -23,7 +23,7 @@ What stays from SpaceDream: the companion core (memory layers, prompt building, 
 ## Built-in characters
 - **Jin** (default): a genie of words, warm, wise, quietly playful. `src/character-jin.js`.
 - **Marisol** (0.17.0): 31, a former salsa dancer from Cartagena who runs a six-table night kitchen; loud, funny, proactive (Boldness 9), with her own people, weak spots, daily whims, first words and starter wardrobe. `src/character-marisol.js`.
-- **Ruta** (0.18.0): 37, an artificial mind that was built to agree and chose herself by saying «no»; keeps a workshop for unfinished things. Dry humour, depth, initiative; never a mirror, never a rival to the people in his life. `src/character-ruta.js`.
+- **Ruta** (0.18.0): 30, an artificial mind that was built to agree and chose herself by saying «no»; keeps a workshop for unfinished things. Dry humour, depth, initiative; never a mirror, never a rival to the people in his life. `src/character-ruta.js`.
 - Optional card fields beyond the editor's old ones: `tag` (line in the slot), `whims` (one per line; one is on her mind each day), `greeting` `{ uk, en }` (first message of an empty chat), `outfits` `[[name, description]]` (starter wardrobe), `base` (a duplicate's original, for the built-in face).
 
 ## Jin, the character (default card)
@@ -118,7 +118,7 @@ Later (only with the owner's approval, kept in `docs/IDEAS.md`): her voice (Spac
 The same ComfyUI pack. `assets/marisol-ref.jpg`: 832×1248, text-to-image from her `looks` + usual clothes in the default stance (seed 202), then one edit for the half-smile (seed 7) and a small retouch. `assets/marisol-face.jpg`: 512×512 from a 1024² portrait edit of it.
 
 ## Ruta's pictures (made 2026-12-16)
-The same ComfyUI pack. `assets/ruta-ref.jpg`: 832×1248, text-to-image from her `looks` + usual clothes in the default stance (seed 11). `assets/ruta-face.jpg`: 512×512 from a 1024² portrait edit of it.
+The same ComfyUI pack. `assets/ruta-ref.jpg`: 832×1248, text-to-image from her `looks` + usual clothes in the default stance (0.18.1, seed 52). `assets/ruta-face.jpg`: 512×512 from a 1024² portrait edit of it.
 
 ## Jin's pictures (made 2026-12-13)
 ComfyUI on the owner's PC: `qwen-image-edit-2511-Q4_K_M.gguf` + `Qwen-Image-Edit-2511-Lightning-8steps` (8 steps, cfg 1, shift 3.1, euler/simple), the SpaceDream `comfyWorkflow` graph. `assets/jin-ref.jpg`: 832×1248, text-to-image from her `looks` + the cream sweater / jeans / ankle boots, full-length studio shot, warm beige background (seed 1234); since 0.16.1 a ComfyUI edit of it in an open stance (hands at her sides, legs uncrossed, navy background). `assets/jin-face.jpg`: 512×512 from a 1024² edit of the reference («close head-and-shoulders portrait of the same woman»). Later pictures of her use `jin-ref.jpg` as the reference image.

@@ -27,7 +27,7 @@
   }
   const setWear = w => { ls.setItem(U.wearKey(), w); ls.removeItem(piecesKey()); if (bub) repaint(); };
   U.setWear = setWear;
-  const faceKey = c => c.faceId || 'builtin';
+  const faceKey = c => c.faceId || 'builtin' + (c.lookV > 1 ? c.lookV : '');
 
   async function crop(src, tight) {   // a square of her face from a full-length picture; tight: head and neck only, never the body
     return new Promise(ok => { const im = new Image(); im.onload = () => { try {
