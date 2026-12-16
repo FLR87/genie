@@ -217,6 +217,13 @@ const assert = require('assert');
   assert(!/boots/.test(await p.evaluate(() => localStorage.getItem('genie.wear.jin')))); assert(!/[\u0400-\u04FF]/.test(await p.evaluate(() => localStorage.getItem('genie.wear.jin'))));
   await p.evaluate(() => GenieUI.closeSheet()); await p.click('#bwar'); await p.waitForFunction(() => /ua:/.test(document.querySelector('#sheetbox').textContent), null, { timeout: 5000 });
   await p.evaluate(() => { GenieUI.st.replyLang = 'auto'; });
+  // 0.16.1: looks of the older pose are redrawn in one go, the old pictures go; a locked slot stays
+  await p.evaluate(async () => { GenieUI.closeSheet(); for (const l of GenieUI.pics.all().filter(x => x.kind === 'look')) delete l.pv;
+    const c = GenieUI.card(); await GenieUI.pics.add({ id: 'oldusual', card: c.id, kind: 'look', src: GenieUI.pics.all()[0].src, key: Pictures.outfitKey(GenieUI.pics.faceKey(c), c.appearance), wear: c.appearance, t: 1 });
+    const k = 'genie.wardrobe.' + c.id, w = JSON.parse(localStorage.getItem(k)); w.outfits[0].lock = true; localStorage.setItem(k, JSON.stringify(w)); });
+  await p.click('#bwar'); const todo = +(await p.textContent('#w-redo')).match(/\d+/)[0], n0 = n; assert(todo >= 2); await p.click('#w-redo'); assert(/Tap again/.test(await p.textContent('#w-redo'))); await p.click('#w-redo');
+  await p.waitForFunction(() => !document.querySelector('#w-redo') && /new pose/.test(document.querySelector('#say').textContent), null, { timeout: 15000 });
+  assert.strictEqual(n - n0, todo); const left = await p.evaluate(() => ({ old: GenieUI.pics.all().filter(Pictures.oldPose).filter(x => x.kind === 'look').length, usual: !!GenieUI.pics.get('oldusual') })); assert.deepStrictEqual(left, { old: 1, usual: false });
   // naked: a reserved slot, only with 18+ and a local provider
   await p.click('#x'); await p.evaluate(() => { GenieUI.st.adult = true; GenieUI.st.picProvider = 'comfy'; }); await p.click('#bwar'); assert.strictEqual(await p.locator('[data-o="naked"]').count(), 1);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.wardrobe ok');

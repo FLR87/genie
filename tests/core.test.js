@@ -997,6 +997,24 @@ test('bold: opening identical between calls; generate sends the impulse for the 
   assert.strictEqual(seen[0][0].content, seen[1][0].content); for (const m of seen) assert(/Impulse now:/.test(m[m.length - 1].content));
   assert.strictEqual(seen[0][seen[0].length - 1].content, seen[1][seen[1].length - 1].content);
 });
+// 0.16.1: the default pose: hands say where they are, never folded in front; nothing copies the pose of the reference
+test('default poses: one source, hands at the side / hip / hair, the reference gives only who she is', () => {
+  const wears = ['a green dress', 'a red sweater, a plaid skirt', 'a white linen dress', 'jeans, a white shirt', 'a navy suit, black shoes', 'a yellow coat', 'a grey hoodie, shorts'], seen = new Set();
+  for (const w of wears) {
+    const a = P.outfitDraft(jin, w).prompt; assert.strictEqual(a, P.outfitDraft(jin, w).prompt);
+    assert(/reference shows only who she is; her pose is new/.test(a) && /legs uncrossed/.test(a) && !/same pose|clasp|folded|in front of her/i.test(a), a);
+    const k = P.ARMS.findIndex(x => a.includes(x)); assert(k >= 0); seen.add(k);
+  }
+  assert(seen.size > 1);
+  assert(P.faceDraft(jin).prompt.includes(P.ARMS[0]) && P.photoDraft(jin, {}).prompt.includes(P.ARMS[0]));
+  assert(/her pose is new. Pose: She sits by the window/.test(P.photoDraft(jin, { pose: 'She sits by the window.' }).prompt));
+  for (const d of [P.outfitDraft(jin), P.photoDraft(jin, {})]) assert(!/sleeves pulled over her hands|at home/.test(d.prompt) && /ankle boots/.test(d.prompt) && /lamp-shaped pendant/.test(d.prompt));
+});
+test('looks: the newest picture of an outfit wins; a picture without the current pose version is old', () => {
+  const l = [{ kind: 'look', key: 'a', t: 1, id: 1 }, { kind: 'look', key: 'a', t: 5, id: 2, pv: P.POSE_V }, { kind: 'look', key: 'b', t: 9, id: 3 }, { kind: 'photo', key: 'a', t: 10, id: 4 }];
+  assert.strictEqual(P.newestLook(l, 'a').id, 2); assert.strictEqual(P.newestLook(l, 'z'), null);
+  assert(P.oldPose(l[0]) && !P.oldPose(l[1]) && !P.oldPose(null));
+});
 test('fire card texts: pass checkText and LIMITS; 🔥 keeps name, looks, face, key memories, user; Undo brings the old four back', () => {
   for (const k of ['FIRE_BACKSTORY', 'FIRE_DIRECTIVE', 'FIRE_EXAMPLE']) assert(C.checkText(F[k]).ok, k);
   const c = Object.assign(JSON.parse(JSON.stringify(jin)), { faceId: 'face1', user: 'About me', name: 'Lola' }), f = F.applyFire(c);

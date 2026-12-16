@@ -9,12 +9,13 @@
   const load = () => { try { const j = JSON.parse(ls.getItem(KEY())) || {}; return { items: j.items || [], outfits: j.outfits || [] }; } catch (e) { return { items: [], outfits: [] }; } };
   const save = w => ls.setItem(KEY(), JSON.stringify(w));
   const okey = o => Pictures.outfitKey(PS().faceKey(U.card()), o.desc);
-  const lookOf = o => (o.pic && PS().get(o.pic)) || PS().all().find(p => p.kind === 'look' && p.key === okey(o)) || null;
+  const lookOf = o => (o.pic && PS().get(o.pic)) || Pictures.newestLook(PS().all(), okey(o));
+  const oldOnes = w => all(w).filter(o => !o.lock && Pictures.oldPose(lookOf(o)) && Pictures.outfitDraft(U.card(), o.desc, { explicit: Pictures.explicitOk(st()) }).ok);   // drawn before the current default poses
   const reserved = () => { const c = U.card(), r = [{ id: 'usual', name: 'Usual', desc: c.appearance || '', reserved: true }]; if (Pictures.explicitOk(st())) r.push({ id: 'naked', name: 'Naked', desc: 'nothing, completely naked', reserved: true }); return r; };
   const all = w => reserved().concat(w.outfits);
   const wearNow = () => PS().wearNow() || U.card().appearance || '';
   const say = (t, bad) => U.say(t, bad), T = x => U.trGet(x);   // English inside, translated for the eyes
-  let tab = 'outfits', sel = null, selItem = null, picked = new Set(), msg = '', ask = '', fileMode = null;
+  let redo = null, tab = 'outfits', sel = null, selItem = null, picked = new Set(), msg = '', ask = '', fileMode = null;
 
   // a new picture of her in some clothes becomes a slot by itself (one slot per combination)
   U.onLook = p => {
@@ -46,6 +47,7 @@
     U.setWear(o.id === 'usual' ? '' : o.desc);
     msg = 'She now wears: ' + o.name + '.'; render(true);
   }
+  const itemsLine = items => (items.length ? ' Also wear the garments shown in the additional reference pictures (image 2' + (items.length > 1 ? ', image 3' : '') + ').' : '');
   async function draw(o) {
     const c = U.card(), s = st(), why = PS().check(true); if (why) return say(why, true);
     const ref = PS().refOf(c); if (!ref) return say('Make her face first (Faces and looks).', true);
@@ -55,19 +57,42 @@
     if (en !== o.desc) { const w0 = load(), r0 = w0.outfits.find(x => x.id === o.id); if (r0) { r0.desc = en; save(w0); } o = Object.assign({}, o, { desc: en }); }
     const d = Pictures.outfitDraft(c, o.desc, { explicit: Pictures.explicitOk(s) }); if (!d.ok) return say(d.why, true);
     const w = load(), items = (o.items || []).map(id => w.items.find(i => i.id === id)).filter(i => i && i.pic).slice(0, 2);
-    const prompt = d.prompt + (items.length ? ' Also wear the garments shown in the additional reference pictures (image 2' + (items.length > 1 ? ', image 3' : '') + ').' : '');
+    const prompt = d.prompt + itemsLine(items);
     say(PS().busy() ? 'Added to the queue (🖼 at the top right).' : 'Drawing… this can take a while.');
-    let err = '', gone = false;
+    const { err, gone } = await paint(o, prompt, ref, items, d.nude);
+    if (!$('w-file')) return;   // the wardrobe is closed: the slot is saved, nothing to repaint
+    msg = err || (gone ? 'Removed.' : 'Done.'); render(true, err);
+  }
+  // draws one slot in the queue and saves it; no messages
+  async function paint(o, prompt, ref, items, nude) {
+    const c = U.card(); let err = '', gone = false;
     await PS().run(async j => {
       try {
         if (j.cancelled) { gone = true; return; }
-        const r = await PS().draw(prompt, [ref].concat(items.map(i => i.pic)), undefined, { nude: d.nude }); if (j.cancelled) { gone = true; return; }
-        const p = { id: PS().uid(), card: c.id, kind: 'look', src: r.src, key: okey(o), wear: o.desc, t: Date.now() }; await PS().add(p);
+        const r = await PS().draw(prompt, [ref].concat(items.map(i => i.pic)), undefined, { nude }); if (j.cancelled) { gone = true; return; }
+        const p = { id: PS().uid(), card: c.id, kind: 'look', pv: Pictures.POSE_V, src: r.src, key: okey(o), wear: o.desc, t: Date.now() }; await PS().add(p);
         const w2 = load(), o2 = w2.outfits.find(x => x.id === o.id); if (o2) { o2.pic = p.id; o2.drawn = o.desc; save(w2); } else U.onLook(p);
       } catch (e) { err = e.message; }
     }, 'Wardrobe: ' + String(o.name).slice(0, 30));
-    if (!$('w-file')) return;   // the wardrobe is closed: the slot is saved, nothing to repaint
-    msg = err || (gone ? 'Removed.' : 'Done.'); render(true, err);
+    return { err, gone };
+  }
+  // every slot still drawn in an older default pose, one after another; the new picture replaces the old one only when it is ready. Leaving the page or an error loses nothing: the button counts what is left
+  async function redrawOld() {
+    const c = U.card(), id = c.id, list = oldOnes(load()); if (!list.length || redo) return;
+    const show = () => { if ($('w-redo') || ($('w-file') && !sel && !selItem)) render(true); };
+    redo = { n: 0, of: list.length }; msg = ''; render(true);
+    let bad = '';
+    for (const o of list) {
+      const why = U.card().id !== id ? 'Another character is open.' : PS().check(true); if (why) { bad = why; break; }
+      const ref = PS().refOf(c), w = load(), was = lookOf(o), key = okey(o); if (!ref) { bad = 'Make her face first (Faces and looks).'; break; }
+      const desc = await U.english(o.desc), d = Pictures.outfitDraft(c, desc, { explicit: Pictures.explicitOk(st()) }); if (!d.ok) { redo.n++; continue; }
+      const items = (o.items || []).map(x => w.items.find(i => i.id === x)).filter(i => i && i.pic).slice(0, 2);
+      const r = await paint(o, d.prompt + itemsLine(items), ref, items, d.nude);
+      if (r.err || r.gone) { bad = r.err || 'Stopped.'; break; }
+      if (was) for (const p of PS().all().filter(p => p.kind === 'look' && p.key === key && Pictures.oldPose(p))) await PS().remove(p.id);
+      redo.n++; show();
+    }
+    msg = bad || 'All looks are in the new pose.'; redo = null; show();
   }
   // «She chooses»: one short chat call for a random outfit, saved in the next slot, worn and drawn
   async function choose() {
@@ -122,9 +147,10 @@
     if (!sel && !selItem) { const list = U.worn().concat(w.outfits.flatMap(o => [o.name, o.desc]), w.items.flatMap(i => [i.name, i.desc]), reserved().map(o => o.name)); U.trFill(list).then(ch => { if (ch && !sel && !selItem && $('w-file')) render(true); }); }
   }
   function listView(w) {
-    const outs = all(w), now = wearNow(), c = U.card();
+    const outs = all(w), now = wearNow(), c = U.card(), old = redo ? 1 : oldOnes(w).length;
     const body = tab === 'outfits'
       ? `<p class="hint">Every new picture of her in new clothes becomes a slot here. Tap a slot to wear it, draw it or edit it.</p>
+         ${old ? `<div class="btns"><button id="w-redo" ${redo ? 'disabled' : ''}>${redo ? `Redrawing… ${redo.n} of ${redo.of}` : ask === 'redo' ? `Tap again: ${old} new pictures replace the old ones${Pictures.provider(st()).paid ? ' (~$' + (old * 0.02).toFixed(2) + ')' : ''}` : `🔄 Redraw ${old} old-pose looks`}</button></div>` : ''}
          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">${outs.map(o => { const l = lookOf(o), on = o.desc === now || (o.id === 'usual' && !PS().wearNow());
            return `<div data-o="${o.id}" style="cursor:pointer">${thumb(l && l.src, on ? 'outline:2px solid #e0a96d;' : '')}<div class="hint" style="margin-top:2px">${esc(T(o.name))}${o.fav ? ' ★' : ''}${o.lock ? ' 🔒' : ''}${o.reserved ? ' ·' : ''}</div></div>`; }).join('')}</div>
          <div class="btns"><button class="pri" id="w-choose">👗 She chooses</button><button id="w-new-o">+ Empty slot</button></div><p class="hint">${w.outfits.length}/${MAXO} slots</p>`
@@ -166,6 +192,7 @@
       const ww = load();
       if (d.off !== undefined) { const a = U.worn().slice(); a.splice(+d.off, 1); U.setPieces(a); msg = 'Taken off.'; return render(true); }
       if (t.id === 'w-puton') { const v = $('w-on').value.trim(); if (!v || !Core.checkText(v).ok) { msg = 'That text is empty or not allowed.'; return render(true, true); } U.setPieces(Pictures.applyTags(U.worn(), { on: [v] })); msg = 'Put on.'; return render(true); }
+      if (t.id === 'w-redo') { if (ask !== 'redo') { ask = 'redo'; return render(); } ask = ''; return redrawOld(); }
       if (t.id === 'w-choose') return choose();
       if (t.id === 'w-new-o') { const o = { id: uid(), name: 'Slot ' + (ww.outfits.length + 1), desc: 'a simple outfit' }; ww.outfits.push(o); save(ww); sel = o.id; return render(); }
       if (t.id === 'w-new-i') { const i = { id: uid(), name: 'New item', cat: 'top', desc: '' }; ww.items.push(i); save(ww); selItem = i.id; return render(); }
