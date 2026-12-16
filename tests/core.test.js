@@ -1048,6 +1048,10 @@ test('Ruta 0.18.1: the saved default card gets the new looks and age once; his o
   const own = Object.assign(rutaCharacter(), { age: 37, looks: 'My own words.' }); delete own.lookV;
   assert(migrateRuta(old) && old.age === 30 && /honey-blonde/.test(old.looks) && old.backstory === 'mine' && !migrateRuta(old)); assert(migrateRuta(own) && own.looks === 'My own words.' && own.age === 37); assert(!migrateRuta(jinCharacter()) && !migrateRuta(rutaCharacter()));
 });
+test('Ruta 0.18.2: the machine is renamed in a saved card, his edits around it stay', () => {
+  const { renameMachine } = require('../src/character-ruta.js'), c = Object.assign(rutaCharacter(), { backstory: 'MY EDIT. a machine she calls Babtsia; she repairs it.', whims: 'Babtsia hums' });
+  assert(renameMachine(c) && /^MY EDIT\. .*Monday \(Понеділок\), because/.test(c.backstory) && c.whims === 'Monday hums' && !renameMachine(c)); assert(!/Babtsia/.test(JSON.stringify(rutaCharacter())) && !renameMachine(rutaCharacter()));
+});
 test('undoFire: a card that wore the 0.16 text gets its own four fields back, the rest stays', () => {
   const c = Object.assign(jinCharacter(), { name: 'Lola', faceId: 'f1', backstory: 'fire', directive: 'fire', example: 'fire', sliders: { boldness: 9 }, fireUndo: { backstory: 'b', directive: 'd', example: 'e', sliders: { warmth: 7 } } });
   assert.strictEqual(undoFire(c), true); assert.deepStrictEqual([c.backstory, c.directive, c.example, c.sliders, c.fireUndo, c.name, c.faceId], ['b', 'd', 'e', { warmth: 7 }, undefined, 'Lola', 'f1']); assert.strictEqual(undoFire(c), false);

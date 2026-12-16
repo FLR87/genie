@@ -18,6 +18,7 @@
     if (!cards.some(c => c.id === id)) { const n = BUILTIN[id](); cards.push(n); if (!ls.getItem('genie.wardrobe.' + id)) ls.setItem('genie.wardrobe.' + id, JSON.stringify(starterWardrobe(n))); }
     ls.setItem('genie.cards', JSON.stringify(cards));
   }
+  if (cards.filter(renameMachine).length) ls.setItem('genie.cards', JSON.stringify(cards));
   // 0.18.1: Ruta's new face: her wardrobe keeps the outfits and forgets the pictures of the old one
   if (cards.filter(migrateRuta).length) {
     const w = jget('genie.wardrobe.ruta', null); if (w && Array.isArray(w.outfits) && !cards.find(c => c.id === 'ruta').faceId) { w.outfits.forEach(o => { delete o.pic; delete o.drawn; }); ls.setItem('genie.wardrobe.ruta', JSON.stringify(w)); }

@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.18.2 — the machine is called Monday
+- Ruta's walking machine is Monday (Понеділок). Saved cards: only the name is replaced (`renameMachine`).
+
 ## 0.18.1 — Ruta's new look
 - 30, honey-blonde, a new face and full-length reference; the character is the same. A saved default card is updated once (`migrateRuta`); texts and faces the owner made are never touched. `lookV` on a card is part of the picture key, so looks drawn with the old built-in face are not shown any more; her outfits stay.
 
