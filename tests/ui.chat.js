@@ -315,3 +315,21 @@ const assert = require('assert');
   assert.strictEqual(await p.evaluate(i => localStorage.getItem('genie.booktr.' + i), id), null);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.booktr ok');
 })().catch(e => { console.error(e); process.exit(1); });
+// 0.16.0: 🔥 Fiery temperament: two taps swap four fields, Undo 🔥 brings them back; chat and face stay
+(async () => {
+  const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 400, height: 800 } })).newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + require('path').join(__dirname, '../dist/genie.html')); await p.waitForSelector('#bubble');
+  await p.fill('#txt', 'Hello Jin'); await p.click('#send'); await p.waitForTimeout(1500);
+  const card = () => p.evaluate(() => JSON.parse(localStorage.getItem('genie.cards'))[0]);
+  const n = await p.evaluate(() => window.__genie.msgs.length);
+  await p.click('#bchar'); await p.click('#c-save'); const before = await card(); assert.strictEqual(await p.inputValue('#c-boldness'), '5');
+  await p.click('#c-fire'); assert.strictEqual((await card()).fireUndo, undefined);   // first tap only asks
+  await p.click('#c-fire'); const f = await card();
+  assert(/Cartagena/.test(f.backstory) && f.sliders.boldness === 9 && f.name === before.name && f.looks === before.looks && f.keyMemories === before.keyMemories && f.fireUndo.backstory === before.backstory);
+  assert(/Undo/.test(await p.textContent('#c-fire'))); assert.strictEqual(await p.inputValue('#c-boldness'), '9');
+  await p.click('#c-fire'); await p.click('#c-fire'); const u = await card();
+  assert.strictEqual(u.backstory, before.backstory); assert.deepStrictEqual(u.sliders, before.sliders); assert.strictEqual(u.fireUndo, undefined);
+  assert.strictEqual(await p.evaluate(() => window.__genie.msgs.length), n);
+  assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.fire ok');
+})().catch(e => { console.error(e); process.exit(1); });

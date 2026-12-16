@@ -1,5 +1,10 @@
 # HISTORY — Genie (newest first)
 
+## 0.16.0 — fiery, bold temperament (optional)
+- Slider Boldness (`sliders.boldness`, missing = 5). Only 7+ changes the prompt: «bold, physical, acts first» in the temperament, the «Be feminine…» rule replaced by the bold rule, the swear line freer, one short Spanish exclamation allowed in the Ukrainian / Russian language text and in `cleanUkrainian`. Boldness 0-6: identical prompt. The opening depends on the card only, so it stays cacheable.
+- `impulseLine(card, st, msgs)` (tail only): kinds drag / mischief / opinion / desire (18+ ON: hands-on; OFF: tender flirt); sensuality 0-3 never desire, 7+ twice as likely. Chance 25% at boldness 7 to 35% at 10, from a hash of his last message id (same impulse on regenerate), chain-checked so never on two of his messages in a row; off in Talk / Story and after a calm message. Computed in `generate` from the whole chat, not the trimmed window.
+- 🔥 Fiery temperament (`src/character-fire.js`), two taps, replaces only backstory, directive, example, sliders; the old four go to `card.fireUndo`; «Undo 🔥» restores. Name, looks, face, key memories, user, chat and memory untouched.
+
 ## 0.15.1 — optional translation of book passages
 - 📚 page: per-book select «No translation / → Ukrainian / → English» (`meta.tr`, off by default). The card shows the translation; tap its header to flip to the original. One extra model call per passage, lazily, skipped for the stub provider and when the budget is spent; the result passes the safety check. Cached in `genie.booktr.<bookId>` (newest 60), removed with the book, never exported. She still reads the original.
 ## 0.15.0 — she can joke

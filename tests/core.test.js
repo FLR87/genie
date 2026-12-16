@@ -944,3 +944,66 @@ test('0.15.0 humour: two replies ending in a question ask for one without it, in
 test('0.15.0 humour: jokes stop when he is unwell', () => {
   const u = C.newMsg('user', 'x'); u.calm = true; assert(/joking at once/.test(C.moodLine(null, st(), [u])));
 });
+
+// ---- 0.16.0: the fiery temperament: boldness, bold rules, impulses, 🔥 ----
+const F = require('../src/character-fire.js');
+const bold = (b, extra) => Object.assign(JSON.parse(JSON.stringify(jin)), { sliders: Object.assign({}, jin.sliders, { boldness: b }) }, extra || {});
+const ulist = n => Array.from({ length: n }, (_, i) => { const m = C.newMsg('user', 'message ' + i); m.id = 'u' + i + 'x' + (i * 7919 % 97); return m; });
+test('boldness 0-6 or missing: the prompt is exactly the old one; 7+ changes only the rules line, the swear line and the temperament', () => {
+  const base = C.opening(jin, 'Max'), tail0 = C.tailText(jin, st({ replyLang: 'uk' }), [], 0);
+  for (const b of [0, 3, 5, 6]) assert.strictEqual(C.opening(bold(b), 'Max'), base);
+  const c = bold(7), o = C.opening(c, 'Max');
+  assert(o.includes(C.BOLD_LINE) && !o.includes('Be feminine, and a little seductive') && /Swear freely when it is funny or heartfelt, in good humour, never to humiliate him\./.test(o) && !/Swear only if he does/.test(o) && /bold, physical, acts first/.test(o));
+  for (const k of ['Hard limits, always', 'never narrate', 'no guilt-tripping', 'despair', 'sore spots']) assert(new RegExp(k, 'i').test(o), k);
+  assert(!/bold, physical, acts first/.test(base) && !/Swear freely/.test(base));
+  assert.strictEqual(C.opening(bold(7), 'Max'), C.opening(bold(7), 'Max'));
+  assert.strictEqual(C.tailText(bold(5), st({ replyLang: 'uk' }), [], 0), tail0);
+});
+test('bold: Spanish exception in the Ukrainian and Russian language text, and for the cleaner', async () => {
+  const sp = l => C.tailText(bold(8), st({ replyLang: l }), [], 0).includes(C.SPANISH_OK), spOld = l => C.tailText(bold(5), st({ replyLang: l }), [], 0).includes('Spanish');
+  assert(sp('uk') && sp('ru') && !sp('en') && !spOld('uk') && !spOld('ru'));
+  let seen = ''; const llm = { complete: async m => { seen = m[0].content; return { text: 'Ай, любий, ходімо.', cost: 0 }; } };
+  await C.cleanUkrainian(llm, 'Ай, любий, ходімо.', undefined, true); assert(/Spanish/.test(seen));
+  await C.cleanUkrainian(llm, 'Ай, любий, ходімо.', undefined, false); assert(!/Spanish/.test(seen));
+});
+test('impulse: only bold, only Companion / Roleplay, not after calm; deterministic; never twice in a row; rate about 25-35%', () => {
+  const us = ulist(400), s1 = st({ mode: 'companion' });
+  const at = (c, s, i) => C.impulseLine(c, s, us.slice(0, i + 1));
+  for (const b of [0, 5, 6]) assert.strictEqual(us.every((_, i) => at(bold(b), s1, i) === ''), true);
+  let n7 = 0, n10 = 0, prev = false, twice = 0;
+  for (let i = 0; i < us.length; i++) { const a = at(bold(7), s1, i), d = at(bold(10), s1, i); if (a) { n7++; if (prev) twice++; } prev = !!a; if (d) n10++; assert.strictEqual(a, at(bold(7), s1, i)); }
+  assert.strictEqual(twice, 0); assert(n7 > 400 * 0.15 && n7 < 400 * 0.32, 'n7=' + n7); assert(n10 > n7 * 0.9 && n10 > 400 * 0.2 && n10 < 400 * 0.4, 'n10=' + n10);
+  const i = us.findIndex((_, k) => at(bold(9), s1, k));
+  assert(i >= 0); for (const mode of ['talk', 'story']) assert.strictEqual(at(bold(9), st({ mode }), i), ''); assert(at(bold(9), st({ mode: 'roleplay' }), i));
+  const calm = us.slice(0, i + 1); calm[i] = Object.assign({}, calm[i], { calm: true }); assert.strictEqual(C.impulseLine(bold(9), s1, calm), '');
+  assert.strictEqual(C.impulseLine(bold(9), s1, []), '');
+  assert(at(bold(9), s1, i).endsWith('Skip it if he is sad, worn out, talking about something serious, or has just said no.'));
+});
+test('impulse kinds: 18+ off never gets the 18+ text; sensuality 0-3 never desire, 7+ more often; the impulse is in the tail, not the opening', () => {
+  const us = ulist(1500), kinds = (c, adult) => { const k = {}; for (let i = 0; i < us.length; i++) { const t = C.impulseLine(c, st({ mode: 'companion', adult }), us.slice(0, i + 1)); if (t) { const key = Object.keys(C.IMPULSES).find(x => t.startsWith(C.IMPULSES[x])); k[key] = (k[key] || 0) + 1; } } return k; };
+  const off = kinds(bold(9), false), on = kinds(bold(9), true);
+  assert(!off.desireOn && off.desireOff > 0 && !on.desireOff && on.desireOn > 0 && off.drag > 0 && off.mischief > 0 && off.opinion > 0);
+  const lo = kinds(bold(9, { sliders: Object.assign({}, jin.sliders, { boldness: 9, sensuality: 2 }) }), true), hi = kinds(bold(9, { sliders: Object.assign({}, jin.sliders, { boldness: 9, sensuality: 8 }) }), true), mid = kinds(bold(9, { sliders: Object.assign({}, jin.sliders, { boldness: 9, sensuality: 5 }) }), true);
+  assert(!lo.desireOn && hi.desireOn > mid.desireOn * 1.3);
+  const us2 = ulist(200), j = us2.findIndex((_, k) => C.impulseLine(bold(9), st({ mode: 'companion' }), us2.slice(0, k + 1)));
+  const hist = us2.slice(0, j + 1), c9 = bold(9), s = st({ mode: 'companion' }), imp = C.impulseLine(c9, s, hist);
+  const out = C.buildMessages(c9, s, hist, { impulse: imp }), out0 = C.buildMessages(c9, s, hist, {});
+  assert(out[out.length - 1].content.includes('Impulse now:') && !out0[out0.length - 1].content.includes('Impulse now:') && out[0].content === out0[0].content);
+});
+test('bold: opening identical between calls; generate sends the impulse for the same message again on regenerate', async () => {
+  const c9 = bold(9), us = ulist(60), s = st({ mode: 'companion' }), k = us.findIndex((_, i) => C.impulseLine(c9, s, us.slice(0, i + 1)));
+  const hist = us.slice(0, k + 1), seen = []; const llm = { complete: async m => { seen.push(m); return { text: '*grins* Ay.', cost: 0, finish: 'stop' }; } };
+  await C.generate({ llm, card: c9, st: s, msgs: hist, now: 1e12 }); const a = C.newMsg('assistant', 'x'); await C.generate({ llm, card: c9, st: s, msgs: hist.concat([a]), mode: 'regen', now: 1e12 });
+  assert.strictEqual(seen[0][0].content, seen[1][0].content); for (const m of seen) assert(/Impulse now:/.test(m[m.length - 1].content));
+  assert.strictEqual(seen[0][seen[0].length - 1].content, seen[1][seen[1].length - 1].content);
+});
+test('fire card texts: pass checkText and LIMITS; 🔥 keeps name, looks, face, key memories, user; Undo brings the old four back', () => {
+  for (const k of ['FIRE_BACKSTORY', 'FIRE_DIRECTIVE', 'FIRE_EXAMPLE']) assert(C.checkText(F[k]).ok, k);
+  const c = Object.assign(JSON.parse(JSON.stringify(jin)), { faceId: 'face1', user: 'About me', name: 'Lola' }), f = F.applyFire(c);
+  assert.deepStrictEqual(C.validateCharacter(f), []); assert(C.opening(f, 'Max').includes(C.BOLD_LINE));
+  for (const k of ['name', 'age', 'looks', 'appearance', 'faceId', 'keyMemories', 'user', 'id']) assert.strictEqual(f[k], c[k], k);
+  assert.deepStrictEqual(f.sliders, { warmth: 6, playfulness: 9, sensuality: 8, initiative: 9, depth: 6, will: 8, boldness: 9 }); assert(/Cartagena/.test(f.backstory) && /Example 4/.test(f.example));
+  const f2 = F.applyFire(f); assert.deepStrictEqual(f2.fireUndo, f.fireUndo);                       // a second 🔥 never overwrites the originals
+  const back = F.undoFire(f2); assert.strictEqual(back.fireUndo, undefined); for (const k of ['backstory', 'directive', 'example', 'sliders', 'name', 'looks', 'faceId']) assert.deepStrictEqual(back[k], c[k], k);
+  assert.deepStrictEqual(F.undoFire(c), c);
+});

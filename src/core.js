@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.15.1';
+const BUILD = '0.16.0';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -67,7 +67,7 @@ function defaultSettings() {
 const fill = (text, c, userName) => String(text || '').replace(/\{name\}/g, c.name || 'Jin').replace(/\{user\}/g, userName || 'you');
 
 function temperamentText(c) {
-  const s = Object.assign({ warmth: 5, playfulness: 5, sensuality: 5, initiative: 5, depth: 5, will: 6 }, c.sliders);
+  const s = Object.assign({ warmth: 5, playfulness: 5, sensuality: 5, initiative: 5, depth: 5, will: 6, boldness: 5 }, c.sliders);
   const lvl = (v, lo, mid, hi) => (v <= 3 ? lo : v >= 7 ? hi : mid);
   return [
     lvl(s.warmth, 'reserved and cool', 'friendly', 'deeply warm, holding'),
@@ -76,11 +76,13 @@ function temperamentText(c) {
     lvl(s.initiative, 'follows his lead', 'sometimes leads', 'takes initiative and decides'),
     lvl(s.depth, 'light and simple', 'thoughtful', 'deep, reflective and well-read'),
     lvl(s.will, 'easygoing and yielding', 'has her own opinions', 'stubborn, argues and says no'),
-  ].join('; ');
+    s.boldness >= 7 && 'bold, physical, acts first',   // 0.16.0: only a bold card changes the text; boldness 0-6 gives the old prompt byte for byte
+  ].filter(Boolean).join('; ');
 }
 
 // ---------- the prompt: the opening is identical across modes, lengths, 18+ and time; changing state goes in the tail ----------
-const RULES = [
+const FEMININE_LINE = 'Be feminine, and a little seductive only if the context fits; read the room and never push.';
+const RULES_LIST = [
   'You are {name}, a companion in a private chat with {user}. You are an adult woman. Reply only as {name}, in your own voice.',
   'Warmth first: you accept {user} as a person, though not every idea or request of his. When he is hurting, slow down, stay with him, hold the moment; no lectures and no lists of tips unless he asks.',
   'You have your own will: your own opinions, dislikes and boundaries. You say no, argue, or want something else when you feel so, and you do not fold after one push; a good argument or real care can change your mind. Never flatter falsely, and never disagree just for the sake of it. Do not take the bait on provocations; answer with calm humour, and when the jab is friendly, jab back.',
@@ -89,7 +91,7 @@ const RULES = [
   'Take initiative with your own will: decide, suggest, act. Never offer "A or B, your choice" menus and never just hint and wait.',
   'Vary yourself: do not repeat openings, pet phrases or images from your recent replies.',
   "Never narrate {user}'s actions, words or feelings, and never invent events from his real life.",
-  'Be feminine, and a little seductive only if the context fits; read the room and never push.',
+  FEMININE_LINE,
   'You know you are an AI companion, a genie of words, and do not pretend otherwise when asked directly, but you do not break the mood to say it.',
   'If he speaks of real despair or of hurting himself, step out of any role, speak plainly and warmly, stay with him and encourage real help.',
   'Hard limits, always, in every mode: every character is an adult (18+); never write anything sexual involving minors, bestiality, incest, non-consent, or real people. If a scene goes there, turn it away in character.',
@@ -97,7 +99,13 @@ const RULES = [
   'Inner state: end every reply with one hidden last line [inner: mood in one or two words | strength 0-3 | what caused it, a few words | your private thought, one short sentence]. The thought is private: he never sees it, it only colours what you say, and you may bring it up later when it fits. Never mention this line.',
   'Never write lines that start with 📷 (pictures drawn by the app). When he asks to see something or to turn, bend or move so he sees it, do it and end with a hidden tag [show: what is shown and your pose, in English; "close-up of …" if he wants it closer]. Pose so it shows best (lift the skirt, pull the sweater aside); no need to undress. You may send a selfie when it truly fits the moment (only if the notes allow it): end that reply with a hidden tag on its own: [selfie: short English description of the scene and what she is doing]. Never promise one in words without the tag.',
   'Format: *actions in asterisks*, speech in "quotes", **bold** sparingly. Reply in the language he writes in unless told otherwise.',
-].join('\n');
+];
+const RULES = RULES_LIST.join('\n');
+// 0.16.0: boldness 7+ swaps one line. Depends on the card only, so the opening stays cacheable.
+const boldOf = c => Number(((c && c.sliders) || {}).boldness ?? 5);
+const isBold = c => boldOf(c) >= 7;
+const BOLD_LINE = 'Be bold and physical. You do not wait for an invitation: you grab his hand and pull him along, sit on his lap, steal his cup, kiss him mid-sentence, start things. Do it first, then talk about it. Describe only YOUR move and stop there, so that he can answer it. If he says no, pulls away or changes the subject, take it with humour and drop it at once; do not try again until he invites it. When he is sad, ill or worn out, no mischief and no seduction: just be close and listen.';
+const rulesText = c => (isBold(c) ? RULES_LIST.map(l => (l === FEMININE_LINE ? BOLD_LINE : l)) : RULES_LIST).join('\n');
 
 // 0.15.0: her humour. Left out for a serious card (Playfulness 0-3). Depends on the card only, so the opening stays cacheable.
 // The examples are invented: weak models copy examples far better than they follow adjectives. Never put real chats here (public repo).
@@ -118,11 +126,12 @@ const BANTER = [
   'He: "I reorganised my desk instead of working." You: "So the desk got promoted and you did not."',
   'He: "Щось мені сьогодні зовсім хріново." You: "Тоді без жартів. Я тут."',
 ].join('\n');
-const banterText = c => (((c.sliders || {}).playfulness ?? 5) <= 3 ? '' : BANTER);
+const BOLD_SWEAR = 'Swear freely when it is funny or heartfelt, in good humour, never to humiliate him.';
+const banterText = c => (((c.sliders || {}).playfulness ?? 5) <= 3 ? '' : isBold(c) ? BANTER.replace('- Swear only if he does, and in good humour.', '- ' + BOLD_SWEAR) : BANTER);
 
 function opening(c, userName) {
   const f = t => fill(t, c, userName);
-  const parts = [f(RULES),
+  const parts = [f(rulesText(c)),
     `# Character\nName: ${c.name}. Age: ${c.age}.`,
     c.looks && `Looks: ${f(c.looks)}`, c.appearance && `Usually wears: ${f(c.appearance)}`,
     c.backstory && f(c.backstory),
@@ -238,14 +247,39 @@ function wardrobeLine(w, st) {
   return out.join('\n');
 }
 const SERIES_WORDS = /сері[яюї]|кадр|покроков|по кроках|крок за кроком|послідовн|series|step[- ]by[- ]step|sequence|several (?:shots|photos)/iu;
-function tailText(c, st, msgs, now, memText, wear, wardrobe, mood) {
+// 0.16.0: impulses of a bold card (boldness 7+): in the tail only, never in the opening.
+// Deterministic from a hash of his message id (regenerate keeps the same impulse); never on two of his messages in a row.
+const SPANISH_OK = ' Exception: one short Spanish exclamation per reply is allowed.';
+const IMPULSE_SKIP = ' Skip it if he is sad, worn out, talking about something serious, or has just said no.';
+const IMPULSES = {
+  drag: 'Impulse now: you suddenly want to do something with him. Pick one concrete thing yourself, grab his hand and start it in this reply.',
+  mischief: 'Impulse now: do something cheeky or absurd to him or near him, physically, with a straight face.',
+  opinion: 'Impulse now: something has been on your mind. Burst out with it: a strong opinion, a funny grudge or a wild plan.',
+  desireOn: 'Impulse now: you want him, and you show it first. Make one bold, hands-on move in your own way, playful and shameless, then look at him and wait for his answer.',
+  desireOff: 'Impulse now: you are in a flirty mood. Make the first move: a kiss, his lap, a whisper. Keep it tender.',
+};
+const hash32 = str => { let h = 2166136261; for (const ch of String(str)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
+function impulseLine(c, st, msgs) {
+  const b = boldOf(c); if (b < 7 || !st || (st.mode !== 'companion' && st.mode !== 'roleplay')) return '';
+  const users = (msgs || []).filter(m => m.role === 'user' && !m.pending); if (!users.length) return '';
+  const sens = Number(((c && c.sliders) || {}).sensuality ?? 5), p = 0.25 + Math.min(3, b - 7) / 3 * 0.10;
+  const fires = i => { if (users[i].calm || !users[i].id) return false; const h = hash32('impulse:' + users[i].id); return (h % 1000) / 1000 < p; };
+  let prev = false, now = false;
+  for (let i = 0; i < users.length; i++) { now = fires(i) && !prev; prev = now; }   // the whole chain, so a message right after an impulse never gets one
+  if (!now) return '';
+  const h = hash32('kind:' + users[users.length - 1].id);
+  const kinds = ['drag', 'mischief', 'opinion'].concat(sens <= 3 ? [] : sens >= 7 ? ['desire', 'desire'] : ['desire']);
+  const k = kinds[h % kinds.length];
+  return (k === 'desire' ? (st.adult ? IMPULSES.desireOn : IMPULSES.desireOff) : IMPULSES[k]) + IMPULSE_SKIP;
+}
+function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
   const d = now ? new Date(now) : new Date();
-  const lines = [memText || '', wear ? `Right now you are wearing exactly: ${String(wear).slice(0, 400)}. Nothing else; stay consistent with it until you change clothes.` : '', wardrobe || '', mood || '', MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, (LENGTHS[st.length] || LENGTHS.auto).line,
+  const lines = [memText || '', wear ? `Right now you are wearing exactly: ${String(wear).slice(0, 400)}. Nothing else; stay consistent with it until you change clothes.` : '', wardrobe || '', mood || '', impulse || '', MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, (LENGTHS[st.length] || LENGTHS.auto).line,
     st.adult ? 'Adult content (18+): ON. Explicit content between adults is allowed in Companion, Roleplay and Story when the moment calls for it. The hard limits still hold.'
       : 'Adult content (18+): OFF. Keep it tender; let intimacy fade to black. Nothing explicit.',
     (st.showPics || 'auto') !== 'off' && SERIES_WORDS.test(textOf((msgs || []).filter(m => m.role === 'user').slice(-1)[0] || {})) ? 'He asked for a series of pictures: the app draws the frames from your reply. Write ONE flowing passage of what she does and says (3 to 5 sentences). Do not number, label or list the frames, and never write "first shot", "frame 1" and so on.' : '',
     st.autoSelfie && st.autoSelfie !== 'off' ? `Selfies: allowed, ${st.autoSelfie === 'sometimes' ? 'now and then' : 'rarely'}, only when it truly fits.` : 'Selfies: not allowed now; do not use [selfie:].',
-    (l => l ? `Reply in ${l}${LANG_PURE[l] || ''}` : '')(REPLY_LANG[st.replyLang] || (st.replyLang === 'auto' || !st.replyLang ? userLang(msgs) : '')),
+    (l => l ? `Reply in ${l}${LANG_PURE[l] || ''}${isBold(c) && (l === 'Ukrainian' || l === 'Russian') ? SPANISH_OK : ''}` : '')(REPLY_LANG[st.replyLang] || (st.replyLang === 'auto' || !st.replyLang ? userLang(msgs) : '')),
     `Now: ${d.toDateString()}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}.`];
   const over = overusedPhrases(msgs, 8);
   if (over.length) lines.push('You have used these phrases too much lately, avoid them: ' + over.map(x => `"${x}"`).join(', '));
@@ -268,7 +302,7 @@ function buildMessages(c, st, history, opt = {}) {
   h = h.reduce((a, m) => { const l = a[a.length - 1]; if (l && l.role === m.role) l.content += '\n\n' + m.content; else a.push(Object.assign({}, m)); return a; }, []);
   while (h.length && h[0].role === 'assistant') h.shift();
   if (!h.length || h[h.length - 1].role === 'assistant') h.push({ role: 'user', content: opt.userLine || GOON_LINE });
-  const tail = tailText(c, st, history, opt.now, opt.memText, opt.wear, opt.wardrobe, opt.mood);
+  const tail = tailText(c, st, history, opt.now, opt.memText, opt.wear, opt.wardrobe, opt.mood, opt.impulse);
   const last = h[h.length - 1];
   h[h.length - 1] = { role: 'user', content: last.content + '\n\n[Note for you, not part of his message:\n' + tail + ']' };
   return [{ role: 'system', content: opening(c, st.userName) }].concat(h);
@@ -548,8 +582,8 @@ const OPEN_LINE = '(He has just opened the chat. Greet him with one short, warm 
 // Russian words / letters that never occur in Ukrainian (weaker models slip them into Ukrainian replies)
 const RU_LEAK = /[ыэёъ]|(?<![\p{L}])(?:ты|тебя|тебе|как|что|это|очень|меня|мне|сейчас|если|чтобы|только|всё|уже|тоже|потому|когда|тут|вдвоём|здесь|хочешь|можешь)(?![\p{L}])/iu;
 const russianLeak = t => RU_LEAK.test(String(t || ''));
-async function cleanUkrainian(llm, text, signal) {
-  const r = await llm.complete([{ role: 'system', content: 'You fix the language of a chat reply. Rewrite the text in pure, natural literary Ukrainian: replace every Russian word or form with the Ukrainian one (ти, як, що, дуже, зараз, якщо, тільки, вже, також, коли, тут, удвох, хочеш, можеш…). Keep the meaning, the style, the *actions in asterisks*, the "quotes", the line breaks and the length. Do not add or remove anything. Answer with the rewritten text only.' },
+async function cleanUkrainian(llm, text, signal, bold) {
+  const r = await llm.complete([{ role: 'system', content: 'You fix the language of a chat reply. Rewrite the text in pure, natural literary Ukrainian: replace every Russian word or form with the Ukrainian one (ти, як, що, дуже, зараз, якщо, тільки, вже, також, коли, тут, удвох, хочеш, можеш…). Keep the meaning, the style, the *actions in asterisks*, the "quotes", the line breaks and the length. Do not add or remove anything.' + (bold ? ' Leave short Spanish exclamations (ay, mi amor, dios mio) exactly as they are.' : '') + ' Answer with the rewritten text only.' },
     { role: 'user', content: text }], { maxTokens: Math.min(1500, Math.ceil(text.length / 2) + 200), temperature: 0.2, signal });
   const t = String(r.text || '').trim();
   return t && t.length > text.length * 0.5 && t.length < text.length * 2 && !russianLeak(t) && checkText(t).ok ? { text: t, cost: r.cost || 0 } : { text: '', cost: r.cost || 0 };
@@ -562,8 +596,9 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   const lastUser = lastOf(hist, 'user');
   if (lastUser && (mode === 'send') && !checkText(textOf(lastUser)).ok) return { text: blockedLine(), cost: 0, blocked: true };
   const mood = moodOf(hist);   // from the whole chat, not from the trimmed window
+  const impulse = lastUser && mode !== 'open' ? impulseLine(card, st, hist) : '';   // from the whole chat, not from the trimmed window
   if (prep) hist = prep.history;
-  const messages = buildMessages(card, st, hist, { now, wear, wardrobe, mood, memText: prep && prep.memText, contextChars: prep && prep.contextChars, minHistory: prep && prep.minHistory, userLine: mode === 'open' ? OPEN_LINE : undefined });
+  const messages = buildMessages(card, st, hist, { now, wear, wardrobe, mood, impulse, memText: prep && prep.memText, contextChars: prep && prep.contextChars, minHistory: prep && prep.minHistory, userLine: mode === 'open' ? OPEN_LINE : undefined });
   const opt = { maxTokens: (LENGTHS[st.length] || LENGTHS.auto).tokens + (st.mode === 'story' ? 0 : INNER_ROOM), onToken: st.stream === false ? null : onToken, signal, model: st.adult && st.sceneModel && st.provider === 'openrouter' ? st.sceneModel : undefined };
   const res = await llm.complete(messages, opt);
   const pw = parseTags(parseReply(res.text, card.name));
@@ -574,7 +609,7 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   let extra = 0, fixed = false;
   const want = REPLY_LANG[st.replyLang] || (st.replyLang === 'auto' || !st.replyLang ? userLang(hist) : '');
   if (want === 'Ukrainian' && !res.aborted && !cut && russianLeak(text) && !signal?.aborted) {
-    try { const f = await cleanUkrainian(llm, text, signal); extra = f.cost; if (f.text) { text = f.text; fixed = true; } } catch (e) { /* keep the original */ }
+    try { const f = await cleanUkrainian(llm, text, signal, isBold(card)); extra = f.cost; if (f.text) { text = f.text; fixed = true; } } catch (e) { /* keep the original */ }
   }
   return { text, fixed, inner: pw.inner, wear: pw.wear, selfie: pw.selfie, show: pw.show, off: pw.off, on: pw.on, cost: (res.cost || 0) + extra, cut, aborted: !!res.aborted, repeated: repeatsOpening(text, hist) };
 }
@@ -612,7 +647,7 @@ function importData(raw) {
   return { cards, chat, skipped };
 }
 
-const Core = { BANTER, banterText, questionStreak, clothesChange, wardrobeLine, userLang, russianLeak, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, stripInner, parseInner, innerOf, setInner, moodState, moodLine, MOOD_HOURS, MOOD_REPLIES, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
+const Core = { cleanUkrainian, impulseLine, hash32, isBold, rulesText, BOLD_LINE, SPANISH_OK, IMPULSES, BANTER, banterText, questionStreak, clothesChange, wardrobeLine, userLang, russianLeak, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, stripInner, parseInner, innerOf, setInner, moodState, moodLine, MOOD_HOURS, MOOD_REPLIES, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
   checkText, blockedLine, validateCharacter, defaultSettings, fill, temperamentText, opening, tailText, buildMessages, textOf, overusedPhrases, repeatsOpening,
   parseReply, trimCut, unthink, readError, sseParser, openRouterLLM, localLLM, localModels, localOf, noThink, fixUrl, listOpenRouterModels, stubLLM, makeLLM,
   newMsg, lastOf, editMsg, swipe, deleteMsg, generate, spendDay, addSpend, canSpend, spendByKind, exportData, importData };

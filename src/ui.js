@@ -307,7 +307,7 @@
   // ---------- character editor ----------
   const FIELDS = [['name', 'Name', 1], ['age', 'Age (18+)', 1], ['looks', 'Looks (body and face)', 3], ['appearance', 'Usual clothes', 3], ['backstory', 'Who she is', 8], ['keyMemories', 'Key memories (always in her mind)', 5],
     ['directive', 'Response style', 4], ['example', 'Example messages', 5], ['user', 'How she sees you', 3]];
-  const SLIDERS = [['warmth', 'Warmth'], ['playfulness', 'Playfulness'], ['sensuality', 'Sensuality'], ['initiative', 'Initiative'], ['depth', 'Depth'], ['will', 'Willfulness']];
+  const SLIDERS = [['warmth', 'Warmth'], ['playfulness', 'Playfulness'], ['sensuality', 'Sensuality'], ['initiative', 'Initiative'], ['depth', 'Depth'], ['will', 'Willfulness'], ['boldness', 'Boldness (7+: she acts first, physically)']];
   // ---------- several characters ----------
   async function switchCard(id) {
     if (busy || !cards.some(c => c.id === id)) return;
@@ -342,7 +342,9 @@
       ${FIELDS.map(([k, l, r]) => `<label class="f">${l}</label>` + (r === 1 ? `<input id="c-${k}" value="${esc(c[k])}">` : `<textarea id="c-${k}" rows="${r}">${esc(c[k])}</textarea>`)).join('')}
       <h3>Temperament</h3>${SLIDERS.map(([k, l]) => `<label class="f">${l}: <span id="v-${k}">${(c.sliders || {})[k] ?? (k === 'will' ? 6 : 5)}</span></label><input type="range" id="c-${k}" min="0" max="10" value="${(c.sliders || {})[k] ?? (k === 'will' ? 6 : 5)}">`).join('')}
       <div class="msgline" id="say"></div>
-      <div class="btns"><button class="pri" id="c-save">Save</button><button id="c-reset">Reset to default Jin</button></div>`);
+      <div class="btns"><button class="pri" id="c-save">Save</button><button id="c-reset">Reset to default Jin</button></div>
+      <div class="btns"><button id="c-fire">${c.fireUndo ? 'Undo 🔥' : '🔥 Fiery temperament'}</button></div>
+      <p class="hint">${c.fireUndo ? 'The fiery text is on. Undo brings back your old backstory, directive, example and sliders.' : 'Replaces ONLY the backstory, directive, example and sliders (your old ones are kept for Undo). Name, looks, face, key memories, chat and memory stay.'}</p>`);
     $('x').onclick = closeSheet;
     $('c-fill').onclick = () => { const r = Core.parseKindroidText($('c-paste').value || ''), ks = Object.keys(r); for (const k of ks) if ($('c-' + k)) $('c-' + k).value = r[k]; say(ks.length ? `Filled ${ks.length} field(s). Check them and tap Save.` : 'No known headings found in the text.', !ks.length); };
     for (const [k] of SLIDERS) $('c-' + k).oninput = e => { $('v-' + k).textContent = e.target.value; };
@@ -353,6 +355,12 @@
       const errs = Core.validateCharacter(n);
       if (errs.length) return say(errs.join(' '), true);
       cards[cards.indexOf(c)] = n; saveCards(); say('Saved.'); renderHead();
+    };
+    $('c-fire').onclick = () => {
+      const b = $('c-fire'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = c.fireUndo ? 'Tap again to undo' : 'Tap again: swap to fiery'; return; }
+      const cur = card(), undo = !!cur.fireUndo, n = undo ? undoFire(cur) : applyFire(cur);   // `card()` now: Save may have replaced the object this sheet opened with
+      if (Core.validateCharacter(n).length) { b.dataset.sure = ''; return say(Core.validateCharacter(n).join(' '), true); }
+      cards[cards.indexOf(cur)] = n; saveCards(); characterSheet(); renderHead(); say(undo ? 'Your old text is back.' : 'Fiery temperament is on. Undo 🔥 brings the old one back.');
     };
     $('c-reset').onclick = () => { if ($('c-reset').dataset.sure) { cards[cards.indexOf(c)] = Object.assign(jinCharacter(), { id: c.id }); saveCards(); characterSheet(); } else { $('c-reset').dataset.sure = 1; $('c-reset').textContent = 'Tap again to reset'; } };
   }
