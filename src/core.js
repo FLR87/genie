@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.16.1';
+const BUILD = '0.16.2';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -259,7 +259,20 @@ const IMPULSES = {
   desireOff: 'Impulse now: you are in a flirty mood. Make the first move: a kiss, his lap, a whisper. Keep it tender.',
 };
 const hash32 = str => { let h = 2166136261; for (const ch of String(str)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
+// 0.16.2: is an intimate scene going on? Two different cues in the last four messages. Then no impulse may drag her out of it, and the tail asks her to stay in the moment.
+const CLOSE_CUES = /(?<!\p{L})(цілу|поцілу|поцілун|целу|поцелу|роздяг|раздев|стогн|стон|збудж|возбу|секс|трах|пест|ласка|груд|стегн|бедр|сосок|соск|ший|шию|губ|колін|колен|живот|пристраст|страст|оргазм|голий|голою|голу|голая)\p{L}*|\b(kiss|undress|moan|arous|caress|breast|thigh|nipple|neck|lips|lap|naked|sex|fuck|orgasm|strok|straddl)\w*/giu;
+const COOL_OFF = /^[\s"«*]*(ні|нє|не (?:зараз|хочу|треба)|стоп|досить|хватит|нет|no|stop|not now|enough)(?!\p{L})/iu;
+const TALK_CUES = /(?<!\p{L})(хочу тебе|роздяг|раздев|секс|трах|цілу|поцілу|оргазм|збудж)|\b(sex|fuck|undress|naked|orgasm|aroused)/iu;
+function closeScene(st, msgs) {
+  if (!st || (st.mode !== 'companion' && st.mode !== 'roleplay')) return false;
+  const last = (msgs || []).filter(m => !m.pending).slice(-4), lu = lastOf(last, 'user'); if (lu && (lu.calm || COOL_OFF.test(textOf(lu)))) return false;
+  const text = last.map(textOf).join('\n'), cues = new Set((text.match(CLOSE_CUES) || []).map(w => w.toLowerCase().slice(0, 4)));
+  return cues.size >= 3 || (cues.size >= 2 && TALK_CUES.test(text));
+}
+const CLOSE_LINE = 'You two are in an intimate moment right now. Stay in it: no food, chores, trips, new topics or gags that break it, unless he starts them himself. Read his hints and double meanings as being about the two of you, and answer them that way. You lead: one move at a time, then follow how he answers. It ends only when he cools down, says no, or it ends naturally.';
+const HER_FORMS = ' You are a woman: always feminine forms about yourself (сама, рада, зробила), never masculine ones.';
 function impulseLine(c, st, msgs) {
+  if (closeScene(st, msgs)) return '';
   const b = boldOf(c); if (b < 7 || !st || (st.mode !== 'companion' && st.mode !== 'roleplay')) return '';
   const users = (msgs || []).filter(m => m.role === 'user' && !m.pending); if (!users.length) return '';
   const sens = Number(((c && c.sliders) || {}).sensuality ?? 5), p = 0.25 + Math.min(3, b - 7) / 3 * 0.10;
@@ -274,12 +287,12 @@ function impulseLine(c, st, msgs) {
 }
 function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
   const d = now ? new Date(now) : new Date();
-  const lines = [memText || '', wear ? `Right now you are wearing exactly: ${String(wear).slice(0, 400)}. Nothing else; stay consistent with it until you change clothes.` : '', wardrobe || '', mood || '', impulse || '', MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, (LENGTHS[st.length] || LENGTHS.auto).line,
+  const lines = [memText || '', wear ? `Right now you are wearing exactly: ${String(wear).slice(0, 400)}. Nothing else; stay consistent with it until you change clothes.` : '', wardrobe || '', mood || '', impulse || '', closeScene(st, msgs) ? CLOSE_LINE : '', MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, (LENGTHS[st.length] || LENGTHS.auto).line,
     st.adult ? 'Adult content (18+): ON. Explicit content between adults is allowed in Companion, Roleplay and Story when the moment calls for it. The hard limits still hold.'
       : 'Adult content (18+): OFF. Keep it tender; let intimacy fade to black. Nothing explicit.',
     (st.showPics || 'auto') !== 'off' && SERIES_WORDS.test(textOf((msgs || []).filter(m => m.role === 'user').slice(-1)[0] || {})) ? 'He asked for a series of pictures: the app draws the frames from your reply. Write ONE flowing passage of what she does and says (3 to 5 sentences). Do not number, label or list the frames, and never write "first shot", "frame 1" and so on.' : '',
     st.autoSelfie && st.autoSelfie !== 'off' ? `Selfies: allowed, ${st.autoSelfie === 'sometimes' ? 'now and then' : 'rarely'}, only when it truly fits.` : 'Selfies: not allowed now; do not use [selfie:].',
-    (l => l ? `Reply in ${l}${LANG_PURE[l] || ''}${isBold(c) && (l === 'Ukrainian' || l === 'Russian') ? SPANISH_OK : ''}` : '')(REPLY_LANG[st.replyLang] || (st.replyLang === 'auto' || !st.replyLang ? userLang(msgs) : '')),
+    (l => l ? `Reply in ${l}${LANG_PURE[l] || ''}${isBold(c) && (l === 'Ukrainian' || l === 'Russian') ? SPANISH_OK : ''}${(l === 'Ukrainian' || l === 'Russian') && c.sex !== 'man' ? HER_FORMS : ''}` : '')(REPLY_LANG[st.replyLang] || (st.replyLang === 'auto' || !st.replyLang ? userLang(msgs) : '')),
     `Now: ${d.toDateString()}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}.`];
   const over = overusedPhrases(msgs, 8);
   if (over.length) lines.push('You have used these phrases too much lately, avoid them: ' + over.map(x => `"${x}"`).join(', '));
@@ -647,7 +660,7 @@ function importData(raw) {
   return { cards, chat, skipped };
 }
 
-const Core = { cleanUkrainian, impulseLine, hash32, isBold, rulesText, BOLD_LINE, SPANISH_OK, IMPULSES, BANTER, banterText, questionStreak, clothesChange, wardrobeLine, userLang, russianLeak, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, stripInner, parseInner, innerOf, setInner, moodState, moodLine, MOOD_HOURS, MOOD_REPLIES, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
+const Core = { closeScene, CLOSE_LINE, cleanUkrainian, impulseLine, hash32, isBold, rulesText, BOLD_LINE, SPANISH_OK, IMPULSES, BANTER, banterText, questionStreak, clothesChange, wardrobeLine, userLang, russianLeak, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, stripInner, parseInner, innerOf, setInner, moodState, moodLine, MOOD_HOURS, MOOD_REPLIES, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
   checkText, blockedLine, validateCharacter, defaultSettings, fill, temperamentText, opening, tailText, buildMessages, textOf, overusedPhrases, repeatsOpening,
   parseReply, trimCut, unthink, readError, sseParser, openRouterLLM, localLLM, localModels, localOf, noThink, fixUrl, listOpenRouterModels, stubLLM, makeLLM,
   newMsg, lastOf, editMsg, swipe, deleteMsg, generate, spendDay, addSpend, canSpend, spendByKind, exportData, importData };

@@ -1015,6 +1015,19 @@ test('looks: the newest picture of an outfit wins; a picture without the current
   assert.strictEqual(P.newestLook(l, 'a').id, 2); assert.strictEqual(P.newestLook(l, 'z'), null);
   assert(P.oldPose(l[0]) && !P.oldPose(l[1]) && !P.oldPose(null));
 });
+// 0.16.2: an intimate scene is never interrupted by an impulse
+test('close scene: no impulse drags her out of it, the tail says stay; ordinary talk, a no and Talk mode do not count', () => {
+  const s = st({ mode: 'companion', adult: true }), U = (x, o) => Object.assign(C.newMsg('user', x), o), A = x => C.newMsg('assistant', x), c9 = bold(10);
+  const hot = [U('ок ок будь по твоєму'), A('*Нахиляюся й цілую тебе, довго. Проводжу пальцем по твоїх грудях до живота, спираюсь долонями тобі на стегна.*'), U('чим ти мене "нагодуєш"?')];
+  assert(C.closeScene(s, hot));
+  for (let i = 0; i < 300; i++) { const h = hot.slice(0, 2).concat([U('ну?', { id: 'k' + i })]); assert.strictEqual(C.impulseLine(c9, s, h), ''); }
+  const tail = (x, m) => { const b = C.buildMessages(c9, x, m, {}); return b[b.length - 1].content; };
+  assert(tail(s, hot).includes(C.CLOSE_LINE)); assert(/feminine forms/.test(tail(s, hot)));
+  assert(!C.closeScene(st({ mode: 'talk', adult: true }), hot) && !C.closeScene(s, hot.slice(0, 2).concat([U('Ні, стоп')])) && !C.closeScene(s, hot.slice(0, 2).concat([U('мені погано', { calm: true })])));
+  for (const x of ['Болить живіт і коліно після тренування.', 'Цілую, бувай! Піду спати.', 'Купив нову мишку, тепер граю у WoW.', 'My neck hurts after work.']) assert(!C.closeScene(s, [A('Ну, розказуй.'), U(x)]), x);
+  assert(!tail(s, [U('Привіт, як ти?')]).includes(C.CLOSE_LINE)); assert.strictEqual(C.checkText(C.CLOSE_LINE).ok, true);
+  assert(!C.closeScene(s, hot.concat([A('Добре.'), U('дивись, купив мишку'), A('Покажи.'), U('ось')])));   // the moment has passed
+});
 test('fire card texts: pass checkText and LIMITS; 🔥 keeps name, looks, face, key memories, user; Undo brings the old four back', () => {
   for (const k of ['FIRE_BACKSTORY', 'FIRE_DIRECTIVE', 'FIRE_EXAMPLE']) assert(C.checkText(F[k]).ok, k);
   const c = Object.assign(JSON.parse(JSON.stringify(jin)), { faceId: 'face1', user: 'About me', name: 'Lola' }), f = F.applyFire(c);

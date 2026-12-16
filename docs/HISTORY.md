@@ -1,5 +1,10 @@
 # HISTORY — Genie (newest first)
 
+## 0.16.2 — an impulse no longer breaks an intimate scene
+- Cause: the 0.16.0 impulses (drag / mischief / opinion) fired by chance in the middle of an intimate scene: she pulled him off to the kitchen.
+- `closeScene(st, msgs)` (cues in the last four messages, Companion / Roleplay, not after his «no» or a calm message): no impulse then, and the tail gets `CLOSE_LINE` (stay in the moment, read hints as hints, she leads, his no ends it). Every card.
+- Ukrainian / Russian replies: a reminder to use feminine forms about herself («сам сміюся»).
+
 ## 0.16.1 — her hands no longer cover her (default poses)
 - Cause: `assets/jin-ref.jpg` itself stood with clasped hands and crossed legs, and `outfitDraft` asked for «the same pose as in the reference». New reference (same woman and clothes, ComfyUI, seed 22, open stance); `jin-face.jpg` unchanged.
 - One source of default poses in `src/pictures.js`: `ARMS` (at her sides / hand on hip / hand in hair, chosen from the outfit's words) + `stance`. The reference gives only who she is, in outfits, photos, series and selfies. Rule: name where the hands are, never what they must not do (cfg 1 reads no negative).
