@@ -167,14 +167,14 @@ const assert = require('assert');
   assert.strictEqual(await p.evaluate(() => GenieUI.msgs.length), 0); assert(/Mira/.test(await p.textContent('#hname')));
   await p.fill('#txt', 'hi Mira'); await p.click('#send'); await p.waitForTimeout(1200);
   await p.click('#hname'); await p.click('[data-dup]'); await p.waitForTimeout(200);
-  assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('genie.cards')).length), 3);
+  assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('genie.cards')).length), 4);
   await p.click('[data-sw]'); await p.waitForTimeout(600); assert(/Jin/.test(await p.textContent('#hname')) || true);
   const names = await p.evaluate(() => GenieUI.cards().map(c => c.name)); assert(names.includes('Jin') && names.includes('Mira'));
   await p.evaluate(() => GenieUI.switchCard('jin')); await p.waitForTimeout(500);
   assert((await p.evaluate(() => GenieUI.msgs.map(m => m.versions[0]))).includes('hello Jin'));   // her own chat
   await p.reload(); await p.waitForTimeout(700); assert.strictEqual(await p.evaluate(() => GenieUI.card().id), 'jin');
   await p.click('#hname'); const rm = p.locator('[data-rmc]').nth(1); await rm.click(); await rm.click(); await p.waitForTimeout(500);
-  assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('genie.cards')).length), 2);
+  assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('genie.cards')).length), 3);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.cards ok');
 })().catch(e => { console.error(e); process.exit(1); });
 // wardrobe (0.8): slots appear with new looks, items, mix, wear now, delete, reserved slots
@@ -322,21 +322,31 @@ const assert = require('assert');
   assert.strictEqual(await p.evaluate(i => localStorage.getItem('genie.booktr.' + i), id), null);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.booktr ok');
 })().catch(e => { console.error(e); process.exit(1); });
-// 0.16.0: 🔥 Fiery temperament: two taps swap four fields, Undo 🔥 brings them back; chat and face stay
+// 0.17.0: the first start after 0.16: the fiery text leaves Jin, Marisol moves in with her face, greeting and wardrobe; the fiery talk can go to her; slots, bring back
 (async () => {
   const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 400, height: 800 } })).newPage();
-  const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto('file://' + require('path').join(__dirname, '../dist/genie.html')); await p.waitForSelector('#bubble');
-  await p.fill('#txt', 'Hello Jin'); await p.click('#send'); await p.waitForTimeout(1500);
-  const card = () => p.evaluate(() => JSON.parse(localStorage.getItem('genie.cards'))[0]);
-  const n = await p.evaluate(() => window.__genie.msgs.length);
-  await p.click('#bchar'); await p.click('#c-save'); const before = await card(); assert.strictEqual(await p.inputValue('#c-boldness'), '5');
-  await p.click('#c-fire'); assert.strictEqual((await card()).fireUndo, undefined);   // first tap only asks
-  await p.click('#c-fire'); const f = await card();
-  assert(/Cartagena/.test(f.backstory) && f.sliders.boldness === 9 && f.name === before.name && f.looks === before.looks && f.keyMemories === before.keyMemories && f.fireUndo.backstory === before.backstory);
-  assert(/Undo/.test(await p.textContent('#c-fire'))); assert.strictEqual(await p.inputValue('#c-boldness'), '9');
-  await p.click('#c-fire'); await p.click('#c-fire'); const u = await card();
-  assert.strictEqual(u.backstory, before.backstory); assert.deepStrictEqual(u.sliders, before.sliders); assert.strictEqual(u.fireUndo, undefined);
-  assert.strictEqual(await p.evaluate(() => window.__genie.msgs.length), n);
-  assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.fire ok');
+  const errs = []; p.on('pageerror', e => errs.push(e.message)); const url = 'file://' + require('path').join(__dirname, '../dist/genie.html');
+  await p.goto(url); await p.waitForSelector('#bubble');
+  const ids = () => p.evaluate(() => JSON.parse(localStorage.getItem('genie.cards')).map(c => c.id)); assert.deepStrictEqual(await ids(), ['jin', 'marisol']);
+  assert.strictEqual(await p.evaluate(() => localStorage.getItem('genie.firemove')), null);
+  // a device as 0.16 left it: one card, fiery, an old talk and a new one
+  await p.evaluate(() => { const j = jinCharacter(), undo = { backstory: j.backstory, directive: j.directive, example: j.example, sliders: j.sliders }; Object.assign(j, { backstory: 'FIRE', directive: 'FIRE', example: 'FIRE', sliders: { boldness: 9 }, fireUndo: undo });
+    const M = (id, role, x, t, o) => Object.assign({ id, role, versions: [x], v: 0, t: Date.parse(t) }, o); localStorage.clear(); localStorage.setItem('genie.cards', JSON.stringify([j]));
+    localStorage.setItem('genie.chat.jin', JSON.stringify([M('a1', 'user', 'old', '2026-12-14T10:00:00Z'), M('a2', 'assistant', 'old answer', '2026-12-14T10:01:00Z'), M('b1', 'user', 'fiery', '2026-12-16T15:00:00Z'), M('b2', 'assistant', 'Ay!', '2026-12-16T15:01:00Z'), M('b3', 'assistant', 'photo', '2026-12-16T15:02:00Z', { pic: 'zz' })])); localStorage.setItem('genie.settings', JSON.stringify({ writesFirst: false })); });
+  await p.reload(); await p.waitForSelector('#bubble'); await p.waitForTimeout(500);
+  const jinCard = await p.evaluate(() => GenieUI.cards().find(c => c.id === 'jin')); assert(/genie/.test(jinCard.backstory) && !jinCard.fireUndo && jinCard.sliders.boldness === undefined); assert.deepStrictEqual(await ids(), ['jin', 'marisol']);
+  await p.click('#hname'); assert.strictEqual(await p.locator('.slot').count(), 3); assert.strictEqual(await p.locator('.slot img').count(), 2); assert(/2 messages/.test(await p.textContent('.slotmove')));
+  await p.screenshot({ path: '/tmp/genie-slots.png' });
+  await p.click('#cd-move'); await p.waitForFunction(() => GenieUI.card().id === 'marisol' && /moved/.test(document.querySelector('#say').textContent));
+  assert.deepStrictEqual(await p.evaluate(() => GenieUI.msgs.map(m => m.id)), ['b1', 'b2']); assert.strictEqual(await p.locator('.slotmove').count(), 0);
+  await p.evaluate(() => GenieUI.switchCard('jin')); await p.waitForTimeout(400); assert.deepStrictEqual(await p.evaluate(() => GenieUI.msgs.map(m => m.id)), ['a1', 'a2', 'b3']);
+  await p.reload(); await p.waitForTimeout(700); assert.deepStrictEqual(await p.evaluate(() => GenieUI.msgs.map(m => m.id)), ['a1', 'a2', 'b3']);
+  // deleted: she stays away after a reload, her slot brings her back with a fresh greeting and wardrobe
+  await p.click('#hname'); const rm = p.locator('[data-rmc="marisol"]'); await rm.click(); await rm.click(); await p.waitForSelector('[data-back="marisol"]'); await p.reload(); await p.waitForTimeout(500); assert.deepStrictEqual(await ids(), ['jin']);
+  await p.click('#hname'); await p.click('[data-back="marisol"]'); await p.click('[data-sw="marisol"]'); await p.waitForTimeout(600);
+  assert(/стілець/.test(await p.textContent('#log'))); assert(/Marisol/.test(await p.textContent('#hname'))); await p.screenshot({ path: '/tmp/genie-marisol.png' });
+  await p.click('#bwar'); assert.strictEqual(await p.locator('[data-o]').count(), 5); await p.click('#x');
+  await p.click('#bchar'); assert(/rooster/.test(await p.inputValue('#c-whims')) && /Marisol/.test(await p.textContent('#c-reset'))); assert.strictEqual(await p.locator('#c-fire').count(), 0); await p.click('#c-save'); assert(/Saved/.test(await p.textContent('#say')));
+  await p.fill('#c-name', 'X'); await p.click('#c-save'); await p.click('#c-reset'); await p.click('#c-reset'); assert.strictEqual(await p.inputValue('#c-name'), 'Marisol');
+  assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.marisol ok');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -10,6 +10,13 @@
 
   let cards = jget('genie.cards', null), active = ls.getItem('genie.active') || 'jin';
   if (!Array.isArray(cards) || !cards.length) cards = [jinCharacter()];
+  // 0.17.0, once: the fiery text leaves the card that wore it, and Marisol, who it was for, moves in as a character of her own
+  if (!ls.getItem('genie.marisol')) {
+    ls.setItem('genie.marisol', '1');
+    const worn = cards.filter(undoFire); if (worn.length) ls.setItem('genie.firemove', worn[0].id);
+    if (!cards.some(c => c.id === 'marisol')) { cards.push(marisolCharacter()); if (!ls.getItem('genie.wardrobe.marisol')) ls.setItem('genie.wardrobe.marisol', JSON.stringify(starterWardrobe(marisolCharacter()))); }
+    ls.setItem('genie.cards', JSON.stringify(cards));
+  }
   if (!cards.some(c => c.id === active)) active = cards[0].id;
   let st = Object.assign(Core.defaultSettings(), jget('genie.settings', {}));
   if (st.drawAhead) { st.outfitPics = 'auto'; delete st.drawAhead; }   // 0.7: the old checkbox became ask / auto / off
@@ -43,7 +50,7 @@
     msgs = [...byId.values()].sort((a, b) => a.t - b.t).map(m => { const { card, ...r } = m; return r; });
     cache.clear(); for (const m of msgs) cache.set(m.id, JSON.stringify(m)); histSync();
   }
-  const face = c => (window.GenieUI && GenieUI.faceHook && GenieUI.faceHook(c)) || (c.id === 'jin' && typeof AVATAR_JIN !== 'undefined' && AVATAR_JIN.face) || '';
+  const face = c => (window.GenieUI && GenieUI.faceHook && GenieUI.faceHook(c)) || (typeof AVATARS !== 'undefined' && (AVATARS[c.id] || AVATARS[c.base] || {}).face) || '';
 
   // ---------- chat rendering ----------
   function fmt(t) {
@@ -306,23 +313,42 @@
 
   // ---------- character editor ----------
   const FIELDS = [['name', 'Name', 1], ['age', 'Age (18+)', 1], ['looks', 'Looks (body and face)', 3], ['appearance', 'Usual clothes', 3], ['backstory', 'Who she is', 8], ['keyMemories', 'Key memories (always in her mind)', 5],
-    ['directive', 'Response style', 4], ['example', 'Example messages', 5], ['user', 'How she sees you', 3]];
+    ['directive', 'Response style', 4], ['example', 'Example messages', 5], ['user', 'How she sees you', 3], ['whims', 'Her whims: one per line, one is on her mind each day (optional)', 5]];
   const SLIDERS = [['warmth', 'Warmth'], ['playfulness', 'Playfulness'], ['sensuality', 'Sensuality'], ['initiative', 'Initiative'], ['depth', 'Depth'], ['will', 'Willfulness'], ['boldness', 'Boldness (7+: she acts first, physically)']];
   // ---------- several characters ----------
   async function switchCard(id) {
     if (busy || !cards.some(c => c.id === id)) return;
     active = id; saveCards(); notes = []; crisisNote = ''; shown = 120; await loadChat();
     if (window.GenieUI && GenieUI.reloadPics) await GenieUI.reloadPics();
-    renderAll();
+    greet(); renderAll();
+  }
+  function greet() { const g = !msgs.length && Core.greetingOf(card(), st); if (g) { msgs.push(Core.newMsg('assistant', g)); saveChat(); } }
+  // the talk with the fiery card of 0.16 (nothing before its release), offered once to Marisol; messages with pictures stay with whose face is on them
+  const FIRE_FROM = Date.parse('2026-12-16T14:26:48Z'), movable = m => m.t >= FIRE_FROM && !m.pic && !m.series && !m.pending && !m.book;
+  async function moveFire() {
+    const from = ls.getItem('genie.firemove'); if (!from || busy) return 0;
+    if (active !== from) await switchCard(from);
+    const take = msgs.filter(movable); msgs = msgs.filter(m => !movable(m)); saveChat();
+    const hist = ((await histLoad('marisol')) || []).length; ls.removeItem('genie.firemove');
+    if (!hist) ls.removeItem('genie.chat.marisol');
+    await switchCard('marisol'); if (msgs.length === 1 && msgs[0].role === 'assistant' && take.length) msgs = [];   // her greeting makes room for the real start
+    msgs = msgs.concat(take).sort((a, b) => a.t - b.t); saveChat(); renderAll(); return take.length;
   }
   function cardsSheet(msg) {
+    const fm = ls.getItem('genie.firemove'), fireN = !fm || !cards.some(c => c.id === fm) || !cards.some(c => c.id === 'marisol') ? 0 : (fm === active ? msgs : jget('genie.chat.' + fm, [])).filter(movable).length, fmName = fireN ? cards.find(c => c.id === fm).name : '';
+    const gone = Object.keys(BUILTIN).filter(id => !cards.some(c => c.id === id));
     sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Characters</h3>
       <p class="hint">One is active at a time. Each has her own chat, memory and pictures.</p>
-      ${cards.map(c => `<div class="item">${faceHTML(c)}<div style="flex:1"><b>${esc(c.name)}</b>${c.id === active ? ' <span class="hint">(active)</span>' : ''}</div>${c.id === active ? '' : `<button data-sw="${c.id}">Talk</button>`}<button data-dup="${c.id}">Duplicate</button>${cards.length > 1 ? `<button data-rmc="${c.id}">🗑</button>` : ''}</div>`).join('')}
-      <div class="btns"><button class="pri" id="cd-new">New character</button></div><div class="msgline" id="say">${esc(msg || '')}</div>`);
+      ${fireN ? `<div class="slotmove"><b>Marisol is here now, and ${esc(fmName)} is herself again.</b><p class="hint">Your fiery talk with ${esc(fmName)} (${fireN} messages since 0.16) can go to Marisol. Pictures and ${esc(fmName)}'s memory stay.</p><div class="btns"><button class="pri" id="cd-move">Give it to Marisol</button><button id="cd-keep">Leave it</button></div></div>` : ''}
+      <div class="slots">${cards.map(c => `<div class="slot${c.id === active ? ' on' : ''}"><div class="sface" data-sw="${c.id}" role="button" aria-label="Talk to ${esc(c.name)}">${face(c) ? `<img src="${face(c)}" alt="">` : esc((c.name || '?')[0])}</div><b>${esc(c.name)}, ${esc(c.age)}</b><span class="hint">${c.id === active ? 'with you now' : esc(c.tag || '')}</span>
+        <div class="sact"><button data-dup="${c.id}" title="Duplicate">⧉</button>${cards.length > 1 ? `<button data-rmc="${c.id}" title="Delete">🗑</button>` : ''}</div></div>`).join('')}
+        ${gone.map(id => `<div class="slot"><div class="sface off" data-back="${id}" role="button"><img src="${AVATARS[id].face}" alt=""></div><b>${esc(BUILTIN[id]().name)}</b><span class="hint">tap to bring her back</span></div>`).join('')}
+        <div class="slot"><button class="sface" id="cd-new" title="New character">＋</button><b>New character</b><span class="hint">empty slot</span></div></div><div class="msgline" id="say">${esc(msg || '')}</div>`);
     $('x').onclick = closeSheet;
     $('cd-new').onclick = () => { const n = Core.blankCard(); cards.push(n); saveCards(); switchCard(n.id).then(characterSheet); };
-    $('sheetbox').onclick = async e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (fireN) { $('cd-move').onclick = async () => { const n = await moveFire(); cardsSheet(n + ' messages moved. You are with Marisol now.'); }; $('cd-keep').onclick = () => { ls.removeItem('genie.firemove'); cardsSheet(); }; }
+    $('sheetbox').onclick = async e => { const b = e.target.closest('button, [data-sw], [data-back]'); if (!b) return; const d = b.dataset;
+      if (d.back) { const n = BUILTIN[d.back](); cards.push(n); if (n.outfits) ls.setItem('genie.wardrobe.' + n.id, JSON.stringify(starterWardrobe(n))); saveCards(); return cardsSheet(n.name + ' is back.'); }
       if (d.sw) { await switchCard(d.sw); closeSheet(); }
       if (d.dup) { const n = Core.duplicateCard(cards.find(c => c.id === d.dup)); cards.push(n); saveCards(); cardsSheet('Duplicated: the copy has its own empty chat and memory.'); }
       if (d.rmc) { if (b.dataset.sure) { await deleteCard(d.rmc); cardsSheet('Deleted.'); } else { b.dataset.sure = 1; b.textContent = 'Sure?'; } } };
@@ -342,27 +368,20 @@
       ${FIELDS.map(([k, l, r]) => `<label class="f">${l}</label>` + (r === 1 ? `<input id="c-${k}" value="${esc(c[k])}">` : `<textarea id="c-${k}" rows="${r}">${esc(c[k])}</textarea>`)).join('')}
       <h3>Temperament</h3>${SLIDERS.map(([k, l]) => `<label class="f">${l}: <span id="v-${k}">${(c.sliders || {})[k] ?? (k === 'will' ? 6 : 5)}</span></label><input type="range" id="c-${k}" min="0" max="10" value="${(c.sliders || {})[k] ?? (k === 'will' ? 6 : 5)}">`).join('')}
       <div class="msgline" id="say"></div>
-      <div class="btns"><button class="pri" id="c-save">Save</button><button id="c-reset">Reset to default Jin</button></div>
-      <div class="btns"><button id="c-fire">${c.fireUndo ? 'Undo 🔥' : '🔥 Fiery temperament'}</button></div>
-      <p class="hint">${c.fireUndo ? 'The fiery text is on. Undo brings back your old backstory, directive, example and sliders.' : 'Replaces ONLY the backstory, directive, example and sliders (your old ones are kept for Undo). Name, looks, face, key memories, chat and memory stay.'}</p>`);
+      <div class="btns"><button class="pri" id="c-save">Save</button>${BUILTIN[c.id] ? `<button id="c-reset">Reset to default ${esc(BUILTIN[c.id]().name)}</button>` : ''}</div>`);
     $('x').onclick = closeSheet;
     $('c-fill').onclick = () => { const r = Core.parseKindroidText($('c-paste').value || ''), ks = Object.keys(r); for (const k of ks) if ($('c-' + k)) $('c-' + k).value = r[k]; say(ks.length ? `Filled ${ks.length} field(s). Check them and tap Save.` : 'No known headings found in the text.', !ks.length); };
     for (const [k] of SLIDERS) $('c-' + k).oninput = e => { $('v-' + k).textContent = e.target.value; };
     $('c-save').onclick = () => {
       const n = Object.assign({}, c, { sliders: {} });
       for (const [k, , r] of FIELDS) n[k] = r === 1 ? $('c-' + k).value.trim() : $('c-' + k).value;
+      if (!n.whims) delete n.whims;
       n.age = Number(n.age); for (const [k] of SLIDERS) n.sliders[k] = Number($('c-' + k).value);
       const errs = Core.validateCharacter(n);
       if (errs.length) return say(errs.join(' '), true);
       cards[cards.indexOf(c)] = n; saveCards(); say('Saved.'); renderHead();
     };
-    $('c-fire').onclick = () => {
-      const b = $('c-fire'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = c.fireUndo ? 'Tap again to undo' : 'Tap again: swap to fiery'; return; }
-      const cur = card(), undo = !!cur.fireUndo, n = undo ? undoFire(cur) : applyFire(cur);   // `card()` now: Save may have replaced the object this sheet opened with
-      if (Core.validateCharacter(n).length) { b.dataset.sure = ''; return say(Core.validateCharacter(n).join(' '), true); }
-      cards[cards.indexOf(cur)] = n; saveCards(); characterSheet(); renderHead(); say(undo ? 'Your old text is back.' : 'Fiery temperament is on. Undo 🔥 brings the old one back.');
-    };
-    $('c-reset').onclick = () => { if ($('c-reset').dataset.sure) { cards[cards.indexOf(c)] = Object.assign(jinCharacter(), { id: c.id }); saveCards(); characterSheet(); } else { $('c-reset').dataset.sure = 1; $('c-reset').textContent = 'Tap again to reset'; } };
+    if ($('c-reset')) $('c-reset').onclick = () => { if ($('c-reset').dataset.sure) { cards[cards.indexOf(c)] = Object.assign(BUILTIN[c.id](), c.faceId ? { faceId: c.faceId } : {}); saveCards(); characterSheet(); } else { $('c-reset').dataset.sure = 1; $('c-reset').textContent = 'Tap again to reset'; } };
   }
 
   // ---------- memory screen ----------
@@ -427,7 +446,7 @@
     msgs = []; mem = Memory.newMemory(); crisisNote = ''; notes = [];
     ls.removeItem('genie.chat.' + active); ls.removeItem('genie.mem.' + active);
     await idbDo('readwrite', store => { const r = store.index('card').getAllKeys(active); r.onsuccess = () => r.result.forEach(k => store.delete(k)); });
-    cache.clear(); closeSheet();
+    cache.clear(); greet(); closeSheet();
   }
 
   // ---------- wiring ----------
@@ -438,7 +457,7 @@
     if (t.closest && t.closest('[data-len]')) { const k = Object.keys(Core.LENGTHS); st.length = k[(k.indexOf(st.length) + 1) % k.length]; saveSettings(); return renderHead(); }
     if (t.closest && t.closest('[data-adult]')) return settingsSheet();
     if (t.closest && t.closest('#hface') && window.GenieUI && GenieUI.picView) return GenieUI.picView();
-    if (t.closest && t.closest('#hface')) { const c = card(); if (c.id === 'jin' && AVATAR_JIN.ref) { $('zoom').querySelector('img').src = AVATAR_JIN.ref; $('zoom').classList.add('on'); } return; }
+    if (t.closest && t.closest('#hface')) { const c = card(); if (AVATARS[c.id]) { $('zoom').querySelector('img').src = AVATARS[c.id].ref; $('zoom').classList.add('on'); } return; }
     if (t.closest && t.closest('#zoom')) $('zoom').classList.remove('on');
   });
   $('hname').onclick = () => cardsSheet(); $('hname').style.cursor = 'pointer'; $('bmem').onclick = memSheet; $('bset').onclick = settingsSheet; $('bchar').onclick = characterSheet; $('send').onclick = sendText;

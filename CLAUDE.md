@@ -3,7 +3,7 @@
 Read this, then `STATUS.md`, then only the sections of `docs/TZ.md` your task touches (`grep -n '^## ' docs/TZ.md`).
 
 ## What it is
-Genie is a one-page AI companion chat (like Kindroid, without any game): one warm, wise woman character (default name **Jin**, the name is editable), memory, four modes (Talk / Companion / Roleplay / Story), an 18+ switch, and pictures (her avatar, faces, a photo of the moment, auto-selfies, showing her a picture). It runs in the phone browser from GitHub Pages (https://flr87.github.io/genie/). The AI is the owner's own: OpenRouter key, or a model on his PC (KoboldCpp / LM Studio / Ollama), or a free test stub. Pictures: OpenRouter, KoboldCpp or ComfyUI on his PC.
+Genie is a one-page AI companion chat (like Kindroid, without any game): two built-in characters, **Jin** (warm, wise, a genie; the default) and **Marisol** (hot-blooded, funny, acts first), plus any the owner makes (slots; one active at a time, each with her own chat, memory, wardrobe and pictures), memory, four modes (Talk / Companion / Roleplay / Story), an 18+ switch, and pictures (her avatar, faces, a photo of the moment, auto-selfies, showing her a picture). It runs in the phone browser from GitHub Pages (https://flr87.github.io/genie/). The AI is the owner's own: OpenRouter key, or a model on his PC (KoboldCpp / LM Studio / Ollama), or a free test stub. Pictures: OpenRouter, KoboldCpp or ComfyUI on his PC.
 
 Most of the code is **ported from SpaceDream** (public repo `FLR87/flr87.github.io`, files `src/companion.js`, `src/ui-companion.js`). Port, do not reinvent. See TZ «Port map».
 
@@ -28,10 +28,11 @@ Save usage by reading and running less, **never by checking less**.
 - New UI screens: show a quick preview (static HTML or a screenshot) for approval before building the real thing only when the layout is new and big.
 
 ## Files
-- `src/core.js` — character, prompts, modes, memory, safety, AI providers, picture providers. No DOM. `module.exports` for tests. **Version: `const BUILD = 'x.y.z'`** (only place to change it).
+- `src/character-jin.js`, `src/character-marisol.js` — the built-in cards (data only). `BUILTIN` in the second lists them. **A new built-in character** = a card file + its line in `BUILTIN` + `assets/<id>-ref.jpg` (832×1248, open stance, hands at her sides) and `assets/<id>-face.jpg` (512×512) + its id in `build.js` (`AVATARS`). An invented adult: never a real person, never somebody from a game or film. A trait of one character stays in her card; `RULES` in core.js are for everybody.
+- `src/core.js` — prompts, modes, memory, safety, AI providers, picture providers. No DOM. `module.exports` for tests. **Version: `const BUILD = 'x.y.z'`** (only place to change it).
 - `src/ui.js` — chat, character editor, memory screen, settings, pictures UI.
 - `src/index.html` — page shell + CSS, placeholders `/*CORE*/`, `/*UI*/`, `/*AVATAR*/` filled by `build.js`.
-- `assets/jin-ref.jpg` (full-length reference, the base for every later picture of her), `assets/jin-face.jpg` (square portrait for the bubble) — inlined by `build.js` as `AVATAR_JIN = { ref, face }`.
+- `assets/<id>-ref.jpg` (full-length reference, the base for every later picture of her), `assets/<id>-face.jpg` (square portrait for the bubble and her slot), for `jin` and `marisol` — inlined by `build.js` as `AVATARS[id] = { ref, face }`.
 - `build.js` — builds `site/` (Pages) and `dist/genie-v<x.y.z>.html` (one self-contained file); bumps `build-number.txt` (version `x.y.z.b`).
 - `tests/core.test.js` — Node tests, no dependencies. `tests/ui.*.js` — optional Playwright tests on `dist/genie.html` with mocked endpoints.
 - `docs/WILL.md` — spec of her will, moods, private thoughts (Part A, 0.12.0) and the relationship / open threads (Part B, 0.13.0).

@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.16.2';
+const BUILD = '0.17.0';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -11,7 +11,7 @@ const CFG = {
   dailyLimit: 0.5,
   defaultModel: 'deepseek/deepseek-v4-flash',
 };
-const LIMITS = { name: 40, userName: 40, looks: 600, appearance: 600, backstory: 4000, keyMemories: 1500, directive: 1000, example: 1500, user: 1000 };
+const LIMITS = { name: 40, userName: 40, looks: 600, appearance: 600, backstory: 4000, keyMemories: 1500, directive: 1000, example: 1500, user: 1000, whims: 1500 };
 const GOON_LINE = '(He stays silent and keeps listening. Continue.)';
 
 // ---------- safety (code-level, independent of the model and of the 18+ switch) ----------
@@ -40,9 +40,10 @@ function validateCharacter(c) {
   if (isMinor(c.appearance || '')) errors.push('Appearance must describe an adult.');
   if (isMinor(c.looks || '')) errors.push('Her looks must describe an adult.');
   for (const k of Object.keys(LIMITS)) if (String(c[k] || '').length > LIMITS[k]) errors.push(`${k} is longer than ${LIMITS[k]} characters.`);
-  for (const k of ['name', 'looks', 'appearance', 'backstory', 'keyMemories', 'directive', 'example', 'user']) {
+  for (const k of ['name', 'looks', 'appearance', 'backstory', 'keyMemories', 'directive', 'example', 'user', 'whims']) {
     if (!checkText(c[k]).ok) errors.push(`${k} contains content that is not allowed.`);
   }
+  if (c.greeting && !checkText(Object.values(c.greeting).join(' ')).ok) errors.push('greeting contains content that is not allowed.');
   return errors;
 }
 
@@ -92,7 +93,7 @@ const RULES_LIST = [
   'Vary yourself: do not repeat openings, pet phrases or images from your recent replies.',
   "Never narrate {user}'s actions, words or feelings, and never invent events from his real life.",
   FEMININE_LINE,
-  'You know you are an AI companion, a genie of words, and do not pretend otherwise when asked directly, but you do not break the mood to say it.',
+  'You know you are an AI companion and do not pretend otherwise when asked directly, but you do not break the mood to say it.',
   'If he speaks of real despair or of hurting himself, step out of any role, speak plainly and warmly, stay with him and encourage real help.',
   'Hard limits, always, in every mode: every character is an adult (18+); never write anything sexual involving minors, bestiality, incest, non-consent, or real people. If a scene goes there, turn it away in character.',
   'Clothes: the note at the end of each message lists exactly what you wear. When you take ONE piece off, end your reply with a hidden tag [off: that piece, as listed]; when you put ONE piece on, [on: short English description of the piece]. Several tags are fine. Only when you change into a whole different outfit use [wear: short English description of everything you now wear]. Clothes that appear, turn into others or are replaced count too. If a piece you keep wearing changes how it sits (the neckline slides lower, it slips off a shoulder, sleeves pushed up, unbuttoned), also use [wear: …] with the full list of what you wear now, writing that piece with its new fit as adjectives (e.g. "off-shoulder low-cut copper silk top"). Use the tags only for a real change.',
@@ -285,9 +286,20 @@ function impulseLine(c, st, msgs) {
   const k = kinds[h % kinds.length];
   return (k === 'desire' ? (st.adult ? IMPULSES.desireOn : IMPULSES.desireOff) : IMPULSES[k]) + IMPULSE_SKIP;
 }
+// 0.17.0: her own day: one line of the card's `whims` per calendar day (the same all day, a new one tomorrow). Cards without whims: nothing.
+function whimLine(c, st, msgs, now) {
+  const list = String((c && c.whims) || '').split('\n').map(x => x.trim()).filter(Boolean); if (!list.length || !st || st.mode === 'story' || closeScene(st, msgs)) return '';
+  const lu = lastOf(msgs || [], 'user'); if (lu && lu.calm) return '';
+  const d = now ? new Date(now) : new Date(), day = Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5);
+  const k = list.length, round = Math.floor(day / k), order = list.map((x, i) => [hash32(c.id + round + ':' + i), x]).sort((a, b) => a[0] - b[0]);   // every whim once before any repeats
+  return `On your mind today: ${order[day % k][1]}. It is yours, not his: bring it up yourself once when it fits, then let it go; never when he talks about something that matters to him.`;
+}
+// her first words in an empty chat
+const greetingOf = (c, st) => { const g = (c && c.greeting) || {}; return (st && st.replyLang === 'en' ? g.en : g.uk) || g.uk || g.en || ''; };
+const FIRST_LINE = '(The chat begins. You speak first.)';
 function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
   const d = now ? new Date(now) : new Date();
-  const lines = [memText || '', wear ? `Right now you are wearing exactly: ${String(wear).slice(0, 400)}. Nothing else; stay consistent with it until you change clothes.` : '', wardrobe || '', mood || '', impulse || '', closeScene(st, msgs) ? CLOSE_LINE : '', MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, (LENGTHS[st.length] || LENGTHS.auto).line,
+  const lines = [memText || '', wear ? `Right now you are wearing exactly: ${String(wear).slice(0, 400)}. Nothing else; stay consistent with it until you change clothes.` : '', wardrobe || '', mood || '', impulse || '', closeScene(st, msgs) ? CLOSE_LINE : '', whimLine(c, st, msgs, now), MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, (LENGTHS[st.length] || LENGTHS.auto).line,
     st.adult ? 'Adult content (18+): ON. Explicit content between adults is allowed in Companion, Roleplay and Story when the moment calls for it. The hard limits still hold.'
       : 'Adult content (18+): OFF. Keep it tender; let intimacy fade to black. Nothing explicit.',
     (st.showPics || 'auto') !== 'off' && SERIES_WORDS.test(textOf((msgs || []).filter(m => m.role === 'user').slice(-1)[0] || {})) ? 'He asked for a series of pictures: the app draws the frames from your reply. Write ONE flowing passage of what she does and says (3 to 5 sentences). Do not number, label or list the frames, and never write "first shot", "frame 1" and so on.' : '',
@@ -313,6 +325,7 @@ function buildMessages(c, st, history, opt = {}) {
   }
   h = h.slice(from);
   h = h.reduce((a, m) => { const l = a[a.length - 1]; if (l && l.role === m.role) l.content += '\n\n' + m.content; else a.push(Object.assign({}, m)); return a; }, []);
+  if (!from && h.length && h[0].role === 'assistant') h.unshift({ role: 'user', content: FIRST_LINE });   // her greeting stays in her mind
   while (h.length && h[0].role === 'assistant') h.shift();
   if (!h.length || h[h.length - 1].role === 'assistant') h.push({ role: 'user', content: opt.userLine || GOON_LINE });
   const tail = tailText(c, st, history, opt.now, opt.memText, opt.wear, opt.wardrobe, opt.mood, opt.impulse);
@@ -578,7 +591,7 @@ function blankCard() {
     directive: 'Warm, sincere, feminine. *Actions in asterisks*, speech in quotes. Adapt length to the moment. Never write {user}\'s actions, words or feelings.', example: '', user: '{user}: the one {name} is here for.',
     sliders: { warmth: 7, playfulness: 5, sensuality: 4, initiative: 6, depth: 6, will: 6 } };
 }
-function duplicateCard(c) { const n = JSON.parse(JSON.stringify(c)); n.id = cardId(); n.name = (c.name + ' (copy)').slice(0, LIMITS.name); delete n.faceId; return n; }
+function duplicateCard(c) { const n = JSON.parse(JSON.stringify(c)); n.base = c.base || c.id; n.id = cardId(); n.name = (c.name + ' (copy)').slice(0, LIMITS.name); delete n.faceId; return n; }
 
 // ---------- chat messages: [{ id, role, versions:[text], v, t }] ----------
 let _id = 0;
@@ -660,7 +673,7 @@ function importData(raw) {
   return { cards, chat, skipped };
 }
 
-const Core = { closeScene, CLOSE_LINE, cleanUkrainian, impulseLine, hash32, isBold, rulesText, BOLD_LINE, SPANISH_OK, IMPULSES, BANTER, banterText, questionStreak, clothesChange, wardrobeLine, userLang, russianLeak, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, stripInner, parseInner, innerOf, setInner, moodState, moodLine, MOOD_HOURS, MOOD_REPLIES, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
+const Core = { whimLine, greetingOf, FIRST_LINE, closeScene, CLOSE_LINE, cleanUkrainian, impulseLine, hash32, isBold, rulesText, BOLD_LINE, SPANISH_OK, IMPULSES, BANTER, banterText, questionStreak, clothesChange, wardrobeLine, userLang, russianLeak, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, stripInner, parseInner, innerOf, setInner, moodState, moodLine, MOOD_HOURS, MOOD_REPLIES, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
   checkText, blockedLine, validateCharacter, defaultSettings, fill, temperamentText, opening, tailText, buildMessages, textOf, overusedPhrases, repeatsOpening,
   parseReply, trimCut, unthink, readError, sseParser, openRouterLLM, localLLM, localModels, localOf, noThink, fixUrl, listOpenRouterModels, stubLLM, makeLLM,
   newMsg, lastOf, editMsg, swipe, deleteMsg, generate, spendDay, addSpend, canSpend, spendByKind, exportData, importData };

@@ -20,10 +20,15 @@ What stays from SpaceDream: the companion core (memory layers, prompt building, 
 - **Streaming** (new, not in SpaceDream): OpenRouter and the local apps both speak OpenAI-style SSE (`stream: true`); show the reply as it comes, with a «Stop» button. Fall back to non-streaming on error.
 - **Spend counter + daily limit** (port `spendDay` / `addSpend` / `canSpend` / `usageInfo`): today's $ shown small in the top bar, by kind (chat / pictures / eyes); stop paid calls at the limit (default $0.50/day).
 
+## Built-in characters
+- **Jin** (default): a genie of words, warm, wise, quietly playful. `src/character-jin.js`.
+- **Marisol** (0.17.0): 31, a former salsa dancer from Cartagena who runs a six-table night kitchen; loud, funny, proactive (Boldness 9), with her own people, weak spots, daily whims, first words and starter wardrobe. `src/character-marisol.js`.
+- Optional card fields beyond the editor's old ones: `tag` (line in the slot), `whims` (one per line; one is on her mind each day), `greeting` `{ uk, en }` (first message of an empty chat), `outfits` `[[name, description]]` (starter wardrobe), `base` (a duplicate's original, for the built-in face).
+
 ## Jin, the character (default card)
 Ready text in `src/character-jin.js` (port it as the default character). Fields as in SpaceDream's card: `name`, `age`, `looks` (her body and face, feeds pictures), `appearance` (usual clothes), `backstory`, `keyMemories`, `directive` (response style), `example` (example messages), `user` (how she sees the owner; owner fills in his name), `sliders` (`warmth`, `playfulness`, `sensuality`, `initiative`, `depth`, 0-10; `temperamentText` turns them into words).
 - `{name}` and `{user}` in any field are replaced at prompt time, so renaming her is one field.
-- Several cards: the owner can make more characters later (list + «New» + «Duplicate»), but there is one active at a time and Jin is the default. Each card has its own memory and pictures.
+- Several cards (tap her name): slots with portraits, «New character», duplicate, delete, a deleted built-in one can be brought back; one active at a time, Jin is the default. Each card has its own memory and pictures.
 - Import a Kindroid card by paste (port `parseKindroidText`).
 
 ## Modes (a chip row above the input; the mode is a line in the prompt's tail, never in the opening)
@@ -71,7 +76,7 @@ Goal (owner): she remembers very well and does not lose context; the owner tunes
 ## Pictures (port SpaceDream 0.13 as is, minus game parts)
 Providers and settings exactly as SpaceDream: OpenRouter (`PIC`, `imageGen`, Seedream by default), KoboldCpp (`KPIC`, `koboldImageGen`), ComfyUI (`COMFY`, `comfyDetect`, `comfyWorkflow`, `comfyFill`, `comfyImageGen`, `comfyResult`, `comfyCancel`, `fixUrl`, the one-click installer link). Explicit pictures only with 18+ and a local provider.
 1. **Her avatar bubble** (SpaceDream 0.13.0): square bubble with her face, drag + snap to a side; tap → her full height in what she wears. In the chat header a square portrait.
-2. **Built-in Jin**: `AVATAR_JIN.ref` (full-length, the reference for all later pictures) + `AVATAR_JIN.face` (bubble). Her `looks` text is in the card.
+2. **Built-in pictures**: `AVATARS[id].ref` (full-length, the reference for all later pictures) + `AVATARS[id].face` (bubble, slot), for `jin` and `marisol`. Her `looks` text is in the card.
 3. **Faces and looks** (0.13.1, 0.13.14-0.13.17): make 4 variants from her looks, pick one, archive, face screen with versions, export / import faces (`.genie-pics`).
 4. **Outfit pictures** (0.13.2): what she wears now is a free-text `appearance` field plus what the chat set (the model may return `[wear: …]` in a hidden tail when she changes clothes in the scene); her picture follows it, kept by face + look, the same look twice costs nothing.
 5. **Photo of the moment** (0.13.20): 📷 by «Send»: size 1:1 / 2:3 / 3:2, Solo / Pair (with the owner's look from Settings → «Your appearance»), «Allow 18+» (only 18+ + local), the cost line, the gallery. The facts for the photo come from the last lines of the chat + time of day + what she wears (`photoAskPrompt` / `parsePhoto` / `photoPrompt`), not from a game.
@@ -107,6 +112,9 @@ Later (only with the owner's approval, kept in `docs/IDEAS.md`): her voice (Spac
 
 ## Versioning and publishing
 `x.y.z.b`: `y` = stage, `z` = fixes, `b` = build number from `build-number.txt` (CI doesn't commit it back). The version shows in Settings. Push to `main` → CI runs `node tests/core.test.js`, `node build.js`, deploys `site/`. Pages setting: Source = GitHub Actions.
+
+## Marisol's pictures (made 2026-12-16)
+The same ComfyUI pack. `assets/marisol-ref.jpg`: 832×1248, text-to-image from her `looks` + usual clothes in the default stance (seed 202), then one edit for the half-smile (seed 7) and a small retouch. `assets/marisol-face.jpg`: 512×512 from a 1024² portrait edit of it.
 
 ## Jin's pictures (made 2026-12-13)
 ComfyUI on the owner's PC: `qwen-image-edit-2511-Q4_K_M.gguf` + `Qwen-Image-Edit-2511-Lightning-8steps` (8 steps, cfg 1, shift 3.1, euler/simple), the SpaceDream `comfyWorkflow` graph. `assets/jin-ref.jpg`: 832×1248, text-to-image from her `looks` + the cream sweater / jeans / ankle boots, full-length studio shot, warm beige background (seed 1234); since 0.16.1 a ComfyUI edit of it in an open stance (hands at her sides, legs uncrossed, navy background). `assets/jin-face.jpg`: 512×512 from a 1024² edit of the reference («close head-and-shoulders portrait of the same woman»). Later pictures of her use `jin-ref.jpg` as the reference image.

@@ -946,7 +946,8 @@ test('0.15.0 humour: jokes stop when he is unwell', () => {
 });
 
 // ---- 0.16.0: the fiery temperament: boldness, bold rules, impulses, 🔥 ----
-const F = require('../src/character-fire.js');
+const { undoFire } = require('../src/character-jin.js');
+const { marisolCharacter, BUILTIN, starterWardrobe } = require('../src/character-marisol.js');
 const bold = (b, extra) => Object.assign(JSON.parse(JSON.stringify(jin)), { sliders: Object.assign({}, jin.sliders, { boldness: b }) }, extra || {});
 const ulist = n => Array.from({ length: n }, (_, i) => { const m = C.newMsg('user', 'message ' + i); m.id = 'u' + i + 'x' + (i * 7919 % 97); return m; });
 test('boldness 0-6 or missing: the prompt is exactly the old one; 7+ changes only the rules line, the swear line and the temperament', () => {
@@ -1028,13 +1029,30 @@ test('close scene: no impulse drags her out of it, the tail says stay; ordinary 
   assert(!tail(s, [U('Привіт, як ти?')]).includes(C.CLOSE_LINE)); assert.strictEqual(C.checkText(C.CLOSE_LINE).ok, true);
   assert(!C.closeScene(s, hot.concat([A('Добре.'), U('дивись, купив мишку'), A('Покажи.'), U('ось')])));   // the moment has passed
 });
-test('fire card texts: pass checkText and LIMITS; 🔥 keeps name, looks, face, key memories, user; Undo brings the old four back', () => {
-  for (const k of ['FIRE_BACKSTORY', 'FIRE_DIRECTIVE', 'FIRE_EXAMPLE']) assert(C.checkText(F[k]).ok, k);
-  const c = Object.assign(JSON.parse(JSON.stringify(jin)), { faceId: 'face1', user: 'About me', name: 'Lola' }), f = F.applyFire(c);
-  assert.deepStrictEqual(C.validateCharacter(f), []); assert(C.opening(f, 'Max').includes(C.BOLD_LINE));
-  for (const k of ['name', 'age', 'looks', 'appearance', 'faceId', 'keyMemories', 'user', 'id']) assert.strictEqual(f[k], c[k], k);
-  assert.deepStrictEqual(f.sliders, { warmth: 6, playfulness: 9, sensuality: 8, initiative: 9, depth: 6, will: 8, boldness: 9 }); assert(/Cartagena/.test(f.backstory) && /Example 4/.test(f.example));
-  const f2 = F.applyFire(f); assert.deepStrictEqual(f2.fireUndo, f.fireUndo);                       // a second 🔥 never overwrites the originals
-  const back = F.undoFire(f2); assert.strictEqual(back.fireUndo, undefined); for (const k of ['backstory', 'directive', 'example', 'sliders', 'name', 'looks', 'faceId']) assert.deepStrictEqual(back[k], c[k], k);
-  assert.deepStrictEqual(F.undoFire(c), c);
+// ---- 0.17.0: Marisol, a character of her own; whims; greeting; Jin is Jin again ----
+test('Marisol: a valid adult card in the limits, bold, with no trace of the genie; Jin has no fire in her', () => {
+  const m = marisolCharacter(), o = C.opening(m, 'Max'); assert.deepStrictEqual(C.validateCharacter(m), []); assert(m.age >= 18 && m.id === 'marisol');
+  assert(o.includes(C.BOLD_LINE) && /La Candela/.test(o) && !/genie|lamp\b/i.test(o) && !/\{name\}|\{user\}/.test(o));
+  const j = C.opening(jin, 'Max'); assert(!/Marisol|Cartagena|salsa/i.test(j) && !j.includes(C.BOLD_LINE) && /genie/.test(j));
+  for (const [, d] of m.outfits) assert(P.outfitDraft(m, d).ok, d);
+  assert.strictEqual(starterWardrobe(m).outfits.length, m.outfits.length); assert.deepStrictEqual(Object.keys(BUILTIN), ['jin', 'marisol']); assert.deepStrictEqual(starterWardrobe(jin).outfits, []);
+  const bad = Object.assign(marisolCharacter(), { greeting: { uk: 'a naked child' } }); assert(C.validateCharacter(bad).length);
+});
+test('undoFire: a card that wore the 0.16 text gets its own four fields back, the rest stays', () => {
+  const c = Object.assign(jinCharacter(), { name: 'Lola', faceId: 'f1', backstory: 'fire', directive: 'fire', example: 'fire', sliders: { boldness: 9 }, fireUndo: { backstory: 'b', directive: 'd', example: 'e', sliders: { warmth: 7 } } });
+  assert.strictEqual(undoFire(c), true); assert.deepStrictEqual([c.backstory, c.directive, c.example, c.sliders, c.fireUndo, c.name, c.faceId], ['b', 'd', 'e', { warmth: 7 }, undefined, 'Lola', 'f1']); assert.strictEqual(undoFire(c), false);
+});
+test('whims: one a day, the same all day, all of them before a repeat; silent in Story, when he is unwell, in a close scene and without a list', () => {
+  const m = marisolCharacter(), s = st({ mode: 'companion' }), u = [C.newMsg('user', 'Привіт')], n = m.whims.split('\n').length, D = 864e5, t0 = Math.ceil(20000 / n) * n * D + D / 2;
+  assert.strictEqual(C.whimLine(m, s, u, t0), C.whimLine(m, s, u, t0 + 3600e3));
+  assert.strictEqual(new Set(Array.from({ length: n }, (_, i) => C.whimLine(m, s, u, t0 + i * D))).size, n);
+  assert(C.tailText(m, s, u, t0).includes('On your mind today:') && !C.tailText(jin, s, u, t0).includes('On your mind today:'));
+  assert.strictEqual(C.whimLine(m, st({ mode: 'story' }), u, t0), ''); assert.strictEqual(C.whimLine(m, s, [Object.assign(C.newMsg('user', 'x'), { calm: true })], t0), '');
+  assert.strictEqual(C.whimLine(m, s, [C.newMsg('assistant', '*Цілую тебе, проводжу по грудях і стегнах.*'), C.newMsg('user', 'ще')], t0), '');
+  assert(!C.opening(m, 'Max').includes('On your mind today'));
+});
+test('greeting: language by setting; she remembers her own first words', () => {
+  const m = marisolCharacter(); assert(/стілець/.test(C.greetingOf(m, st())) && /chair/.test(C.greetingOf(m, st({ replyLang: 'en' })))); assert.strictEqual(C.greetingOf(jin, st()), '');
+  const b = C.buildMessages(m, st(), [C.newMsg('assistant', C.greetingOf(m, st())), C.newMsg('user', 'Привіт')]);
+  assert.deepStrictEqual(b.map(x => x.role), ['system', 'user', 'assistant', 'user']); assert(b[1].content === C.FIRST_LINE && /стілець/.test(b[2].content));
 });

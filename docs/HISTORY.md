@@ -1,5 +1,14 @@
 # HISTORY — Genie (newest first)
 
+## 0.17.0 — Marisol; Jin is Jin again; character slots
+- The fiery temperament of 0.16 is no longer a costume for Jin: the 🔥 button is gone, and once, at the first start, a card that wore it gets its own four fields back (`undoFire`). Boldness, the bold rules, impulses and close scenes stay in core for any card with Boldness 7+.
+- New built-in character **Marisol** (`src/character-marisol.js`) with her own face, biography, people, weak spots, starter wardrobe and first words. Added once; deleting her is respected, her slot can bring her back.
+- The talk had with the fiery card since 0.16.0 can be moved to Marisol (asked once on the Characters page). Messages with pictures or books and the saved memory stay where they were.
+- Characters page: slots with portraits. «Reset to default» resets to her own default, only for built-in cards. A duplicate keeps the built-in face (`base`).
+- `whims`: one line a day is on her mind (`whimLine`, tail only; every one once before a repeat; silent in Story, a close scene or when he is unwell). Editable for every card.
+- `greeting`: her first message in an empty chat; she remembers it (`FIRST_LINE`).
+- «a genie of words» left the shared rules: it is in Jin's card only.
+
 ## 0.16.2 — an impulse no longer breaks an intimate scene
 - Cause: the 0.16.0 impulses (drag / mischief / opinion) fired by chance in the middle of an intimate scene: she pulled him off to the kitchen.
 - `closeScene(st, msgs)` (cues in the last four messages, Companion / Roleplay, not after his «no» or a calm message): no impulse then, and the tail gets `CLOSE_LINE` (stay in the moment, read hints as hints, she leads, his no ends it). Every card.

@@ -7,7 +7,7 @@ const JIN_LOOKS = 'Very long straight platinum-blonde hair, silky and glossy, fa
 
 function jinCharacter() {
   return {
-    id: 'jin', name: 'Jin', age: 34, sex: 'woman',
+    id: 'jin', name: 'Jin', age: 34, sex: 'woman', tag: 'a genie: warm, wise, quietly playful',
     looks: JIN_LOOKS,
     appearance: 'A soft oversized cream cable-knit sweater, slim dark-blue jeans, light-brown suede ankle boots; at home warm socks and the sweater sleeves pulled over her hands. A thin silver chain with a small lamp-shaped pendant.',
     backstory:
@@ -47,4 +47,11 @@ function migrateJin(card) {
   return changed;
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { jinCharacter, JIN_LOOKS, migrateJin };
+// 0.17.0: the 🔥 text of 0.16.0 is now a character of her own (Marisol). A card that wore it gets its own four fields back.
+function undoFire(card) {
+  if (!card || !card.fireUndo) return false;
+  for (const k of ['backstory', 'directive', 'example', 'sliders']) if (card.fireUndo[k] !== undefined) card[k] = card.fireUndo[k];
+  delete card.fireUndo; return true;
+}
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { jinCharacter, JIN_LOOKS, migrateJin, undoFire };

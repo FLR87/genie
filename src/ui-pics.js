@@ -15,7 +15,7 @@
   const uid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const faces = () => pics.filter(p => p.kind === 'face');
   const faceOf = c => (c.faceId && pics.find(p => p.id === c.faceId)) || null;
-  const builtin = c => (c.id === 'jin' && typeof AVATAR_JIN !== 'undefined') ? AVATAR_JIN : null;
+  const builtin = c => (typeof AVATARS !== 'undefined' && (AVATARS[c.id] || AVATARS[c.base])) || null;   // a duplicate keeps the built-in face of its original
   const refOf = c => { const f = faceOf(c); return f ? f.src : (builtin(c) ? builtin(c).ref : null); };
   const wearNow = () => ls.getItem(U.wearKey()) || '';
   // what she wears: the text (wearNow) and its list of pieces, kept together so one piece can come off or go on without losing the rest
