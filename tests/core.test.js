@@ -1070,3 +1070,40 @@ test('greeting: language by setting; she remembers her own first words', () => {
   const b = C.buildMessages(m, st(), [C.newMsg('assistant', C.greetingOf(m, st())), C.newMsg('user', 'Привіт')]);
   assert.deepStrictEqual(b.map(x => x.role), ['system', 'user', 'assistant', 'user']); assert(b[1].content === C.FIRST_LINE && /стілець/.test(b[2].content));
 });
+// ---- rooms (GROUP A1)
+const R = require('../src/rooms.js');
+const { marisolCharacter: mkMar } = require('../src/character-marisol.js');
+const { rutaCharacter: mkRuta } = require('../src/character-ruta.js');
+test('rooms: data, speakers (saver), her own view of the room', () => {
+  const mar = mkMar(), ruta = mkRuta(), cards = [mar, ruta], room = R.newRoom('M & R', [mar.id, ruta.id]);
+  assert(R.isRoom(room.id) && room.spend === 'saver' && R.newRoom('x', [mar.id]) === null && R.newRoom('x', [mar.id, mar.id]) === null);
+  const u1 = C.newMsg('user', 'Привіт, Руто, як ти?');
+  assert.deepStrictEqual(R.speakers(room, [u1], 'Привіт, Руто, як ти?', cards), [ruta.id]);
+  assert.deepStrictEqual(R.speakers(room, [u1], 'Руто і Марісоль, ви тут?'.replace('Марісоль', mar.name), cards), [ruta.id, mar.id]);
+  assert.deepStrictEqual(R.speakers(room, [u1], 'Дівчата, привіт', cards), [mar.id, ruta.id]);
+  const a = C.newMsg('assistant', 'Ну привіт.'); a.who = ruta.id;
+  assert.deepStrictEqual(R.speakers(room, [u1, a, C.newMsg('user', 'Що робила?')], 'Що робила?', cards), [ruta.id]);
+  const run = [1, 2, 3].map(() => Object.assign(C.newMsg('assistant', '...'), { who: ruta.id }));
+  assert.deepStrictEqual(R.speakers(room, [u1].concat(run), 'ну', cards), [mar.id]);   // three in a row: the other one
+  // Marisol's view: Ruta's line is `user` with her name; her own stays `assistant`; a thought of Ruta's never shows
+  const r1 = Object.assign(C.newMsg('assistant', 'Хмм. [inner: mood=bored; thought=secret]'), { who: ruta.id }), m1 = Object.assign(C.newMsg('assistant', 'Агов!'), { who: mar.id });
+  const v = R.view([u1, r1, m1], room, mar.id, cards, 'Max');
+  assert.deepStrictEqual(v.map(x => x.role), ['user', 'user', 'assistant']);
+  assert(C.textOf(v[1]).startsWith(ruta.name + ': Хмм.') && !/secret/.test(C.textOf(v[1])) && C.textOf(v[2]) === 'Агов!');
+});
+test('rooms: guard cuts a reply that writes for the others; prompt keeps her own opening', () => {
+  const mar = mkMar(), ruta = mkRuta(), cards = [mar, ruta], room = R.newRoom('M & R', [mar.id, ruta.id]);
+  const g = R.forGenerate(room, mar.id, cards, 'Max', () => 'red dress');
+  assert.strictEqual(g.guard('Ха! Іди сюди.\n' + ruta.name + ': Ні.\nще'), 'Ха! Іди сюди.');
+  assert.strictEqual(g.guard('Ха.\n**Max**: так'), 'Ха.'); assert.strictEqual(g.guard('Ха, ' + ruta.name + ' теж так думає.'), 'Ха, ' + ruta.name + ' теж так думає.');
+  assert(g.stop.includes('\n' + ruta.name + ':') && g.stop.length <= 4 && /Write only as /.test(g.tail) && /red dress/.test(g.tail));
+  const solo = C.buildMessages(mar, st(), [C.newMsg('user', 'hi')]), inRoom = C.buildMessages(mar, st(), R.view([C.newMsg('user', 'hi')], room, mar.id, cards, 'Max'), { roomTail: g.tail });
+  assert.strictEqual(solo[0].content, inRoom[0].content);   // byte-identical opening: the cache keeps working
+  assert(inRoom[inRoom.length - 1].content.includes('Write only as ' + mar.name) && !solo[solo.length - 1].content.includes('Write only as'));
+});
+test('rooms: generate in a room cuts the other one and sends stop sequences', async () => {
+  const mar = mkMar(), ruta = mkRuta(), cards = [mar, ruta], room = R.newRoom('M & R', [mar.id, ruta.id]); let seen;
+  const llm = { complete: async (m, o) => { seen = o; return { text: mar.name + ': Ну привіт!\n' + ruta.name + ': Це я.', cost: 0, finish: 'stop' }; } };
+  const r = await C.generate({ llm, card: mar, st: st(), msgs: R.view([C.newMsg('user', 'Привіт')], room, mar.id, cards, 'Max'), room: R.forGenerate(room, mar.id, cards, 'Max') });
+  assert.strictEqual(r.text, 'Ну привіт!'); assert(seen.stop.length >= 1);
+});

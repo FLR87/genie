@@ -1,5 +1,10 @@
 # HISTORY — Genie (newest first)
 
+## 0.19.0 — rooms, stage A1
+- `src/rooms.js` (no DOM): room data in `genie.rooms`, `speakers` (Saver), her own `view` of the room, tail lines, stop sequences, `cutOthers` guard; Latin names also match Cyrillic and endings.
+- `core.js`: `generate({room})`, `opt.stop` for OpenRouter and local, `roomTail` in `buildMessages`; the opening is unchanged (byte-identical to solo).
+- `ui.js`: `cid()` (card, memory and clothes of whoever speaks), rooms in the characters sheet; room background memory off until A3. Rooms are not in export yet.
+
 ## 0.18.2 — the machine is called Monday
 - Ruta's walking machine is Monday (Понеділок). Saved cards: only the name is replaced (`renameMachine`).
 

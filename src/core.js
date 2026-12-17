@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.18.2';
+const BUILD = '0.19.0';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -328,7 +328,7 @@ function buildMessages(c, st, history, opt = {}) {
   if (!from && h.length && h[0].role === 'assistant') h.unshift({ role: 'user', content: FIRST_LINE });   // her greeting stays in her mind
   while (h.length && h[0].role === 'assistant') h.shift();
   if (!h.length || h[h.length - 1].role === 'assistant') h.push({ role: 'user', content: opt.userLine || GOON_LINE });
-  const tail = tailText(c, st, history, opt.now, opt.memText, opt.wear, opt.wardrobe, opt.mood, opt.impulse);
+  const tail = tailText(c, st, history, opt.now, opt.memText, opt.wear, opt.wardrobe, opt.mood, opt.impulse) + (opt.roomTail ? '\n' + opt.roomTail : '');
   const last = h[h.length - 1];
   h[h.length - 1] = { role: 'user', content: last.content + '\n\n[Note for you, not part of his message:\n' + tail + ']' };
   return [{ role: 'system', content: opening(c, st.userName) }].concat(h);
@@ -437,7 +437,7 @@ function openRouterLLM({ key, model }) {
         headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'X-Title': 'Genie' },
         body: JSON.stringify(Object.assign({ model: opt.model || model, messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85,
           frequency_penalty: opt.temperature === undefined ? 0.4 : 0, presence_penalty: opt.temperature === undefined ? 0.3 : 0, usage: { include: true } },
-          stream ? { stream: true } : {}, noReasoning ? { reasoning: { enabled: false } } : {})),
+          stream ? { stream: true } : {}, opt.stop && opt.stop.length ? { stop: opt.stop.slice(0, 4) } : {}, noReasoning ? { reasoning: { enabled: false } } : {})),
       });
       let r = await send();
       if (!r.ok && noReasoning && r.status === 400) {
@@ -520,6 +520,7 @@ function localLLM({ app, url, model, token, think }) {
       if (!opt.model && !picked) { const list = await localModels({ app, url, token }); if (!list.length) throw new Error(`${localApp(app).name} has no model: download or load one.`); picked = list[0]; }
       const stream = !!opt.onToken;
       const body = { model: opt.model || picked, messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85, stream };
+      if (opt.stop && opt.stop.length) body.stop = opt.stop.slice(0, 4);
       if (stream) body.stream_options = { include_usage: true };
       let extra = opt.temperature === undefined ? Object.assign({}, body, LOCAL.penalty) : body;
       if (!think) extra = noThink(app, extra);
@@ -614,7 +615,8 @@ async function cleanUkrainian(llm, text, signal, bold) {
   const t = String(r.text || '').trim();
   return t && t.length > text.length * 0.5 && t.length < text.length * 2 && !russianLeak(t) && checkText(t).ok ? { text: t, cost: r.cost || 0 } : { text: '', cost: r.cost || 0 };
 }
-async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, now, prep, wear, wardrobe }) {
+// room (optional, from rooms.js): { tail, guard(text), stop[] }; msgs are then already her own view of the room
+async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, now, prep, wear, wardrobe, room }) {
   const moodOf = h => moodLine(moodState(h, now), st, h);
   let hist = msgs.slice();
   const lastMsg = hist[hist.length - 1];
@@ -624,10 +626,10 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   const mood = moodOf(hist);   // from the whole chat, not from the trimmed window
   const impulse = lastUser && mode !== 'open' ? impulseLine(card, st, hist) : '';   // from the whole chat, not from the trimmed window
   if (prep) hist = prep.history;
-  const messages = buildMessages(card, st, hist, { now, wear, wardrobe, mood, impulse, memText: prep && prep.memText, contextChars: prep && prep.contextChars, minHistory: prep && prep.minHistory, userLine: mode === 'open' ? OPEN_LINE : undefined });
-  const opt = { maxTokens: (LENGTHS[st.length] || LENGTHS.auto).tokens + (st.mode === 'story' ? 0 : INNER_ROOM), onToken: st.stream === false ? null : onToken, signal, model: st.adult && st.sceneModel && st.provider === 'openrouter' ? st.sceneModel : undefined };
+  const messages = buildMessages(card, st, hist, { now, wear, wardrobe, mood, impulse, memText: prep && prep.memText, contextChars: prep && prep.contextChars, minHistory: prep && prep.minHistory, userLine: mode === 'open' ? OPEN_LINE : undefined, roomTail: room && room.tail });
+  const opt = { stop: room && room.stop, maxTokens: (LENGTHS[st.length] || LENGTHS.auto).tokens + (st.mode === 'story' ? 0 : INNER_ROOM), onToken: st.stream === false ? null : onToken, signal, model: st.adult && st.sceneModel && st.provider === 'openrouter' ? st.sceneModel : undefined };
   const res = await llm.complete(messages, opt);
-  const pw = parseTags(parseReply(res.text, card.name));
+  const pw = parseTags(parseReply(room && room.guard ? room.guard(res.text) : res.text, card.name));
   let text = pw.text;
   const cut = res.finish === 'length';
   if (cut && text) text = trimCut(text);
