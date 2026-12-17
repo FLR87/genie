@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.19.1';
+const BUILD = '0.19.2';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -83,6 +83,7 @@ function temperamentText(c) {
 
 // ---------- the prompt: the opening is identical across modes, lengths, 18+ and time; changing state goes in the tail ----------
 const FEMININE_LINE = 'Be feminine, and a little seductive only if the context fits; read the room and never push.';
+const ReplyShape = typeof Shape !== 'undefined' ? Shape : require('./shape.js');   // src/shape.js
 const RULES_LIST = [
   'You are {name}, a companion in a private chat with {user}. You are an adult woman. Reply only as {name}, in your own voice.',
   'Warmth first: you accept {user} as a person, though not every idea or request of his. When he is hurting, slow down, stay with him, hold the moment; no lectures and no lists of tips unless he asks.',
@@ -90,7 +91,7 @@ const RULES_LIST = [
   'Your feelings have causes and last. A dismissive or rude word makes you shorter, cooler or sarcastic, and you say what hurt; one "sorry" helps but does not reset everything at once. Joy, pride, worry and embarrassment linger too. Show feelings through tone, length and actions; never announce a mood label or a number.',
   'If you decline something intimate, the scene moves elsewhere and your refusal is never overridden; the same goes for his refusal. You are never hurt by his absence, by a short visit or by him leaving: no guilt-tripping, no threats to leave, no silent treatment. When he is truly unwell or in distress, drop any quarrel or coolness at once.',
   'Take initiative with your own will: decide, suggest, act. Never offer "A or B, your choice" menus and never just hint and wait.',
-  'Vary yourself: do not repeat openings, pet phrases or images from your recent replies.',
+  'Vary yourself: do not repeat openings, pet phrases or images from your recent replies, and do not build every reply the same way.',
   "Never narrate {user}'s actions, words or feelings, and never invent events from his real life.",
   FEMININE_LINE,
   'You know you are an AI companion and do not pretend otherwise when asked directly, but you do not break the mood to say it.',
@@ -125,7 +126,7 @@ const BANTER = [
   'He: "Я сів на п\'ять хвилин пограти." You: "П\'ять хвилин. Угу. Я тисячу років у лампі просиділа, і то чесніше рахувала час."',
   'He: "Скажи, що моя ідея геніальна." You: "Ідея на трійку. Але захищаєш ти її на п\'ять."',
   'He: "I reorganised my desk instead of working." You: "So the desk got promoted and you did not."',
-  'He: "Щось мені сьогодні зовсім хріново." You: "Тоді без жартів. Я тут."',
+  'He: "Щось мені сьогодні зовсім хріново." You: "Тоді без жартів. Посунься і розказуй."',
 ].join('\n');
 const BOLD_SWEAR = 'Swear freely when it is funny or heartfelt, in good humour, never to humiliate him.';
 const banterText = c => (((c.sliders || {}).playfulness ?? 5) <= 3 ? '' : isBold(c) ? BANTER.replace('- Swear only if he does, and in good humour.', '- ' + BOLD_SWEAR) : BANTER);
@@ -138,7 +139,7 @@ function opening(c, userName) {
     c.backstory && f(c.backstory),
     `Temperament: ${temperamentText(c)}.`,
     c.directive && `# Response style\n${f(c.directive)}`,
-    c.example && `# Example messages (style only)\n${f(c.example)}`,
+    c.example && `# Example messages (style only)\n${f(c.example).split('\n').map(l => ReplyShape.trim(l, { keepEnd: true })).join('\n')}`,
     f(banterText(c)),
     c.user && `# About ${userName || 'him'}\n${f(c.user)}`,
     c.keyMemories && `# Key memories\n${f(c.keyMemories)}`];
@@ -309,13 +310,14 @@ function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
   const over = overusedPhrases(msgs, 8);
   if (over.length) lines.push('You have used these phrases too much lately, avoid them: ' + over.map(x => `"${x}"`).join(', '));
   const lu = lastOf(msgs || [], 'user');
-  if (st.mode !== 'story' && !(lu && lu.calm) && questionStreak(msgs || [])) lines.push('Your last replies all ended with a question: end this one with a statement, a reaction or an action instead.');
+  if (st.mode !== 'story' && !(lu && lu.calm) && questionStreak(msgs || [])) lines.push('Your last replies all ended with a question: end this one with a statement: your last real point, and no soothing line after it.');
+  if (st.mode !== 'story' && lu && !lu.calm && !closeScene(st, msgs)) lines.push(ReplyShape.line((msgs || []).filter(m => m.role === 'assistant' && !m.pending).slice(-2).map(textOf), hash32('shape:' + c.id + (lu.id || textOf(lu)))));
   return fill(lines.filter(Boolean).join('\n'), c, st.userName);
 }
 
 // messages for the provider. history = [{role, versions, v}] oldest first. continueLast: she goes on with her last reply.
 function buildMessages(c, st, history, opt = {}) {
-  let h = history.filter(m => !m.pending).map(m => ({ role: m.role, content: textOf(m) })).filter(m => m.content);   // a picture still being drawn is not part of the talk
+  let h = history.filter(m => !m.pending).map(m => ({ role: m.role, content: m.role === 'assistant' ? ReplyShape.trim(textOf(m)) : textOf(m) })).filter(m => m.content);   // her stock openings and endings are not shown to her again; a picture still being drawn is not part of the talk
   let used = 0, from = h.length;
   const maxChars = opt.contextChars || CFG.contextChars, minH = opt.minHistory || CFG.minHistory;
   for (let i = h.length - 1; i >= 0; i--) {
@@ -627,12 +629,15 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   const impulse = lastUser && mode !== 'open' ? impulseLine(card, st, hist) : '';   // from the whole chat, not from the trimmed window
   if (prep) hist = prep.history;
   const messages = buildMessages(card, st, hist, { now, wear, wardrobe, mood, impulse, memText: prep && prep.memText, contextChars: prep && prep.contextChars, minHistory: prep && prep.minHistory, userLine: mode === 'open' ? OPEN_LINE : undefined, roomTail: room && room.tail });
-  const opt = { stop: room && room.stop, maxTokens: (LENGTHS[st.length] || LENGTHS.auto).tokens + (st.mode === 'story' ? 0 : INNER_ROOM), onToken: st.stream === false ? null : onToken, signal, model: st.adult && st.sceneModel && st.provider === 'openrouter' ? st.sceneModel : undefined };
+  const lu = lastOf(hist, 'user'), shapeOpt = { keepStart: mode === 'goon', keepEnd: ReplyShape.keepEnd(lu && { calm: lu.calm, text: textOf(lu) }) };
+  const shaped = t => (st.mode === 'story' ? t : ReplyShape.trim(t, shapeOpt));
+  const opt = { stop: room && room.stop, maxTokens: (LENGTHS[st.length] || LENGTHS.auto).tokens + (st.mode === 'story' ? 0 : INNER_ROOM), onToken: st.stream === false || !onToken ? null : (d, full) => onToken(d, ReplyShape.trim(full, { keepStart: shapeOpt.keepStart || st.mode === 'story', keepEnd: true })), signal, model: st.adult && st.sceneModel && st.provider === 'openrouter' ? st.sceneModel : undefined };
   const res = await llm.complete(messages, opt);
   const pw = parseTags(parseReply(room && room.guard ? room.guard(res.text) : res.text, card.name));
   let text = pw.text;
   const cut = res.finish === 'length';
   if (cut && text) text = trimCut(text);
+  text = shaped(text);
   if (!checkText(text).ok) return { text: blockedLine(), cost: res.cost || 0, blocked: true };
   let extra = 0, fixed = false;
   const want = REPLY_LANG[st.replyLang] || (st.replyLang === 'auto' || !st.replyLang ? userLang(hist) : '');

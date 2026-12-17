@@ -30,6 +30,7 @@ Save usage by reading and running less, **never by checking less**.
 ## Files
 - `src/character-jin.js`, `src/character-marisol.js`, `src/character-ruta.js` — the built-in cards (data only); `src/characters.js` — `BUILTIN`, their list. **A new built-in character** = a card file + its line in `BUILTIN` (it moves in by itself once, flag `genie.<id>`) + `assets/<id>-ref.jpg` (832×1248, open stance, hands at her sides) and `assets/<id>-face.jpg` (512×512) + its file and id in `build.js` (`AVATARS`). The card is public: what the owner tells about himself goes into her fields on his device, never here. An invented adult: never a real person, never somebody from a game or film. A trait of one character stays in her card; `RULES` in core.js are for everybody.
 - `src/core.js` — prompts, modes, memory, safety, AI providers, picture providers. No DOM. `module.exports` for tests. **Version: `const BUILD = 'x.y.z'`** (only place to change it).
+- `src/shape.js` — the shape of a reply: cuts stock openings and endings, asks for a different shape each time. No DOM.
 - `src/ui.js` — chat, character editor, memory screen, settings, pictures UI.
 - `src/index.html` — page shell + CSS, placeholders `/*CORE*/`, `/*UI*/`, `/*AVATAR*/` filled by `build.js`.
 - `assets/<id>-ref.jpg` (full-length reference, the base for every later picture of her), `assets/<id>-face.jpg` (square portrait for the bubble and her slot), for every built-in character — inlined by `build.js` as `AVATARS[id] = { ref, face }`.

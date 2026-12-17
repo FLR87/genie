@@ -1,5 +1,11 @@
 # HISTORY — Genie (newest first)
 
+## 0.19.2 — replies stop following one mould
+- The mould: a look or a blink, speech, a gesture, speech, «I am here, I hear you, I am not going anywhere». `src/shape.js` (no DOM): `Shape.trim` cuts a short opening beat that is only about eyes / a look / a pause, and last sentences that only assure him she is near. Kept when he asks «ти тут?», when he is unwell (`calm`), in Story, and when nothing else would be left.
+- The same cut is applied to her old replies in the prompt (the saved chat is not changed) and to the example messages of any card, so she does not learn the mould from them.
+- Tail: `Shape of this reply: …`, one of six, never the shape of her last two replies; not in Story, a close scene or when he is unwell.
+- «Я тут» is out of the humour example; the «no question» line no longer suggests ending with an action.
+
 ## 0.19.1 — the quiet one gets her turn
 - `Rooms.speakers`: the owner's own messages reset the «in a row» count, so without a name the second one never spoke. Now it counts her last replies (max 2, as in `docs/GROUP.md`), then the other one answers.
 - «а чому інша мовчить?», «чого мовчиш?», a bare «а ти?» go to the other one; «дівчатка / дівки …» mean both, like «дівчата».

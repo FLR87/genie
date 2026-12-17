@@ -1074,6 +1074,29 @@ test('greeting: language by setting; she remembers her own first words', () => {
 const R = require('../src/rooms.js');
 const { marisolCharacter: mkMar } = require('../src/character-marisol.js');
 const { rutaCharacter: mkRuta } = require('../src/character-ruta.js');
+test('shape: stock openings and endings are cut, living ones stay', () => {
+  const S = require('../src/shape.js');
+  assert.strictEqual(S.trim('*Кліпаю двічі.* "Ти серйозно?"'), '"Ти серйозно?"');
+  assert.strictEqual(S.trim('*Кидаю погляд на Рутку, потім знову на тебе, і знизую плечима.*\n\n"Бо вона загадкова."'), '"Бо вона загадкова."');
+  assert.strictEqual(S.trim('*Підводжу на тебе очі.* "Ну?"'), '"Ну?"');
+  assert.strictEqual(S.trim('*She looks up slowly.* "Well?"'), '"Well?"');
+  assert.strictEqual(S.trim('"Бери чорну. Я тут. Я чую. Я поряд. Я нікуди не подінусь."'), '"Бери чорну."');
+  assert.strictEqual(S.trim('"Бери чорну." *Ставлю чашку.* "Я тут, я слухаю, я нікуди не йду."'), '"Бери чорну." *Ставлю чашку.*');
+  assert.strictEqual(S.trim('"Take the black one. I\'m here."'), '"Take the black one."');
+  for (const t of ['"Я тут."', '*Кліпаю.*', '*Тягну тебе за рукав.* "Ходімо."', '"Я тут працюю вже рік."', '"Я чую музику з кухні."', '*Відкладаю карту.* "Здаюсь."', '"Ключі поруч."', '*Кидаю карти на стіл.* "Все."', 'Я нікуди не піду без тебе.', '*Дивлюся на тебе.*']) assert.strictEqual(S.trim(t), t, t);
+  assert.strictEqual(S.trim('"Так. Я тут."', { keepEnd: S.keepEnd({ text: 'ти тут?' }) }), '"Так. Я тут."');
+  assert(S.keepEnd({ calm: true, text: 'х' }) && !S.keepEnd({ text: 'ага' }));
+});
+test('shape: the next reply is asked for in another shape; calm, story: not; her history is clean', () => {
+  const S = require('../src/shape.js');
+  assert.strictEqual(S.sig('*a* "Ну." *b* "Так."'), 'ASAS');
+  for (let i = 0; i < 12; i++) { const n = S.next(['"Ну."', '"Ну." *Беру.*'], i); assert(S.SHAPES.filter(x => x[0] === 'S' || x[0] === 'SA').every(x => x[1] !== n)); }
+  const h = [C.newMsg('user', 'Привіт'), C.newMsg('assistant', '*Кліпаю.* "Ну привіт. Я поруч."'), C.newMsg('user', 'ага')];
+  const b = C.buildMessages(jin, st(), h); assert(b.some(m => m.content === '"Ну привіт."')); assert(/Shape of this reply/.test(b[b.length - 1].content) && !/Shape of this reply/.test(b[0].content));
+  assert(!/Shape of this reply/.test(C.tailText(jin, st({ mode: 'story' }), h)));
+  h[2].calm = true; assert(!/Shape of this reply/.test(C.tailText(jin, st(), h)));
+  assert(!/looks up from her book/.test(C.opening(jin, 'X')));
+});
 test('rooms: the quiet one gets her turn, «the other one», girls by any name', () => {
   const mar = mkMar(), ruta = mkRuta(), cards = [mar, ruta], room = R.newRoom('M & R', [mar.id, ruta.id]);
   const order = [], ms = [];
