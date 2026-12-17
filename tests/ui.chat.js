@@ -357,6 +357,9 @@ const assert = require('assert');
   // 0.21.0: Mia moved in with her greeting, face and wardrobe
   await p.evaluate(() => GenieUI.switchCard('mia')); await p.waitForTimeout(500); assert(/Я Мія/.test(await p.textContent('#log')) && /Mia/.test(await p.textContent('#hname'))); await p.screenshot({ path: '/tmp/genie-mia.png' });
   assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('genie.wardrobe.mia')).outfits.length), 4);
+  // 0.21.1: a device with Mia of 0.21.0: the old pictures are let go, what she wears passes the filter
+  await p.evaluate(() => { const c = GenieUI.card(); delete c.lookV; c.appearance = 'black shorts, sheer black tights'; GenieUI.saveCards(); localStorage.setItem('genie.wear.mia', 'sheer black tights'); const w = JSON.parse(localStorage.getItem('genie.wardrobe.mia')); w.outfits[0].pic = 'old'; localStorage.setItem('genie.wardrobe.mia', JSON.stringify(w)); });
+  await p.reload(); await p.waitForTimeout(500); assert.deepStrictEqual(await p.evaluate(() => [GenieUI.card().appearance, localStorage.getItem('genie.wear.mia'), JSON.parse(localStorage.getItem('genie.wardrobe.mia')).outfits.some(o => o.pic), GenieUI.pics.faceKey(GenieUI.card())]), ['black shorts, thin black tights', 'thin black tights', false, 'builtin2']);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.marisol ok');
 })().catch(e => { console.error(e); process.exit(1); });
 // a room: a tap on a portrait (and the wardrobe's own switch) picks whose bubble, clothes and pictures are shown; two replies in a row never mix their clothes

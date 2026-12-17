@@ -1208,3 +1208,13 @@ test('rooms: a three-letter name in -ia is heard in Ukrainian, in every case; «
   for (const t of ['мій дім', 'я мию посуд', 'вона миє', 'моя мрія', 'міняю', 'міазми', 'mi amor']) assert.deepStrictEqual(says(t), [], t);
   assert.deepStrictEqual(says('Руто, а Мія де?'), ['ruta', 'mia']);
 });
+// ---- 0.21.1: what is not human in her looks stays in pictures ----
+test('ears and tail: named in every picture made from the reference, only when her looks have them; not in an extreme close-up', () => {
+  const { miaCharacter, migrateMia } = require('../src/character-mia.js'), m = miaCharacter(), o = { aspect: '2:3', wear: m.appearance, hour: 22 };
+  for (const d of [P.photoDraft(m, o), P.outfitDraft(m, m.appearance), ...m.outfits.map(x => P.outfitDraft(m, x[1]))]) assert(d.ok && !d.nude && /cat ears/.test(d.prompt) && /cat tail/.test(d.prompt), JSON.stringify(d));
+  assert(!/cat ears/.test(P.photoDraft(m, Object.assign({ close: true, pose: 'her hand on a glass' }, o)).prompt));
+  for (const c of [mkRuta(), mkMar(), jin, { looks: 'A high ponytail. Small ears. A black pig-tail.' }]) assert.strictEqual(P.traitLine(c), '');
+  assert(/horns/.test(P.traitLine({ looks: 'Red hair. Small curved horns.' })) && !/ears/.test(P.traitLine({ looks: 'Red hair. Small curved horns.' })));
+  const old = Object.assign(miaCharacter(), { appearance: 'shorts, sheer black tights', backstory: 'mine' }); delete old.lookV;
+  assert(migrateMia(old) && old.appearance === 'shorts, thin black tights' && old.backstory === 'mine' && !migrateMia(old) && !migrateMia(mkRuta()) && !migrateMia(miaCharacter()));
+});

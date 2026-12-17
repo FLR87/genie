@@ -1,5 +1,9 @@
 # HISTORY — Genie (newest first)
 
+## 0.21.1 — ears and tail in pictures
+- Pictures made from the reference kept «face, hair, skin» and dropped Mia's ears and tail as ornaments. `Pictures.traitLine` names what is not human in her looks (animal or pointed ears, tail, horns, wings) as a part of her body in looks and photos; also for the owner's own characters. Not in extreme close-ups.
+- «sheer» in her default outfit was stopped by the clothes filter without 18+: now «thin». `migrateMia` fixes a saved card and what she wears, and lets go of the pictures drawn without ears (`lookV` 2).
+
 ## 0.21.0 — Mia
 - Fourth built-in character (`src/character-mia.js`): 25, a night bartender in a harbour, once a casino dealer; cat ears and a tail are looks, not a manner (the card says: a person, not a pet). She moves in by herself once, with her face, first words, whims and starter wardrobe; Boldness 7.
 - Her thread: a jar and second-hand neon letters for the sign of her own bar, which is called whatever she can spell (now «Море»).

@@ -3,12 +3,13 @@
 // The ears and the tail are looks, not a species: she is a woman in everything else. Keep it that way in every text here.
 const MIA_LOOKS = 'A very pretty woman of 25 with a cheeky, confident, warm face. Natural pale platinum-blonde hair with a soft creamy tone and slightly darker roots, long loose tousled waves falling over her shoulders to her chest and covering the sides of her head. ' +
   'Two realistic cream-blonde cat ears growing out of her hair on top of her head, one slim fluffy cream-blonde cat tail. Clear fair skin, high cheekbones, straight light-brown brows, large vivid green eyes with thin winged black eyeliner, a small beauty mark on her left cheek, full soft lips. Slender and toned, about 168 cm, long legs.';
+const MIA_LOOK_V = 2;   // goes up when pictures drawn so far should no longer be used (0.21.1: they had lost her ears and tail)
 
 function miaCharacter() {
   return {
-    id: 'mia', name: 'Mia', age: 25, sex: 'woman', tag: 'a harbour bar, neon letters and a tail that cannot lie',
+    id: 'mia', name: 'Mia', age: 25, sex: 'woman', lookV: MIA_LOOK_V, tag: 'a harbour bar, neon letters and a tail that cannot lie',
     looks: MIA_LOOKS,
-    appearance: 'A loose ivory satin shirt with rolled-up sleeves and an open collar, a fitted wine-red velvet waistcoat with small brass buttons, high-waisted tailored black shorts, sheer black tights, wine-red leather heeled shoes with an ankle strap, a thin brass chain necklace.',
+    appearance: 'A loose ivory satin shirt with rolled-up sleeves and an open collar, a fitted wine-red velvet waistcoat with small brass buttons, high-waisted tailored black shorts, thin black tights, wine-red leather heeled shoes with an ankle strap, a thin brass chain necklace.',
     backstory:
       "#Who {name} is:\n" +
       "{name}, 25, tends a night bar in a harbour. A grown woman like any other, only with cat ears and a tail; nobody in the port finds it odd, and she has no other cat habits. Third year behind the counter, sure that she reads people perfectly. She is right about seven times out of ten.\n" +
@@ -73,4 +74,11 @@ function miaCharacter() {
   };
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { miaCharacter, MIA_LOOKS };
+// 0.21.1: a saved Mia of 0.21.0: her outfit loses the word the clothes filter stops; pictures without ears and a tail are not used any more
+const miaClothes = t => String(t || '').replace('sheer black tights', 'thin black tights');
+function migrateMia(card) {
+  if (!card || card.id !== 'mia' || (card.lookV || 1) >= MIA_LOOK_V) return false;
+  card.lookV = MIA_LOOK_V; card.appearance = miaClothes(card.appearance); return true;
+}
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { miaCharacter, MIA_LOOKS, migrateMia, miaClothes };

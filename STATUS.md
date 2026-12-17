@@ -1,6 +1,6 @@
 # STATUS — Genie
 
-Build: **0.21.0** (Mia, the fourth built-in character; rooms are at stages A1 and A2 of `docs/GROUP.md`). The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
+Build: **0.21.1** (Mia, the fourth built-in character; rooms are at stages A1 and A2 of `docs/GROUP.md`). The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
 
 ## What exists (short map)
 - **Chat** (`src/core.js`, `src/ui.js`): four built-in characters (Jin, Marisol, Ruta, Mia) and the owner's own, in slots,, modes Talk / Companion / Roleplay / Story, 18+ switch (off by default), providers OpenRouter / local (KoboldCpp, LM Studio, Ollama) / test stub, streaming, spend counter and limit, export / import (no keys), PWA.
@@ -19,7 +19,7 @@ Build: **0.21.0** (Mia, the fourth built-in character; rooms are at stages A1 an
 - **Characters**: Jin, Marisol, Ruta, Mia (`src/character-*.js`, list `BUILTIN` in `src/characters.js`), slots page, optional `whims` (one a day on her mind), `greeting`, starter `outfits`, `tag`.
 - **Boldness** slider (7+; Marisol 9, Ruta 7, Mia 7): the bold rules line, freer swearing, «bold, physical, acts first», a Spanish exclamation allowed, impulses in the tail (Companion / Roleplay).
 - **Replies**: language follows the chat; Russian words in Ukrainian are rewritten.
-- Tests: `node tests/core.test.js` (152), `tests/ui.chat.js` (Playwright, 14 scenarios, mocks).
+- Tests: `node tests/core.test.js` (153), `tests/ui.chat.js` (Playwright, 14 scenarios, mocks).
 
 - **Intimate scenes** (`closeScene`): impulses are off, the tail tells her to stay in the moment.
 - **Default poses**: only `ARMS` / `stance` in `src/pictures.js`; looks carry `pv` (`POSE_V`), older ones are redrawn from the wardrobe.
@@ -34,6 +34,6 @@ Fix what shows up in the owner's play. Ideas that need approval: voice, interfac
 - Memory background work (summaries, facts) is tested on mocks only.
 - Deleting a character wipes its chat, memory and pictures from this device.
 - Marisol's, Ruta's and Mia's tone is tested for structure only, not on a live model: the owner judges it.
-- Mia's ears and tail are kept in new pictures by her looks and the reference only: not tried yet in the app's own photos, where a human ear may show from under her hair.
+- Ears, tails, horns and wings in a character's looks are named in every reference picture (`traitLine`); tried in ComfyUI on two of Mia's outfits, not yet on photos of the moment.
 - Export files hold chat messages, not picture data.
 - Not ported by plan: `sexify` (male companion pronouns). PWA install and offline use not tried on a phone.

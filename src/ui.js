@@ -24,6 +24,12 @@
     const w = jget('genie.wardrobe.ruta', null); if (w && Array.isArray(w.outfits) && !cards.find(c => c.id === 'ruta').faceId) { w.outfits.forEach(o => { delete o.pic; delete o.drawn; }); ls.setItem('genie.wardrobe.ruta', JSON.stringify(w)); }
     ls.setItem('genie.cards', JSON.stringify(cards));
   }
+  // 0.21.1: Mia's outfits forget the pictures that had lost her ears and tail
+  if (cards.filter(migrateMia).length) {
+    const w = jget('genie.wardrobe.mia', null), on = ls.getItem('genie.wear.mia'); if (on) ls.setItem('genie.wear.mia', miaClothes(on));
+    if (w && Array.isArray(w.outfits)) { w.outfits.forEach(o => { delete o.pic; delete o.drawn; }); ls.setItem('genie.wardrobe.mia', JSON.stringify(w)); }
+    ls.setItem('genie.cards', JSON.stringify(cards));
+  }
   let rooms = jget('genie.rooms', []).map(Rooms.cleanRoom).filter(r => r && r.members.every(id => cards.some(c => c.id === id)));   // a room needs all its members
   let speaker = null;   // in a room: the member who is writing now
   let look = null;      // in a room: the member whose bubble, wardrobe and pictures are on screen (follows who speaks, or a tap on a portrait)
