@@ -360,12 +360,15 @@
     const gone = Object.keys(BUILTIN).filter(id => !cards.some(c => c.id === id));
     sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Characters</h3>
       <p class="hint">One is active at a time. Each has her own chat, memory and pictures.</p>
+      <div class="btns"><button id="lg-40">⬇ Log: last 40</button><button id="lg-all">⬇ Whole chat</button><button id="lg-copy">📋 Copy last 40</button></div>
       ${fireN ? `<div class="slotmove"><b>Marisol is here now, and ${esc(fmName)} is herself again.</b><p class="hint">Your fiery talk with ${esc(fmName)} (${fireN} messages since 0.16) can go to Marisol. Pictures and ${esc(fmName)}'s memory stay.</p><div class="btns"><button class="pri" id="cd-move">Give it to Marisol</button><button id="cd-keep">Leave it</button></div></div>` : ''}
       <div class="slots">${cards.map(c => `<div class="slot${c.id === active ? ' on' : ''}"><div class="sface" data-sw="${c.id}" role="button" aria-label="Talk to ${esc(c.name)}">${face(c) ? `<img src="${face(c)}" alt="">` : esc((c.name || '?')[0])}</div><b>${esc(c.name)}, ${esc(c.age)}</b><span class="hint">${c.id === active ? 'with you now' : esc(c.tag || '')}</span>
         <div class="sact"><button data-dup="${c.id}" title="Duplicate">⧉</button>${cards.length > 1 ? `<button data-rmc="${c.id}" title="Delete">🗑</button>` : ''}</div></div>`).join('')}
         ${gone.map(id => `<div class="slot"><div class="sface off" data-back="${id}" role="button"><img src="${AVATARS[id].face}" alt=""></div><b>${esc(BUILTIN[id]().name)}</b><span class="hint">tap to bring her back</span></div>`).join('')}
         <div class="slot"><button class="sface" id="cd-new" title="New character">＋</button><b>New character</b><span class="hint">empty slot</span></div></div>${roomsBlock()}<div class="msgline" id="say">${esc(msg || '')}</div>`);
     $('x').onclick = closeSheet;
+    $('lg-40').onclick = () => saveLog(40); $('lg-all').onclick = () => saveLog(0);
+    $('lg-copy').onclick = async () => { const l = chatLog(40); if (!l) return say('This chat is empty.', true); try { await navigator.clipboard.writeText(l); $('lg-copy').textContent = '✓ Copied'; say('Copied. Paste it where you need it.'); } catch (e) { say('The browser did not let me copy. Use the file.', true); } };
     if ($('rm-new')) $('rm-new').onclick = () => {
       const ids = [...document.querySelectorAll('.rm-pick:checked')].map(x => x.value);
       const r = ids.length === 2 && Rooms.newRoom(ids.map(i => cards.find(c => c.id === i).name).join(' & '), ids);
@@ -385,6 +388,17 @@
     rooms = rooms.filter(r => r.id !== id); ls.removeItem('genie.chat.' + id);
     await idbDo('readwrite', store => { const r = store.index('card').getAllKeys(id); r.onsuccess = () => r.result.forEach(k => store.delete(k)); });
     if (active === id) { active = cards[0].id; speaker = null; saveCards(); if (!quiet) { await loadChat(); renderAll(); } } else saveCards();
+  }
+  // a text log of the open chat (src/chatlog.js): no keys, memories or private thoughts
+  function chatLog(last) {
+    if (!msgs.some(m => !m.pending)) return '';
+    const r = room();
+    return ChatLog.text({ msgs, st, last, title: r ? r.name : card().name, spend: r && r.spend, nameOf: m => m.role === 'user' ? (st.userName || 'You') : ((r && cards.find(c => c.id === Rooms.whoOf(m, r))) || card()).name });
+  }
+  function saveLog(last) {
+    const l = chatLog(last); if (!l) return say('This chat is empty.', true);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + l], { type: 'text/plain;charset=utf-8' })); a.download = ChatLog.fileName(room() ? room().name : card().name);
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); say('Saved to Downloads: ' + a.download);
   }
   const roomsBlock = () => `<h3>Rooms</h3><p class="hint">One chat with two of them. Each stays herself: her own card, memory and clothes. They answer when named; otherwise the one you spoke to last, and after two replies in a row it is the other one’s turn.</p>
     <div class="slots">${rooms.map(r => `<div class="slot${r.id === active ? ' on' : ''}"><div class="sface" data-sw="${r.id}" role="button">${Rooms.membersOf(r, cards).map(c => face(c) ? `<img src="${face(c)}" alt="" style="width:50%;height:50%">` : esc(c.name[0])).join('')}</div><b>${esc(r.name)}</b><span class="hint">${r.id === active ? 'with you now' : esc(Rooms.membersOf(r, cards).map(c => c.name).join(' + '))}</span><div class="sact"><button data-rmr="${r.id}" title="Delete the room">🗑</button></div></div>`).join('')}</div>

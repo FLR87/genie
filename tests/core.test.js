@@ -1107,6 +1107,13 @@ test('rooms: each stays herself; calm reaches both; shape looks at the other one
   for (let i = 0; i < 12; i++) { const u2 = C.newMsg('user', 'ну ' + i), t = C.tailText(ruta, st(), R.view([u2, l], room, ruta.id, cards, 'Він')); assert(/Shape of this reply/.test(t) && !/something your hands or body really do/.test(t)); }
   assert(/You go on with your last reply/.test(C.tailText(ruta, st(), [C.newMsg('user', 'а'), C.newMsg('assistant', 'б')])));
 });
+test('chat log: who, when, model; no thoughts, keys or addresses; last N', () => {
+  const L = require('../src/chatlog.js'), a = Object.assign(C.newMsg('assistant', '"Ну." [inner: calm | 1 | x | secret thought]'), { who: 'ruta' });
+  const s = Object.assign(st(), { provider: 'openrouter', model: 'a/b', localUrl: 'http://192.168.0.5:5001' });
+  const o = { msgs: [C.newMsg('user', 'перше'), C.newMsg('user', 'агов'), a], st: s, title: 'Marisol & Ruta', nameOf: m => m.who || 'Він', last: 2 }, t = L.text(o);
+  assert(/a\/b/.test(t) && /ruta:\n"Ну\."/.test(t) && /Він:\nагов/.test(t) && /2 of 3/.test(t) && !/перше|secret|192\.168/.test(t)); assert(/перше/.test(L.text(Object.assign({}, o, { last: 0 }))));
+  assert(/^genie-log-Marisol-Ruta-[\d-]+\.txt$/.test(L.fileName('Marisol & Ruta')));
+});
 test('rooms: the quiet one gets her turn, «the other one», girls by any name', () => {
   const mar = mkMar(), ruta = mkRuta(), cards = [mar, ruta], room = R.newRoom('M & R', [mar.id, ruta.id]);
   const order = [], ms = [];

@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.19.4 — a log of the chat
+- 👥 page: «Log: last 40», «Whole chat» (a .txt file) and «Copy last 40», for the open chat or room. `src/chatlog.js`: version, model, mode, who wrote and when. Never keys, addresses, memories, cards or her private thoughts.
+
 ## 0.19.3 — in a room each one stays herself
 - Room tail: her own manner, taken from her card's response style (`Rooms.voice`), is said again before every reply; she does not take over the other's words, foreign words, jokes, gestures or rhythm, and does not describe what the other one does or feels.
 - The shape of a reply also avoids the shape of the other one's last line; ⏩ has its own line (one short new step, another rhythm).

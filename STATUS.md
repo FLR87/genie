@@ -1,6 +1,6 @@
 # STATUS — Genie
 
-Build: **0.19.3** (rooms, stage A1 of `docs/GROUP.md`). The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
+Build: **0.19.4** (rooms, stage A1 of `docs/GROUP.md`). The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
 
 ## What exists (short map)
 - **Chat** (`src/core.js`, `src/ui.js`): three built-in characters (Jin, Marisol, Ruta) and the owner's own, in slots,, modes Talk / Companion / Roleplay / Story, 18+ switch (off by default), providers OpenRouter / local (KoboldCpp, LM Studio, Ollama) / test stub, streaming, spend counter and limit, export / import (no keys), PWA.
@@ -12,12 +12,13 @@ Build: **0.19.3** (rooms, stage A1 of `docs/GROUP.md`). The spec (stages 0.1–0
 - **Humour** (`BANTER` in `src/core.js`): how she jokes, with examples, in the cached opening; off when Playfulness is 0-3; after two replies ending in a question the tail asks for one without it.
 - **Relationship** (`docs/WILL.md` Part B): `mem.bond` (stage, note, ≤5 threads) updated in the same call as facts, one step per update, shown in the tail and on the 🧠 screen.
 - **Reply shape** (`src/shape.js`): stock openings (a look, a blink) and endings («я тут, я поряд») are cut in code, also from the history she sees; the tail asks for another shape each time.
+- **Log** (`src/chatlog.js`): the open chat as a text file or to the clipboard, from the 👥 page.
 - **Books** (`docs/BOOKS.md`, `src/books.js`, `src/ui-books.js`): 📚 page (txt / fb2, max 30), reading bar (Back / Next / Pause), passage cards, bookmark per character, prompt block holds only what is read (summary + impressions + last ≤3 passages), digest of other books, unsafe passages skipped; optional per-book translation of the card (→ Ukrainian / English, tap the header for the original). Books stay on the device (IndexedDB `genie-books`), never exported.
 - **Rooms** (`src/rooms.js`, GROUP stage A1): «Rooms» on the characters page (👥 next to the name), a room of two; Saver setting only: named one answers, «дівчата / you two» both, «інша / чого мовчиш / а ти?» the other one, else the one who answered last (max 2 replies in a row, then the other). Each answers with her own opening, memory and clothes, and is reminded of her own manner (`Rooms.voice`) so that they do not blend; others' lines come as `user` «Name: …», stop sequences and a cut guard stop her writing for others. Messages carry `who`. Room memory (A3), Balanced/Lively (A2), room export are not done.
 - **Characters**: Jin, Marisol, Ruta (`src/character-*.js`, list `BUILTIN` in `src/characters.js`), slots page, optional `whims` (one a day on her mind), `greeting`, starter `outfits`, `tag`.
 - **Boldness** slider (7+; Marisol 9, Ruta 7): the bold rules line, freer swearing, «bold, physical, acts first», a Spanish exclamation allowed, impulses in the tail (Companion / Roleplay).
 - **Replies**: language follows the chat; Russian words in Ukrainian are rewritten.
-- Tests: `node tests/core.test.js` (145), `tests/ui.chat.js` (Playwright, 13 scenarios, mocks).
+- Tests: `node tests/core.test.js` (146), `tests/ui.chat.js` (Playwright, 13 scenarios, mocks).
 
 - **Intimate scenes** (`closeScene`): impulses are off, the tail tells her to stay in the moment.
 - **Default poses**: only `ARMS` / `stance` in `src/pictures.js`; looks carry `pv` (`POSE_V`), older ones are redrawn from the wardrobe.
