@@ -1,5 +1,9 @@
 # HISTORY — Genie (newest first)
 
+## 0.18.3 — new default model, scene model only in a scene
+- `CFG.defaultModel` = `deepseek/deepseek-v4.1-flash-1017`. A saved model equal to one of the two old defaults moves to it once (flag `genie.models0183`, `migrateModels`); a model the owner chose and `sceneModel` stay.
+- The 18+ scene model is used only on OpenRouter, with 18+ on, a non-empty `sceneModel` and `closeScene` true on the whole chat (computed before `prep.history`). Otherwise the main model. Hint under the field in settings.
+
 ## 0.18.2 — the machine is called Monday
 - Ruta's walking machine is Monday (Понеділок). Saved cards: only the name is replaced (`renameMachine`).
 

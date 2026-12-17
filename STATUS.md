@@ -1,6 +1,6 @@
 # STATUS — Genie
 
-Build: **0.18.2**. The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
+Build: **0.18.3**. The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
 
 ## What exists (short map)
 - **Chat** (`src/core.js`, `src/ui.js`): three built-in characters (Jin, Marisol, Ruta) and the owner's own, in slots,, modes Talk / Companion / Roleplay / Story, 18+ switch (off by default), providers OpenRouter / local (KoboldCpp, LM Studio, Ollama) / test stub, streaming, spend counter and limit, export / import (no keys), PWA.
@@ -17,14 +17,13 @@ Build: **0.18.2**. The spec (stages 0.1–0.5) is finished; everything since is 
 - **Replies**: language follows the chat; Russian words in Ukrainian are rewritten.
 - Tests: `node tests/core.test.js` (138), `tests/ui.chat.js` (Playwright, 13 scenarios, mocks).
 
-- **Intimate scenes** (`closeScene`): impulses are off, the tail tells her to stay in the moment.
+- **Intimate scenes** (`closeScene`): impulses are off, the tail tells her to stay in the moment. The optional «Model for 18+ scenes» (OpenRouter) answers only while a scene is on (18+ on).
 - **Default poses**: only `ARMS` / `stance` in `src/pictures.js`; looks carry `pv` (`POSE_V`), older ones are redrawn from the wardrobe.
 
 ## Next
 Fix what shows up in the owner's play. Ideas that need approval: voice, interface languages, a «show closer again» button, a filmstrip of undressing steps (see `docs/IDEAS.md`).
 
 ## Known issues
-- Default OpenRouter model `deepseek/deepseek-v4-flash` is weak in Ukrainian: pick a stronger model or fix the reply language.
 - Picture code is tested on mocks; ComfyUI is tried by the owner (outfits, explicit, pair, sheer), KoboldCpp not.
 - The humour rules (0.15.0) are tested for structure only, not on a live model: the owner judges the tone.
 - Memory background work (summaries, facts) is tested on mocks only.

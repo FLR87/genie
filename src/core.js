@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.18.2';
+const BUILD = '0.18.3';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -9,7 +9,7 @@ const CFG = {
   longTokens: 3000,
   shortTokens: 400,
   dailyLimit: 0.5,
-  defaultModel: 'deepseek/deepseek-v4-flash',
+  defaultModel: 'deepseek/deepseek-v4.1-flash-1017',
 };
 const LIMITS = { name: 40, userName: 40, looks: 600, appearance: 600, backstory: 4000, keyMemories: 1500, directive: 1000, example: 1500, user: 1000, whims: 1500 };
 const GOON_LINE = '(He stays silent and keeps listening. Continue.)';
@@ -623,9 +623,10 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   if (lastUser && (mode === 'send') && !checkText(textOf(lastUser)).ok) return { text: blockedLine(), cost: 0, blocked: true };
   const mood = moodOf(hist);   // from the whole chat, not from the trimmed window
   const impulse = lastUser && mode !== 'open' ? impulseLine(card, st, hist) : '';   // from the whole chat, not from the trimmed window
+  const hot = st.provider === 'openrouter' && st.adult && !!st.sceneModel && closeScene(st, hist);   // 0.18.3: the scene model only in an intimate scene, judged on the whole chat
   if (prep) hist = prep.history;
   const messages = buildMessages(card, st, hist, { now, wear, wardrobe, mood, impulse, memText: prep && prep.memText, contextChars: prep && prep.contextChars, minHistory: prep && prep.minHistory, userLine: mode === 'open' ? OPEN_LINE : undefined });
-  const opt = { maxTokens: (LENGTHS[st.length] || LENGTHS.auto).tokens + (st.mode === 'story' ? 0 : INNER_ROOM), onToken: st.stream === false ? null : onToken, signal, model: st.adult && st.sceneModel && st.provider === 'openrouter' ? st.sceneModel : undefined };
+  const opt = { maxTokens: (LENGTHS[st.length] || LENGTHS.auto).tokens + (st.mode === 'story' ? 0 : INNER_ROOM), onToken: st.stream === false ? null : onToken, signal, model: hot ? st.sceneModel : undefined };
   const res = await llm.complete(messages, opt);
   const pw = parseTags(parseReply(res.text, card.name));
   let text = pw.text;
@@ -673,7 +674,15 @@ function importData(raw) {
   return { cards, chat, skipped };
 }
 
-const Core = { whimLine, greetingOf, FIRST_LINE, closeScene, CLOSE_LINE, cleanUkrainian, impulseLine, hash32, isBold, rulesText, BOLD_LINE, SPANISH_OK, IMPULSES, BANTER, banterText, questionStreak, clothesChange, wardrobeLine, userLang, russianLeak, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, stripInner, parseInner, innerOf, setInner, moodState, moodLine, MOOD_HOURS, MOOD_REPLIES, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
+// 0.18.3: once, the two old default models become the new default; a model the owner chose is never touched
+const OLD_DEFAULT_MODELS = ['deepseek/deepseek-v4-flash', 'deepseek/deepseek-v4-flash-0731'];
+function migrateModels(st, ls) {
+  if (ls.getItem('genie.models0183')) return false;
+  ls.setItem('genie.models0183', '1');
+  if (st && OLD_DEFAULT_MODELS.includes(st.model)) { st.model = CFG.defaultModel; return true; }
+  return false;
+}
+const Core = { migrateModels, whimLine, greetingOf, FIRST_LINE, closeScene, CLOSE_LINE, cleanUkrainian, impulseLine, hash32, isBold, rulesText, BOLD_LINE, SPANISH_OK, IMPULSES, BANTER, banterText, questionStreak, clothesChange, wardrobeLine, userLang, russianLeak, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, stripInner, parseInner, innerOf, setInner, moodState, moodLine, MOOD_HOURS, MOOD_REPLIES, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
   checkText, blockedLine, validateCharacter, defaultSettings, fill, temperamentText, opening, tailText, buildMessages, textOf, overusedPhrases, repeatsOpening,
   parseReply, trimCut, unthink, readError, sseParser, openRouterLLM, localLLM, localModels, localOf, noThink, fixUrl, listOpenRouterModels, stubLLM, makeLLM,
   newMsg, lastOf, editMsg, swipe, deleteMsg, generate, spendDay, addSpend, canSpend, spendByKind, exportData, importData };

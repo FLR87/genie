@@ -140,11 +140,25 @@ test('stub: streams and aborts', async () => {
   const ac = new AbortController(); ac.abort();
   assert((await stub.complete([{ role: 'user', content: 'hi' }], { onToken() {}, signal: ac.signal })).aborted);
 });
-test('generate: 18+ scene model only with adult on; streaming off respected', async () => {
+test('generate: scene model only in a hot scene with 18+ on (openrouter)', async () => {
   const models = []; const llm = { complete: async (m, o) => { models.push(o.model); return { text: 'Hello', cost: 0.01 }; } };
-  await C.generate({ llm, card: jin, st: st({ provider: 'openrouter', sceneModel: 'scene/m' }), msgs: conv('hi') });
-  await C.generate({ llm, card: jin, st: st({ provider: 'openrouter', sceneModel: 'scene/m', adult: true }), msgs: conv('hi') });
-  assert.deepStrictEqual(models, [undefined, 'scene/m']);
+  const hot = ['I want to kiss your neck', '*moans softly, her lips on yours*', 'undress me, kiss my thigh'];
+  const run = (o, ...t) => C.generate({ llm, card: jin, st: st(Object.assign({ provider: 'openrouter', mode: 'companion' }, o)), msgs: conv(...t) });
+  await run({ sceneModel: '', adult: true }, ...hot);                       // empty scene model
+  await run({ sceneModel: 'scene/m', adult: true }, 'hi');                  // plain talk
+  await run({ sceneModel: 'scene/m', adult: true }, ...hot);                // hot scene
+  await run({ sceneModel: 'scene/m', adult: true }, ...hot, 'reply', 'Ні, стоп');   // cooled down
+  await run({ sceneModel: 'scene/m', adult: false }, ...hot);               // 18+ off
+  assert.deepStrictEqual(models, [undefined, undefined, 'scene/m', undefined, undefined]);
+});
+test('migrateModels: once, only the old defaults', () => {
+  const mk = () => { const m = {}; return { getItem: k => m[k] || null, setItem: (k, v) => { m[k] = v; } }; };
+  for (const old of ['deepseek/deepseek-v4-flash', 'deepseek/deepseek-v4-flash-0731']) {
+    const ls = mk(), s = { model: old, sceneModel: 'x/y' };
+    assert(C.migrateModels(s, ls)); assert.strictEqual(s.model, C.CFG.defaultModel); assert.strictEqual(s.sceneModel, 'x/y');
+    s.model = old; assert(!C.migrateModels(s, ls)); assert.strictEqual(s.model, old);   // second time: untouched
+  }
+  const s2 = { model: 'my/own' }; assert(!C.migrateModels(s2, mk())); assert.strictEqual(s2.model, 'my/own');
 });
 test('generate: regen drops her last reply from the prompt; goon asks to continue', async () => {
   let seen; const llm = { complete: async m => { seen = m; return { text: 'New', cost: 0 }; } };

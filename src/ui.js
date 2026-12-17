@@ -27,6 +27,7 @@
   if (!cards.some(c => c.id === active)) active = cards[0].id;
   let st = Object.assign(Core.defaultSettings(), jget('genie.settings', {}));
   if (st.drawAhead) { st.outfitPics = 'auto'; delete st.drawAhead; }   // 0.7: the old checkbox became ask / auto / off
+  if (Core.migrateModels(st, ls)) ls.setItem('genie.settings', JSON.stringify(st));   // 0.18.3
   st.memory = Object.assign(Memory.memDefaults(), st.memory);
   if (!st.memory._v) { st.memory._v = 1; if (st.memory.recall === 0) st.memory.recall = null; if (st.memory.recent === 0) st.memory.recent = null; }   // 0.2.0 saved 0 for «by level»
   let mem = Memory.newMemory(), crisisNote = '', shown = 120, openThought = '';
@@ -216,6 +217,7 @@
         <p class="hint" id="s-price">${m ? `$${m.inPerM.toFixed(2)} in / $${m.outPerM.toFixed(2)} out per 1M tokens` : 'Default: a cheap chat model. Load the list to see prices.'}</p>
         <div class="btns"><button id="s-load">${models.length ? `Reload models (${models.length})` : 'Load model list'}</button></div>
         <label class="f">Model for 18+ scenes (optional)</label><input id="s-smodel" list="s-models" value="${esc(st.sceneModel || '')}" placeholder="empty: the same model">
+        <p class="hint">Empty: the main model answers everywhere. If set, used only during an intimate scene (Companion / Roleplay, 18+ on).</p>
         <label class="f">Daily spending limit, USD</label><input id="s-limit" type="number" min="0" step="0.1" value="${esc(st.dailyLimit)}">
         <p class="hint">Spent today: $${(Core.spendDay(ls).usd || 0).toFixed(4)} ${esc(Core.spendByKind(ls))}</p>
       </div>
