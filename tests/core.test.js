@@ -1131,6 +1131,16 @@ test('rooms: undressing the other one is written to the other one', () => {
   const q = P.roomClothesAsk([{ name: 'Marisol', pieces: ['wrap top'] }, { name: 'Ruta', pieces: [] }], 'Ruta', 'x'); assert(/Marisol wears exactly: "wrap top"/.test(q[0].content) && /written by Ruta/.test(q[0].content));
   assert.deepStrictEqual(P.parseRoomClothes('{"Marisol":{"off":["wrap top"],"on":[]},"Ruta":{"off":[],"on":[]}}', ['Marisol', 'Ruta']), { Marisol: { off: ['wrap top'], on: [], wear: '' } });
 });
+test('0.20.1: English in a Ukrainian reply, his name in the actions, threats, places in a close scene', async () => {
+  for (const x of ['і тоді вже bite me, якщо схочеш', "Ну, let's go."]) assert(C.englishLeak(x), x); for (const x of ['Ay, mi amor, ходімо', 'Стоїть La Candela.', 'Кліпаю', 'Постав ComfyUI і KoboldCpp']) assert(!C.englishLeak(x), x);
+  const mar = mkMar(), ruta = mkRuta(), cards = [mar, ruta], room = R.newRoom('M & R', [mar.id, ruta.id]), g = R.forGenerate(room, mar.id, cards, 'Efelar');
+  assert(g.about('*Дивлюся просто на Ефелара.* "Ну."') && !g.about('*Дивлюся на тебе.* "Руто, Ефелар мовчить."'));
+  let n = 0, seen = ''; const llm = { complete: async m => { n++; if (n === 1) return { text: '*Сідаю Ефелару на коліна.* "Ну що."', cost: 1 }; seen = m[0].content; return { text: '*Сідаю тобі на коліна.* "Ну що."', cost: 1 }; } };
+  const out = await C.generate({ llm, card: mar, st: st({ replyLang: 'uk', userName: 'Efelar' }), msgs: [C.newMsg('user', 'ага')], room: g }); assert(out.text === '*Сідаю тобі на коліна.* "Ну що."' && n === 2 && /told to Efelar/.test(seen), out.text);
+  const S = require('../src/shape.js'), l = ['Я тебе покусаю.', 'Ну.', 'Якщо ти ще раз так скажеш — я зупинюся.', 'Тоді вкушу.']; assert(S.stuck(l, '', []).some(x => /ultimatums/.test(x)) && !S.stuck(l.slice(0, 3), '', []).length);
+  const h = [C.newMsg('user', 'цілую твої груди'), C.newMsg('assistant', 'Стогну, обіймаю стегнами, поцілунок, оргазм, роздягнена, ліжко. Покусаю.'), C.newMsg('user', 'цілую губи і стегна, пестощі')], s2 = st({ mode: 'companion', adult: true });
+  if (C.closeScene(s2, h)) { const tt = C.tailText(mar, s2, h); assert(/Places and bodies/.test(tt) && !/Shape of this reply/.test(tt)); } else assert.fail('the sample is not a close scene');
+});
 test('shape: idle business is thinned, worn-out things and demands are named', () => {
   const S = require('../src/shape.js');
   assert.strictEqual(S.trim('"Ні." *Стукаю пальцем по столу один раз.* "Бо так." *Кладу туза на ребро.*'), '"Ні." "Бо так." *Кладу туза на ребро.*');

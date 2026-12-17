@@ -150,7 +150,8 @@ const Rooms = (function () {
   // everything the generator needs for her turn
   function forGenerate(room, meId, cards, userName, wearOf, kind, last) {
     const names = others(room, meId, cards, userName), h = hint(kind, membersOf(room, cards).filter(c => c.id !== meId).map(c => c.name), userName || 'He', last);
-    return { acts: t => acts(t, room, meId, cards), tail: tail(room, meId, cards, userName, wearOf) + (h ? '\n' + h : ''), stop: stopFor(room, meId, cards, userName), guard: t => cutOthers(t, names), names };
+    const him = String(userName || '').trim().length > 2 ? nameRx(userName) : null;   // «дивлюся на Ефелара» in an action: he is «you» there
+    return { about: t => !!him && (String(t || '').match(/\*[^*]+\*/g) || []).some(a => him.test(a)), acts: t => acts(t, room, meId, cards), tail: tail(room, meId, cards, userName, wearOf) + (h ? '\n' + h : ''), stop: stopFor(room, meId, cards, userName), guard: t => cutOthers(t, names), names };
   }
 
   return { SPEND, MAX_MEMBERS, MAX_IN_ROW, isRoom, voice, newRoom, cleanRoom, roomOf, membersOf, whoOf, view, named, addressesAll, speakers, joins, talkOrder, TALK, acts, awake, silent, tail, stopFor, cutOthers, forGenerate };

@@ -74,11 +74,14 @@ const Shape = (function () {
   const line = (replies, seed) => `Shape of this reply: ${next(replies, seed)}. Never open with eyes, a look, a blink or a pause; never close by assuring him you are near or listening: just stop.`;
   // what the talk is stuck on: demands for his words, and things named in almost every reply (lines: the last replies of everybody but him)
   const DEMAND = /(?:^|[^\p{L}])(?:скажи|кажи|одне речення|речення від тебе|твоя черга|тепер ти|своїми словами|твоє слово|не мовчи|чекаю (?:від тебе|на тебе|твого|твоєї)|чекають від тебе|your turn|say it|say something|one sentence|your own words)(?!\p{L})/iu;
+  // «if you …, I will …» and threats to bite or leave: funny once
+  const THREAT = /(?:^|[^\p{L}])(?:(?:по|за)?кусаю|вкушу|вкусити|зупинюсь|зупинюся)(?!\p{L})|якщо (?:ти|він|вона)(?!\p{L})[^.!?]{0,160}[—–,-]\s*(?:то\s+|і\s+)?я(?!\p{L})|if you [^.!?]{0,120}, I(?:'ll| will)/iu;
   const COMMON = new Set('тільк,зара,прос,можн,треб,знов,поті,тако,тепе,біль,сьог,спра,коли,нічо,щось,хтос,тебе,мене,тобі,собі,всьо,дуже,ніби,наче,навк,після,перш,друг,одна,один,одно,інша,інши,якщо,хоче,хочу,можу,може,скаж,кажу,каже,знаю,знаєш,знає,буду,буде,було,була,сказ,вона,вони,цьог,цього,того,тому,чому,поки,поруч,добр,гарн,ціли,весь,вечі,очей,очима,руки,рука,рукою,себе,свої,своє,тобою,мною,нами,обид,дивл,дивлюс,йому,його,неї,більше,менше,краще,через,перед,навіть,завжд,about,there,their,would,could,which,while,where,right,again,think,going,something'.split(',').map(w => w.slice(0, 4)));
   const stem = w => w.slice(0, Math.max(4, w.length - 3));
   function stuck(lines, his, names) {
     const out = [], skip = new Set((String(his || '') + ' ' + (names || []).join(' ')).toLowerCase().split(/[^\p{L}]+/u).filter(w => w.length > 3).map(w => w.slice(0, 4)));
     if (lines.slice(-5).filter(l => DEMAND.test(l)).length >= 2) out.push('Lately he is being pressed for words again and again («say it», «one sentence», «your turn»). Drop that completely: a short message from him is a full answer. Carry the talk or the scene yourself.');
+    if (lines.slice(-6).filter(l => THREAT.test(l)).length >= 3) out.push('Too many ultimatums and threats lately («if you…, I will…», «I will bite you», «I will stop»). None now: want something, do it, or enjoy it.');
     const last = lines.slice(-8), seen = new Map();
     if (last.length >= 6) for (const l of last) for (const [s, w] of new Map((l.toLowerCase().match(/\p{L}{5,}/gu) || []).filter(w => w.length < 20).map(w => [stem(w), w]))) { if (COMMON.has(s.slice(0, 4)) || skip.has(s.slice(0, 4))) continue; const e = seen.get(s) || { n: 0 }; e.n++; e.w = w; seen.set(s, e); }
     const worn = [...seen.values()].filter(e => e.n >= 5).sort((a, b) => b.n - a.n).slice(0, 5).map(e => '«' + e.w + '»');

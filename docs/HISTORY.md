@@ -1,5 +1,10 @@
 # HISTORY — Genie (newest first)
 
+## 0.20.1 — off the ceiling
+- `Shape.stuck` works in an intimate scene too, and also counts ultimatums and threats to bite («якщо ти…, то я…», «покусаю»).
+- `PLACES` (tail, close scenes): where each one is, and go on from there.
+- The language clean-up (one short extra call, only when needed) now also catches English phrases (`englishLeak`) and, in a room, his name in her *actions* («на коліна Ефелару» -> «тобі»).
+
 ## 0.20.0 — rooms, stage A2, and four faults from the owner's play
 - `Rooms.joins` (Saver 1, Balanced about 1.4, Lively 2-3 replies per message; never more than 3), `talkOrder` («Let them talk», 4 turns, stops on typing / Enough / Stop), `hint` (one tail line per kind of turn). When he is unwell nobody adds a line. New rooms are Balanced; older ones stay Saver.
 - The row above the input (`#roombar`): faces (tap = she speaks now, hold = silent until tapped, `room.muted`), «Let them talk» with the price from the room's own average (`room.avg`), the spending setting. The room's total (`room.usd`) is in the header.
