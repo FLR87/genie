@@ -3,8 +3,10 @@
    what each one sees of the others' lines, and cuts a reply that writes for somebody else. */
 const Rooms = (function () {
   const _C = typeof Core !== 'undefined' ? Core : require('./core.js');
-  const SPEND = ['saver', 'balanced', 'lively'], MAX_MEMBERS = 3, MAX_IN_ROW = 3;
-  const BOTH = /(?:^|[^\p{L}])(обидві|обидва|вдвох|дівчата|дівчат|ви обидві|ви двоє|вы обе|девочки|you two|both of you|girls)(?![\p{L}])/iu;
+  const SPEND = ['saver', 'balanced', 'lively'], MAX_MEMBERS = 3, MAX_IN_ROW = 2;
+  const BOTH = /(?:^|[^\p{L}])(обидві|обидва|вдвох|дівчата|дівчат|дівчатка|дівчатонька|дівчаточка|дівчатам|дівки|дівоньки|дівулі|девчата|девчонки|ви обидві|ви двоє|вы обе|девочки|you two|both of you|girls)(?![\p{L}])/iu;
+  // he turns to the one who is not talking: «а чому інша мовчить?», «а друга що скаже?», «чого мовчиш?», a bare «а ти?»
+  const OTHER = /(?:^|(?:^|[^\p{L}])(?:а|і|й|и|чому|чого|чо|де|где|що|шо|хай|нехай|почему|пусть)\s+)(?:інша|инша|ынша|друга|другая)(?=\s*(?:$|[.,!?…)]|(?:чому|чого|чо|де|где|що|шо|мовчить|молчить|молчит|скаже|каже|думає|хай|нехай)(?!\p{L})))|(?:^|[^\p{L}])(?:мовчиш|молчишь|the other one|why (?:is she|are you) (?:so )?(?:silent|quiet))(?!\p{L})|^\s*(?:а|и|і)\s+(?:ти|ты)\s*[?!.…)]*\s*$/iu;
   const isRoom = id => /^room-/.test(String(id || ''));
   const rx = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
@@ -53,15 +55,17 @@ const Rooms = (function () {
   const addressesAll = text => BOTH.test(String(text || ''));
 
   // Saver: who answers his message. Named → they answer (several named = in the order named; «you two» = all).
-  // Nobody named: the one he spoke to last, unless she has had MAX_IN_ROW turns in a row, then the other.
+  // Nobody named: the one who answered last, unless he asks for the other one or she has had MAX_IN_ROW replies in a row
+  // (his own messages in between do not reset the count), then the other.
   function speakers(room, msgs, text, cards) {
     const ids = room.members;
     if (addressesAll(text)) return ids.slice();
     const n = named(text, ids, cards); if (n.length) return n;
     const lastA = [...msgs].reverse().find(m => m.role === 'assistant');
     let next = lastA ? whoOf(lastA, room) : ids[0];
-    let run = 0; for (let i = msgs.length - 1; i >= 0 && msgs[i].role === 'assistant' && whoOf(msgs[i], room) === next; i--) run++;
-    if (run >= MAX_IN_ROW) next = ids[(ids.indexOf(next) + 1) % ids.length];
+    let run = 0;
+    for (let i = msgs.length - 1; i >= 0; i--) { if (msgs[i].role !== 'assistant') continue; if (whoOf(msgs[i], room) !== next) break; run++; }
+    if (lastA && (run >= MAX_IN_ROW || OTHER.test(String(text || '')))) next = ids[(ids.indexOf(next) + 1) % ids.length];
     return [next];
   }
 

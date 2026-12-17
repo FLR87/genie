@@ -14,11 +14,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:15px/
 #app{display:flex;flex-direction:column;height:100dvh;max-width:760px;margin:0 auto}
 header{display:flex;align-items:center;gap:10px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));background:var(--panel);border-bottom:1px solid var(--line)}
 .face{width:44px;height:44px;border-radius:10px;object-fit:cover;background:var(--panel2);cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--accent)}
-.hname{font-weight:600;font-size:16px}.hsub{font-size:11px;color:var(--dim)}
+.hrow{display:flex;align-items:center;gap:6px;min-width:0}.hname{font-weight:600;font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who{flex:none;height:26px;padding:0 8px;border-radius:13px;font-size:14px;line-height:1}.hsub{font-size:11px;color:var(--dim)}
 .hgrow{flex:1;min-width:0}
 button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:6px 11px;cursor:pointer}
 button:active{filter:brightness(1.3)}button.pri{background:var(--accent);color:#241a10;border-color:var(--accent);font-weight:600}
 button.ic{padding:6px 9px;font-size:16px}
+@media(max-width:520px){header{gap:4px;padding-left:8px;padding-right:8px}header .hgrow{margin:0 2px}header button.ic{padding:6px 4px}header .hrow{gap:4px}header .who{padding:0 5px}header .hname{font-size:15px}header .hsub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 #chips{display:flex;gap:6px;padding:6px 12px;overflow-x:auto;border-bottom:1px solid var(--line);scrollbar-width:none}
 .chip{white-space:nowrap;border-radius:99px;padding:4px 12px;font-size:13px;color:var(--dim);background:transparent}
 .chip.on{background:var(--accent);color:#241a10;border-color:var(--accent);font-weight:600}
@@ -62,7 +63,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--dim);font-size:13px}
 .flash .bub{outline:2px solid var(--accent)}
 </style></head><body>
 <div id="app">
-  <header><div class="face" id="hface"></div><div class="hgrow"><div class="hname" id="hname"></div><div class="hsub" id="hsub"></div></div>
+  <header><div class="face" id="hface"></div><div class="hgrow"><div class="hrow"><div class="hname" id="hname"></div><button class="who" id="bwho" title="Characters and rooms" aria-label="Characters and rooms">👥</button></div><div class="hsub" id="hsub"></div></div>
     <button class="ic" id="bbook" title="Books">📚</button><button class="ic" id="bwar" title="Wardrobe">👗</button><button class="ic" id="bmem" title="Memory">🧠</button><button class="ic" id="bchar" title="Character">✎</button><button class="ic" id="bset" title="Settings">⚙</button></header>
   <div id="chips"></div>
   <div id="log"></div>

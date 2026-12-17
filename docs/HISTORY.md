@@ -1,5 +1,10 @@
 # HISTORY — Genie (newest first)
 
+## 0.19.1 — the quiet one gets her turn
+- `Rooms.speakers`: the owner's own messages reset the «in a row» count, so without a name the second one never spoke. Now it counts her last replies (max 2, as in `docs/GROUP.md`), then the other one answers.
+- «а чому інша мовчить?», «чого мовчиш?», a bare «а ти?» go to the other one; «дівчатка / дівки …» mean both, like «дівчата».
+- Header: a 👥 button next to the name opens characters and rooms (instead of ▾); a tap on the name still works, a long name is cut with «…».
+
 ## 0.19.0 — rooms, stage A1
 - `src/rooms.js` (no DOM): room data in `genie.rooms`, `speakers` (Saver), her own `view` of the room, tail lines, stop sequences, `cutOthers` guard; Latin names also match Cyrillic and endings.
 - `core.js`: `generate({room})`, `opt.stop` for OpenRouter and local, `roomTail` in `buildMessages`; the opening is unchanged (byte-identical to solo).

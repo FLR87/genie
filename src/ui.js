@@ -102,7 +102,7 @@
   function renderHead() {
     const c = card();
     $('hface').innerHTML = face(c) ? `<img class="face" src="${face(c)}" alt="" style="width:44px;height:44px">` : esc((c.name || '?')[0]);
-    $('hname').textContent = (room() ? room().name : c.name) + ' ▾';
+    $('hname').textContent = room() ? room().name : c.name;
     const p = st.provider === 'openrouter' ? 'OpenRouter' : st.provider === 'local' ? Core.LOCAL.apps[Core.localOf(st).app].name : 'test stub';
     $('hsub').textContent = `${p} · today $${(Core.spendDay(ls).usd || 0).toFixed(4)}`;
     $('chips').innerHTML = Object.entries(Core.MODES).map(([k, m]) => `<button class="chip ${st.mode === k ? 'on' : ''}" data-mode="${k}">${m.label}</button>`).join('')
@@ -386,7 +386,7 @@
     await idbDo('readwrite', store => { const r = store.index('card').getAllKeys(id); r.onsuccess = () => r.result.forEach(k => store.delete(k)); });
     if (active === id) { active = cards[0].id; speaker = null; saveCards(); if (!quiet) { await loadChat(); renderAll(); } } else saveCards();
   }
-  const roomsBlock = () => `<h3>Rooms</h3><p class="hint">One chat with two of them. Each stays herself: her own card, memory and clothes. They answer when named; otherwise the one you spoke to last.</p>
+  const roomsBlock = () => `<h3>Rooms</h3><p class="hint">One chat with two of them. Each stays herself: her own card, memory and clothes. They answer when named; otherwise the one you spoke to last, and after two replies in a row it is the other one’s turn.</p>
     <div class="slots">${rooms.map(r => `<div class="slot${r.id === active ? ' on' : ''}"><div class="sface" data-sw="${r.id}" role="button">${Rooms.membersOf(r, cards).map(c => face(c) ? `<img src="${face(c)}" alt="" style="width:50%;height:50%">` : esc(c.name[0])).join('')}</div><b>${esc(r.name)}</b><span class="hint">${r.id === active ? 'with you now' : esc(Rooms.membersOf(r, cards).map(c => c.name).join(' + '))}</span><div class="sact"><button data-rmr="${r.id}" title="Delete the room">🗑</button></div></div>`).join('')}</div>
     ${cards.length > 1 ? `<label class="f">New room: tick two</label><div>${cards.map(c => `<label style="margin-right:12px"><input type="checkbox" class="rm-pick" value="${c.id}"> ${esc(c.name)}</label>`).join('')}</div><div class="btns"><button id="rm-new">Make the room</button></div>` : ''}`;
   async function deleteCard(id) {
@@ -497,7 +497,7 @@
     if (t.closest && t.closest('#hface')) { const c = card(); if (AVATARS[c.id]) { $('zoom').querySelector('img').src = AVATARS[c.id].ref; $('zoom').classList.add('on'); } return; }
     if (t.closest && t.closest('#zoom')) $('zoom').classList.remove('on');
   });
-  $('hname').onclick = () => cardsSheet(); $('hname').style.cursor = 'pointer'; $('bmem').onclick = memSheet; $('bset').onclick = settingsSheet; $('bchar').onclick = characterSheet; $('send').onclick = sendText;
+  $('hname').onclick = $('bwho').onclick = () => cardsSheet(); $('hname').style.cursor = 'pointer'; $('bmem').onclick = memSheet; $('bset').onclick = settingsSheet; $('bchar').onclick = characterSheet; $('send').onclick = sendText;
   $('txt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !/Mobi|Android/i.test(navigator.userAgent)) { e.preventDefault(); sendText(); } });
   $('txt').addEventListener('input', e => { e.target.style.height = '42px'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; });
   window.GenieUI = { saveChat, $, esc, ls, get st() { return st; }, set st(v) { st = v; }, card, cards: () => cards, saveCards, saveSettings, sheet, closeSheet, say, getKey, note, renderAll, settingsSheet,

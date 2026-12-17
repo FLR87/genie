@@ -1074,6 +1074,16 @@ test('greeting: language by setting; she remembers her own first words', () => {
 const R = require('../src/rooms.js');
 const { marisolCharacter: mkMar } = require('../src/character-marisol.js');
 const { rutaCharacter: mkRuta } = require('../src/character-ruta.js');
+test('rooms: the quiet one gets her turn, «the other one», girls by any name', () => {
+  const mar = mkMar(), ruta = mkRuta(), cards = [mar, ruta], room = R.newRoom('M & R', [mar.id, ruta.id]);
+  const order = [], ms = [];
+  for (let i = 0; i < 6; i++) { ms.push(C.newMsg('user', 'ага')); const id = R.speakers(room, ms, 'ага', cards)[0]; order.push(id); ms.push(Object.assign(C.newMsg('assistant', 'x'), { who: id })); }
+  assert.deepStrictEqual(order, [mar, mar, ruta, ruta, mar, mar].map(c => c.id));
+  const h = [C.newMsg('user', 'a'), Object.assign(C.newMsg('assistant', 'x'), { who: mar.id })], say = t => R.speakers(room, h.concat(C.newMsg('user', t)), t, cards);
+  for (const t of ['а чому інша мовчить?', 'а чому ынша мовчить', 'а друга що скаже?', 'чого мовчиш?', 'а ти?', 'а інша?']) assert.deepStrictEqual(say(t), [ruta.id], t);
+  for (const t of ['це інша справа', 'я зустрів друга', 'їв борщ, а ти?', 'а друга година вже', 'ну']) assert.deepStrictEqual(say(t), [mar.id], t);
+  for (const t of ['привіт дівчатка', 'привіт дівки', 'дівчата!']) assert.deepStrictEqual(say(t), [mar.id, ruta.id], t);
+});
 test('rooms: data, speakers (saver), her own view of the room', () => {
   const mar = mkMar(), ruta = mkRuta(), cards = [mar, ruta], room = R.newRoom('M & R', [mar.id, ruta.id]);
   assert(R.isRoom(room.id) && room.spend === 'saver' && R.newRoom('x', [mar.id]) === null && R.newRoom('x', [mar.id, mar.id]) === null);
