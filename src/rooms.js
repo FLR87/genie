@@ -47,6 +47,8 @@ const Rooms = (function () {
   const CYR = { a: 'аa', b: 'бb', c: 'сcк', d: 'дd', e: 'еєeи', f: 'фf', g: 'гґg', h: 'гхh', i: 'іиiї', j: 'йjж', k: 'кk', l: 'лlль', m: 'мm', n: 'нn', o: 'оo', p: 'пp', r: 'рr', s: 'сsз', t: 'тt', u: 'уuю', v: 'вv', y: 'иіyй', z: 'зz' };
   function nameRx(name) {
     const n = String(name).trim().toLowerCase(), stem = n.length >= 4 ? n.slice(0, -1) : n;
+    // a short name in -ia («Mia» = «Мія», «Міє», «Мію», «Мії»): the endings are spelled out, so that «мій», «мию» and «миє» are not her
+    if (/^[a-z]ia$/.test(n)) return new RegExp(`(?:^|[^\\p{L}])(?:${n}|[${CYR[n[0]] || rx(n[0])}](?:і(?:я|ю|ї|є|єю|а)|ия))(?![\\p{L}])`, 'iu');
     const body = [...stem].map(ch => CYR[ch] ? '[' + CYR[ch] + ']' : rx(ch)).join('');
     const lat = [...n].map(ch => (CYR[ch] ? '[' + CYR[ch] + ']' : rx(ch))), short = n.length >= 6 ? '|' + lat.slice(0, 4).join('') : '';   // «Марі» = Marisol, as a whole word
     return new RegExp('(?:^|[^\\p{L}])(?:' + body + '\\p{L}{0,3}' + short + ')(?![\\p{L}])', 'iu');

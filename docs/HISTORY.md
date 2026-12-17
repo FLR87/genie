@@ -1,5 +1,10 @@
 # HISTORY — Genie (newest first)
 
+## 0.21.0 — Mia
+- Fourth built-in character (`src/character-mia.js`): 25, a night bartender in a harbour, once a casino dealer; cat ears and a tail are looks, not a manner (the card says: a person, not a pet). She moves in by herself once, with her face, first words, whims and starter wardrobe; Boldness 7.
+- Her thread: a jar and second-hand neon letters for the sign of her own bar, which is called whatever she can spell (now «Море»).
+- `Rooms` names: a three-letter name in -ia is heard in Ukrainian in every case («Мія», «Міє», «Мію»), without catching «мій», «мию», «миє».
+
 ## 0.20.1 — off the ceiling
 - `Shape.stuck` works in an intimate scene too, and also counts ultimatums and threats to bite («якщо ти…, то я…», «покусаю»).
 - `PLACES` (tail, close scenes): where each one is, and go on from there.

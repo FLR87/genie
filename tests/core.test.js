@@ -1035,7 +1035,7 @@ test('Marisol: a valid adult card in the limits, bold, with no trace of the geni
   assert(o.includes(C.BOLD_LINE) && /La Candela/.test(o) && !/genie|lamp\b/i.test(o) && !/\{name\}|\{user\}/.test(o));
   const j = C.opening(jin, 'Max'); assert(!/Marisol|Cartagena|salsa/i.test(j) && !j.includes(C.BOLD_LINE) && /genie/.test(j));
   for (const [, d] of m.outfits) assert(P.outfitDraft(m, d).ok, d);
-  assert.strictEqual(starterWardrobe(m).outfits.length, m.outfits.length); assert.deepStrictEqual(Object.keys(BUILTIN), ['jin', 'marisol', 'ruta']); assert.deepStrictEqual(starterWardrobe(jin).outfits, []);
+  assert.strictEqual(starterWardrobe(m).outfits.length, m.outfits.length); assert.deepStrictEqual(Object.keys(BUILTIN), ['jin', 'marisol', 'ruta', 'mia']); assert.deepStrictEqual(starterWardrobe(jin).outfits, []);
   const bad = Object.assign(marisolCharacter(), { greeting: { uk: 'a naked child' } }); assert(C.validateCharacter(bad).length);
 });
 test('Ruta: a valid adult card in the limits; knows what she is; says no; nothing personal of the owner in a public file', () => {
@@ -1194,4 +1194,17 @@ test('rooms: generate in a room cuts the other one and sends stop sequences', as
   const llm = { complete: async (m, o) => { seen = o; return { text: mar.name + ': Ну привіт!\n' + ruta.name + ': Це я.', cost: 0, finish: 'stop' }; } };
   const r = await C.generate({ llm, card: mar, st: st(), msgs: R.view([C.newMsg('user', 'Привіт')], room, mar.id, cards, 'Max'), room: R.forGenerate(room, mar.id, cards, 'Max') });
   assert.strictEqual(r.text, 'Ну привіт!'); assert(seen.stop.length >= 1);
+});
+// ---- 0.21.0: Mia ----
+test('Mia: a valid adult card in the limits, a person and not a pet; the others keep clear of her; nothing personal of the owner', () => {
+  const { miaCharacter } = require('../src/character-mia.js'), m = miaCharacter(), o = C.opening(m, 'Max'); assert.deepStrictEqual(C.validateCharacter(m), []);
+  assert(m.age >= 18 && m.id === 'mia' && o.includes(C.BOLD_LINE) && /neon letters/.test(o) && /not a pet/.test(o) && !/\{name\}|\{user\}/.test(o)); assert(/Я Мія/.test(C.greetingOf(m, st())) && m.whims.split('\n').length >= 10);
+  for (const [, d] of m.outfits) assert(P.outfitDraft(m, d).ok, d);
+  assert(/cat ears/.test(m.looks) && !/cat ears/.test(C.opening(mkRuta(), 'Max'))); assert(!/Efelar|Ефеляр|FLR87/i.test(JSON.stringify(m)));
+});
+test('rooms: a three-letter name in -ia is heard in Ukrainian, in every case; «мій», «мию», «миє» are not her', () => {
+  const ids = ['mia', 'ruta'], cards = [{ id: 'mia', name: 'Mia' }, { id: 'ruta', name: 'Ruta' }], says = t => R.named(t, ids, cards);
+  for (const t of ['Мія, привіт', 'Міє!', 'а що Мії?', 'бачив Мію', 'з Мією', 'Mia?', 'Мия, ты тут?']) assert.deepStrictEqual(says(t), ['mia'], t);
+  for (const t of ['мій дім', 'я мию посуд', 'вона миє', 'моя мрія', 'міняю', 'міазми', 'mi amor']) assert.deepStrictEqual(says(t), [], t);
+  assert.deepStrictEqual(says('Руто, а Мія де?'), ['ruta', 'mia']);
 });

@@ -117,6 +117,9 @@ Later (only with the owner's approval, kept in `docs/IDEAS.md`): her voice (Spac
 ## Marisol's pictures (made 2026-12-16)
 The same ComfyUI pack. `assets/marisol-ref.jpg`: 832×1248, text-to-image from her `looks` + usual clothes in the default stance (seed 202), then one edit for the half-smile (seed 7) and a small retouch. `assets/marisol-face.jpg`: 512×512 from a 1024² portrait edit of it.
 
+## Mia's pictures (made 2026-12-18)
+The same ComfyUI pack. `assets/mia-ref.jpg`: 832×1248, text-to-image from her `looks` in the default stance (seed 52), an edit into the velvet waistcoat (seed 11), an edit that lets her hair cover the human ears (seed 21). `assets/mia-face.jpg`: 512×512 from a 1024² portrait edit of it.
+
 ## Ruta's pictures (made 2026-12-16)
 The same ComfyUI pack. `assets/ruta-ref.jpg`: 832×1248, text-to-image from her `looks` + usual clothes in the default stance (0.18.1, seed 52). `assets/ruta-face.jpg`: 512×512 from a 1024² portrait edit of it.
 
