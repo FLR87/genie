@@ -1,5 +1,10 @@
 # HISTORY — Genie (newest first)
 
+## 0.19.5 — whose wardrobe, whose bubble
+- In a room: a tap on a portrait in the chat shows her bubble, clothes, pictures, memory and card; the wardrobe has a switch with both portraits. The bubble follows whoever speaks (not while a screen is open). `look` / `focus` in `ui.js`; `GenieUI.card()` = on screen, `GenieUI.talker()` = who is writing.
+- Fixed: a change of clothes, a selfie or a «show me» that is processed slowly went to the one speaking by then; now each carries its own character. Pictures of all the members are loaded in a room, and one built-in face no longer finds the other's looks.
+- Fixed: a picture drawn in a room was saved to the character's own chat and could be lost; it also belongs to the right one now, and is not counted as a turn.
+
 ## 0.19.4 — a log of the chat
 - 👥 page: «Log: last 40», «Whole chat» (a .txt file) and «Copy last 40», for the open chat or room. `src/chatlog.js`: version, model, mode, who wrote and when. Never keys, addresses, memories, cards or her private thoughts.
 

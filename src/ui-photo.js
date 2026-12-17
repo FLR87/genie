@@ -5,29 +5,30 @@
   const say = (t, bad) => U.say(t, bad);
   const keys = () => ({ key: U.getKey() });
   const strip = t => String(t || '').replace(/\s*\[(?:wear|selfie):[^\]]*\]?/gi, '').replace(/\s+/g, ' ').trim();
-  const lines = () => U.msgs.filter(m => !m.pic || m.role === 'user').slice(-6).map(m => `${m.role === 'user' ? 'Him' : U.card().name}: ${strip(Core.textOf(m)).slice(-600)}`).join('\n');
+  const lines = () => U.msgs.filter(m => !m.pic || m.role === 'user').slice(-6).map(m => `${m.role === 'user' ? 'Him' : U.nameOf(m)}: ${strip(Core.textOf(m)).slice(-600)}`).join('\n');
 
   // pictures inside chat messages
   // under a finished picture: one-tap variations (the same scene closer / from another side / again / in his own words)
   const chips = (m, p) => p.prompt && !m.pending ? `<div class="btns" style="margin:4px 0 0;gap:4px">${p.kind === 'selfie' && p.caption ? `<button data-pv="closer" data-id="${m.id}">🔍 Closer</button><button data-pv="angle" data-id="${m.id}">🎥 Angle</button>` : ''}<button data-pv="words" data-id="${m.id}">✏️ Words</button><button data-pv="again" data-id="${m.id}">🔄 Again</button></div>` : '';
   U.picHTML = m => { if (m.series && m.series.length) return serHTML(m); const p = PS() && PS().get(m.pic); return p ? `<img class="pimg" data-zoom="${p.id}" src="${p.thumb || p.src}" alt="">${chips(m, p)}` : '<div class="hint">(the picture is not on this device)</div>'; };
   const ANGLES = [['from behind', 'From behind'], ['from above, high angle', 'From above'], ['from below, low angle', 'From below'], ['side view', 'From the side'], ['over her shoulder', 'Over the shoulder'], ['first-person view through his eyes', 'His eyes (POV)'], ['mirror photo', 'In a mirror'], ['full-body shot', 'Full body'], ['waist-up shot', 'Waist up']];
+  const cardOf = p => (p && U.cards().find(c => c.id === p.card)) || U.card();   // a picture stays hers, whoever is on screen now
   function variant(m, how, extra) {
     const p = PS().get(m.pic); if (!p) return;
     const desc0 = String(p.caption || '');
-    if (how === 'again') return redo({ kind: p.kind, aspect: p.aspect, pair: p.pair, prompt: p.prompt, caption: p.caption, nude: p.nude, male: p.male, solo: p.solo, step: 'Drawing it again…' });
-    if (how === 'closer') return U.onShow('close-up of ' + desc0.replace(/^(?:close-?up of )/i, ''));
-    if (how === 'angle') return U.onShow(desc0 + ', ' + extra);
-    if (how === 'words') return U.onShow(extra);
+    if (how === 'again') return redo(cardOf(p), { kind: p.kind, aspect: p.aspect, pair: p.pair, prompt: p.prompt, caption: p.caption, nude: p.nude, male: p.male, solo: p.solo, step: 'Drawing it again…' });
+    if (how === 'closer') return U.onShow('close-up of ' + desc0.replace(/^(?:close-?up of )/i, ''), false, cardOf(p));
+    if (how === 'angle') return U.onShow(desc0 + ', ' + extra, false, cardOf(p));
+    if (how === 'words') return U.onShow(extra, false, cardOf(p));
   }
-  function redo(o) { const m = placeholder(U.card(), Object.assign({ ex: Pictures.explicitOk(U.st) }, o)); U.renderAll(); return runPending(m); }
+  function redo(c, o) { const m = placeholder(c, Object.assign({ ex: Pictures.explicitOk(U.st) }, o)); U.renderAll(); return runPending(m); }
   function wordsSheet(m, p) {
     U.sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Say it in your own words</h3>
       <p class="hint">What should the picture show, and how: the pose, the place, the angle, how close. Any language. It is drawn with her clothes as they are now.</p>
       <textarea id="pw-t" style="min-height:90px">${esc(p.caption || '')}</textarea>
       <div class="btns"><button class="pri" id="pw-go">Draw</button></div><div class="msgline" id="say"></div>`);
     $('x').onclick = U.closeSheet;
-    $('pw-go').onclick = () => { const t = $('pw-t').value.trim(); if (!t) return; if (!Core.checkText(t).ok) return say('That text is not allowed.', true); U.closeSheet(); U.onShow(t, true); };
+    $('pw-go').onclick = () => { const t = $('pw-t').value.trim(); if (!t) return; if (!Core.checkText(t).ok) return say('That text is not allowed.', true); U.closeSheet(); U.onShow(t, true, cardOf(p)); };
   }
   function angleSheet(m) {
     U.sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Another angle</h3><p class="hint">The same scene, seen differently.</p>
@@ -55,7 +56,7 @@
     const st = U.st, gal = PS().all().filter(p => p.kind === 'photo' || p.kind === 'selfie').slice().reverse();
     const cost = st.picProvider === 'openrouter' ? 'About $0.02 for the picture' : st.picProvider === 'off' || !st.picProvider ? 'Pictures are off: pick a provider in Picture settings' : 'Free, on your PC';
     U.sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Photo of the moment</h3>
-      <p class="hint">She is drawn in what she wears now, in the mood of your last lines.</p>
+      <p class="hint">${U.isRoom() ? `<b>${esc(U.card().name)}</b> is in it (tap another portrait in the chat to change). ` : ''}She is drawn in what she wears now, in the mood of your last lines.</p>
       <label class="f">Size</label><div class="btns">${[['1:1', 'Square'], ['2:3', 'Tall'], ['3:2', 'Wide']].map(([v, l]) => `<button data-as="${v}" class="${aspect === v ? 'pri' : ''}">${l}</button>`).join('')}</div>
       <label class="f">Who is in it</label><div class="btns"><button data-pr="0" class="${pair ? '' : 'pri'}">Solo</button><button data-pr="1" class="${pair ? 'pri' : ''}">The two of us</button></div>
       ${pair ? `<p class="hint">Your look comes from Picture settings → Your appearance${st.userLooks ? '' : ' (empty: a plain default)'}.</p>` : ''}
@@ -85,8 +86,8 @@
   };
   const st = () => U.st;
   function persist(m) {   // the chat of the card the picture belongs to may not be the one on screen any more
-    if (U.card().id === m.pending?.card || !m.pending) { U.saveChat(); U.renderLog(); return; }
-    try { const k = 'genie.chat.' + m.pending.card, a = JSON.parse(ls.getItem(k) || '[]'), i = a.findIndex(x => x.id === m.id); if (i >= 0) { a[i] = m; ls.setItem(k, JSON.stringify(a)); } } catch (e) {}
+    if (!m.pending || U.chatId() === (m.pending.chat || m.pending.card)) { U.saveChat(); U.renderLog(); return; }
+    try { const k = 'genie.chat.' + (m.pending.chat || m.pending.card), a = JSON.parse(ls.getItem(k) || '[]'), i = a.findIndex(x => x.id === m.id); if (i >= 0) { a[i] = m; ls.setItem(k, JSON.stringify(a)); } } catch (e) {}
   }
   function dropPending(m) { (m.series || []).forEach(id => PS().remove(id)); const i = U.msgs.findIndex(x => x.id === m.id); if (i >= 0) { U.msgs.splice(i, 1); U.saveChat(); U.renderLog(); } }
   async function runPending(m) {
@@ -106,7 +107,7 @@
             let ask = { pose: '', setting: '', caption: '' };
             try { const q = await llm().complete(Pictures.photoAsk(c, lines(), { pair: p.pair, explicit: p.ex, lang: Core.REPLY_LANG[s.replyLang] || '', when: new Date().toString().slice(0, 21) }), { maxTokens: 420, temperature: 0.7 });
               Core.addSpend(ls, q.cost, 'picture'); ask = Pictures.parsePhoto(q.text, p.ex) || ask; } catch (e) { /* defaults */ }
-            const d = Pictures.photoDraft(c, { aspect: p.aspect, pair: p.pair, explicit: p.ex, pose: ask.pose, setting: ask.setting, wear: PS().wearNow() || c.appearance, hour: new Date().getHours(), userSex: s.userSex, userLooks: s.userLooks });
+            const d = Pictures.photoDraft(c, { aspect: p.aspect, pair: p.pair, explicit: p.ex, pose: ask.pose, setting: ask.setting, wear: PS().wearNow(c) || c.appearance, hour: new Date().getHours(), userSex: s.userSex, userLooks: s.userLooks });
             if (!d.ok) throw new Error(d.why);
             Object.assign(p, { prompt: d.prompt, caption: ask.caption, nude: d.nude, male: d.male, solo: d.solo });
           }
@@ -136,7 +137,7 @@
       else { m.pending.error = 'This picture was interrupted (the page closed or the phone slept).'; m.pending.step = ''; persist(m); }
     }
   };
-  function placeholder(c, o) { const m = Core.newMsg('assistant', '📷'); m.pending = Object.assign({ card: c.id }, o); U.addMsg(m); return m; }
+  function placeholder(c, o) { const m = Core.newMsg('assistant', '📷'); m.pending = Object.assign({ card: c.id, chat: U.chatId() }, o); if (U.isRoom()) m.who = c.id; U.addMsg(m); return m; }
 
   function take() {
     const c = U.card(), st = U.st;
@@ -148,32 +149,33 @@
   }
 
   // ---------- her own selfie ----------
-  U.onSelfie = async scene => {
-    const st = U.st, c = U.card();
+  U.onSelfie = async (scene, who) => {
+    const st = U.st, c = who || U.card();
     if (!Pictures.selfieAllowed(ls, st) || PS().check(true) || !PS().refOf(c)) return;
     scene = (await U.toEnglish([scene]))[0];
-    const d = Pictures.selfieDraft(c, scene, PS().wearNow() || c.appearance, Pictures.explicitOk(st)); if (!d.ok) return;
+    const d = Pictures.selfieDraft(c, scene, PS().wearNow(c) || c.appearance, Pictures.explicitOk(st)); if (!d.ok) return;
     Pictures.selfieNote(ls);
     const m = placeholder(c, { kind: 'selfie', aspect: '2:3', prompt: d.prompt, caption: scene, nude: d.nude, male: d.male, solo: d.solo, step: c.name + ' is taking a selfie…' });
     U.renderAll(); await runPending(m);
   };
 
   // ---------- «show me»: close-up of the place, or the pose that shows it best ----------
-  U.onShow = async (desc, manual) => {
-    const st = U.st, c = U.card();
+  U.onShow = async (desc, manual, who) => {
+    const st = U.st, c = who || U.card();
     if ((!manual && (st.showPics || 'auto') === 'off') || !PS().refOf(c) || PS().check(true)) return;
     if (st.provider === 'openrouter' && !Core.canSpend(ls, st)) return;
     desc = (await U.toEnglish([desc]))[0];
-    const d = Pictures.showDraft(c, desc, PS().wearNow() || c.appearance, Pictures.explicitOk(st)); if (!d.ok) return;
+    const d = Pictures.showDraft(c, desc, PS().wearNow(c) || c.appearance, Pictures.explicitOk(st)); if (!d.ok) return;
     const m = placeholder(c, { kind: 'selfie', aspect: /close-?up|closer|macro|zoom/i.test(desc) ? '1:1' : '2:3', prompt: d.prompt, caption: desc, nude: d.nude, male: false, solo: true, step: c.name + ' is showing it…' });
     U.renderAll(); await runPending(m);
   };
   // she showed it in prose but forgot the tag: one short call reads out what was shown
-  U.checkShow = async (userText, reply) => {
+  U.checkShow = async (userText, reply, who) => {
+    who = who || U.card();
     const st = U.st; if ((st.showPics || 'auto') === 'off' || (st.provider === 'openrouter' && !Core.canSpend(ls, st))) return;
     try {
       const q = await U.llm().complete(Pictures.showAsk(userText, reply, Pictures.explicitOk(st)), { maxTokens: 160, temperature: 0 });
-      Core.addSpend(ls, q.cost, 'other'); const desc = Pictures.parseShow(q.text); if (desc) U.onShow(desc);
+      Core.addSpend(ls, q.cost, 'other'); const desc = Pictures.parseShow(q.text); if (desc) U.onShow(desc, false, who);
     } catch (e) { /* quiet: only a safety net */ }
   };
 
@@ -218,14 +220,14 @@
     $('x').onclick = U.closeSheet;
     $('fw-go').onclick = async () => {
       const t = $('fw-t').value.trim(); if (!t) return; if (!Core.checkText(t).ok) return say('That text is not allowed.', true);
-      const en = (await U.toEnglish([t]))[0], d = Pictures.seriesDraft(U.card(), { desc: en, wear: f.wear }, '', Pictures.explicitOk(U.st));
+      const en = (await U.toEnglish([t]))[0], d = Pictures.seriesDraft(cardOf(f), { desc: en, wear: f.wear }, '', Pictures.explicitOk(U.st));
       if (!d.ok) return say('That is not allowed here (18+ and a picture model on your PC are needed for explicit shots).', true);
       U.closeSheet(); redrawFrame(m, i, { prompt: d.prompt, nude: d.nude, desc: en, wear: f.wear });
     };
   }
   // one shot of a finished series drawn again (same prompt, or new words): it takes the same place in the viewer
   async function redrawFrame(m, i, fr) {
-    const c = U.card(), done = () => { const b = frBusy.get(m.id); if (b) { b.delete(i); if (!b.size) frBusy.delete(m.id); } U.renderLog(); };
+    const c = cardOf(serFrames(m)[i]), done = () => { const b = frBusy.get(m.id); if (b) { b.delete(i); if (!b.size) frBusy.delete(m.id); } U.renderLog(); };
     if (!frBusy.has(m.id)) frBusy.set(m.id, new Set()); frBusy.get(m.id).add(i); U.renderLog();
     await PS().run(async job => {
       try {
@@ -261,13 +263,13 @@
     }, 'Series: ' + String(p.caption || '').slice(0, 30), { key: m.id, onRemove: () => dropPending(m) });
   }
   // he asked for a series: one call plans the steps (her outfit changes frame by frame), the frames are drawn one after another into one viewer
-  U.checkSeries = async (userText, reply) => {
-    const st = U.st, c = U.card();
+  U.checkSeries = async (userText, reply, who) => {
+    const st = U.st, c = who || U.card();
     if ((st.showPics || 'auto') === 'off' || !PS().refOf(c) || PS().check(true) || (st.provider === 'openrouter' && !Core.canSpend(ls, st))) return;
     const ex = Pictures.explicitOk(st), n = Pictures.seriesCount(userText);
     try {
-      const q = await U.llm().complete(Pictures.seriesAsk(userText, reply, PS().wearNow() || c.appearance, n, ex), { maxTokens: 800, temperature: 0.3 });
-      Core.addSpend(ls, q.cost, 'other'); const plan = Pictures.parseSeries(q.text, n); if (!plan) return U.checkShow(userText, reply);
+      const q = await U.llm().complete(Pictures.seriesAsk(userText, reply, PS().wearNow(c) || c.appearance, n, ex), { maxTokens: 800, temperature: 0.3 });
+      Core.addSpend(ls, q.cost, 'other'); const plan = Pictures.parseSeries(q.text, n); if (!plan) return U.checkShow(userText, reply, c);
       const frames = []; for (const step of plan.steps) { const d = Pictures.seriesDraft(c, step, plan.place, ex); if (d.ok) frames.push({ prompt: d.prompt, nude: d.nude, wear: step.wear, desc: step.desc, aspect: '2:3' }); }
       if (frames.length < 2) return;
       const m = placeholder(c, { kind: 'series', aspect: '2:3', ex, frames, caption: plan.title, step: 'Starting the series…' });

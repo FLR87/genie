@@ -65,7 +65,8 @@ const Rooms = (function () {
   // Saver: who answers his message. Named → they answer (several named = in the order named; «you two» = all).
   // Nobody named: the one who answered last, unless he asks for the other one or she has had MAX_IN_ROW replies in a row
   // (his own messages in between do not reset the count), then the other.
-  function speakers(room, msgs, text, cards) {
+  function speakers(room, all, text, cards) {
+    const msgs = all.filter(m => !m.pending && !m.pic);   // a picture of her is not a turn in the talk
     const ids = room.members;
     if (addressesAll(text)) return ids.slice();
     const n = named(text, ids, cards); if (n.length) return n;

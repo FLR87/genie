@@ -356,3 +356,30 @@ const assert = require('assert');
   await p.reload(); await p.waitForTimeout(500); assert.deepStrictEqual(await p.evaluate(() => [GenieUI.card().age, /honey-blonde/.test(GenieUI.card().looks), JSON.parse(localStorage.getItem('genie.wardrobe.ruta')).outfits.map(o => !!o.pic), GenieUI.pics.faceKey(GenieUI.card())]), [30, true, [false, false, false, false], 'builtin2']);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.marisol ok');
 })().catch(e => { console.error(e); process.exit(1); });
+// a room: a tap on a portrait (and the wardrobe's own switch) picks whose bubble, clothes and pictures are shown; two replies in a row never mix their clothes
+(async () => {
+  const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 400, height: 800 } })).newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.route('https://openrouter.ai/api/v1/chat/completions', async r => {
+    const q = r.request().postDataJSON(), all = q.messages.map(m => typeof m.content === 'string' ? m.content : '').join('\n'), last = all.slice(-6000);
+    const say = /Write only as Marisol/.test(last) ? '"Жарко тут."\n[off: sandals]\n[on: червоний шарф]' : /Write only as Ruta/.test(last) ? '"Холодно тут."\n[on: синя шапка]' : null;
+    if (!say) await new Promise(ok => setTimeout(ok, 1200));   // the translation is slow: by then the other one is speaking
+    const text = say || (/шарф/.test(all) ? '["sandals","red scarf"]' : '["blue hat"]');
+    r.fulfill({ json: { choices: [{ message: { content: text }, finish_reason: 'stop' }], usage: { cost: 0 } } });
+  });
+  await p.goto('file://' + require('path').join(__dirname, '../dist/genie.html')); await p.waitForSelector('#bubble');
+  await p.click('#bwho'); await p.check('.rm-pick[value=marisol]'); await p.check('.rm-pick[value=ruta]'); await p.click('#rm-new'); await p.waitForTimeout(600);
+  await p.evaluate(() => { GenieUI.st.provider = 'openrouter'; GenieUI.st.stream = false; GenieUI.st.picProvider = 'off'; localStorage.setItem('genie.apikey', 'sk-test'); });
+  await p.fill('#txt', 'дівчата, привіт'); await p.click('#send'); await p.waitForTimeout(4500);
+  const worn = id => p.evaluate(i => localStorage.getItem('genie.wear.' + i) || '', id), now = () => p.evaluate(() => GenieUI.card().id), src = () => p.evaluate(() => document.querySelector('#bubble img').src.slice(-80));
+  const m = await worn('marisol'), r = await worn('ruta'); assert(!/hat|шапка/.test(m) && !/scarf|шарф/.test(r) && /scarf|шарф/.test(m) && /hat|шапка/.test(r), JSON.stringify([m, r]));
+  assert.strictEqual(await now(), 'ruta'); const s1 = await src();
+  await p.locator('#log [data-who=marisol]').first().click(); assert.strictEqual(await now(), 'marisol'); assert.notStrictEqual(await src(), s1);
+  await p.click('#bwar'); assert(/Wardrobe: Marisol/.test(await p.textContent('#sheetbox'))); assert.strictEqual(await p.locator('[data-whose]').count(), 2);
+  await p.screenshot({ path: '/tmp/genie-room-wardrobe.png' });
+  await p.click('[data-whose=ruta]'); await p.waitForTimeout(200); assert(/Ruta wears now/.test(await p.textContent('#sheetbox'))); assert.strictEqual(await src(), s1);
+  await p.fill('#w-on', 'green apron'); await p.click('#w-puton'); await p.waitForTimeout(2500); assert(/green apron/.test(await worn('ruta')) && !/green apron/.test(await worn('marisol')));
+  const slots = id => p.evaluate(i => JSON.parse(localStorage.getItem('genie.wardrobe.' + i)).outfits.length, id), n0 = [await slots('ruta'), await slots('marisol')]; await p.click('#w-new-o'); assert.deepStrictEqual([await slots('ruta'), await slots('marisol')], [n0[0] + 1, n0[1]]);
+  await p.click('#x'); await p.click('#x'); await p.click('#bubble'); assert(/Ruta/.test(await p.textContent('#sheetbox h3')));
+  assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.room ok');
+})().catch(e => { console.error(e); process.exit(1); });

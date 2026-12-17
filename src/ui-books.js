@@ -7,10 +7,10 @@
   const jget = (k, d) => { try { const v = JSON.parse(ls.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
   const books = () => jget('genie.books', []), saveBooks = l => ls.setItem('genie.books', JSON.stringify(l));
   const PK = id => 'genie.bookprog.' + id, AK = id => 'genie.bookactive.' + id;
-  const progAll = () => jget(PK(U.card().id), {});
+  const progAll = () => jget(PK(U.talker().id), {});
   const progOf = id => Object.assign(Books.newProgress(), progAll()[id] || {});
-  const setProg = (id, pr) => { const a = progAll(); pr.t = Date.now(); a[id] = pr; ls.setItem(PK(U.card().id), JSON.stringify(a)); };
-  const activeId = () => ls.getItem(AK(U.card().id)) || '';
+  const setProg = (id, pr) => { const a = progAll(); pr.t = Date.now(); a[id] = pr; ls.setItem(PK(U.talker().id), JSON.stringify(a)); };
+  const activeId = () => ls.getItem(AK(U.talker().id)) || '';
   const say = (t, bad) => U.say(t, bad);
 
   // ---------- IndexedDB: the passages ----------
@@ -71,7 +71,7 @@
     const id = activeId(), meta = metaOf(id); if (!meta) return;
     const c = await chunksOf(id); if (!c) return U.note('This book is missing from this device. Add it again.', true);
     const pr = progOf(id), pos = pr.pos + 1;
-    if (pos >= c.length) { pr.done = true; setProg(id, pr); ls.removeItem(AK(U.card().id)); U.note(`You finished «${meta.title}». She will remember it.`); U.renderAll(); bg(id, true); return; }
+    if (pos >= c.length) { pr.done = true; setProg(id, pr); ls.removeItem(AK(U.talker().id)); U.note(`You finished «${meta.title}». She will remember it.`); U.renderAll(); bg(id, true); return; }
     pr.pos = pos; pr.done = false; setProg(id, pr);
     if (!Books.passageOk(c[pos])) { U.note('That passage is not allowed here and was skipped.', true); U.renderAll(); return; }
     const m = Core.newMsg('user', Books.markerOf(meta, pos)); m.book = { id, pos }; U.sendBook(m);
@@ -82,7 +82,7 @@
     const meta = metaOf(id), c = meta && await chunksOf(id); if (!c) return;
     summing = true;
     try {
-      const pr = progOf(id), who = st.userName || 'him', name = U.card().name;
+      const pr = progOf(id), who = st.userName || 'him', name = U.talker().name;
       const talk = U.msgs.filter(m => !m.book).slice(-8).map(m => `${m.role === 'user' ? who : name}: ${Core.textOf(m)}`);
       const r = await Books.summarize({ llm: Core.makeLLM(st, { key: U.getKey(), token: U.getTok() }), meta, prog: pr, chunks: c, name, who, talk, force });
       Core.addSpend(ls, r.cost, 'memory'); if (r.changed) setProg(id, pr);
@@ -100,7 +100,7 @@
   $('bookbar').onclick = e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (b.dataset.bb === 'next') next();
-    else if (b.dataset.bb === 'pause') { ls.removeItem(AK(U.card().id)); U.renderAll(); }
+    else if (b.dataset.bb === 'pause') { ls.removeItem(AK(U.talker().id)); U.renderAll(); }
     else if (b.dataset.bb === 'back') { const id = activeId(), pr = progOf(id); pr.pos = Math.max(-1, pr.pos - 1); setProg(id, pr); U.note(pr.pos < 0 ? 'The bookmark is at the very beginning.' : `The bookmark is back at passage ${pr.pos + 1}.`); U.renderAll(); }
   };
 
@@ -130,7 +130,7 @@
     $('sheetbox').onchange = e => { const lid = e.target.dataset.bkl; if (lid) { const l = books(), b = l.find(x => x.id === lid); if (b) { b.tr = e.target.value; saveBooks(l); U.renderLog(); } return; } const id = e.target.dataset.bkt; if (!id) return; const l = books(), b = l.find(x => x.id === id), t = e.target.value.trim().slice(0, 120); if (b && t && Core.checkText(t).ok) { b.title = t; saveBooks(l); } else if (b) e.target.value = b.title; };
     $('sheetbox').onclick = e => {
       const b = e.target.closest('button'); if (!b || !b.dataset.bk) return; const id = b.dataset.id, k = b.dataset.bk;
-      if (k === 'read') { ask = ''; ls.setItem(AK(U.card().id), id); const m = metaOf(id); U.closeSheet(); U.note(`Reading «${m.title}». Tap Next ▶ when you are ready.`); }
+      if (k === 'read') { ask = ''; ls.setItem(AK(U.talker().id), id); const m = metaOf(id); U.closeSheet(); U.note(`Reading «${m.title}». Tap Next ▶ when you are ready.`); }
       else if (k === 'restart') { if (ask !== 'r' + id) { ask = 'r' + id; return page(); } ask = ''; setProg(id, Books.newProgress()); page(); say('Started over (her memory of this book is cleared too).'); }
       else if (k === 'del') {
         if (ask !== 'd' + id) { ask = 'd' + id; return page(); } ask = '';
