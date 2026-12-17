@@ -458,6 +458,17 @@ const Pictures = (function () {
         'Answer with JSON only (English words only): {"off": [pieces she took off, written exactly as listed], "on": [short English description of each piece she put on; for bare feet say "barefoot"], "wear": null, or the FULL English list of everything she wears now, if she changed into a whole different outfit OR a piece she keeps wearing changed how it sits (neckline lowered, slipped off a shoulder, sleeves pushed up, unbuttoned): then write that piece with its new fit as adjectives inside one comma-separated entry, e.g. "off-shoulder low-cut copper silk top", never with "with" or "and" inside an entry}. If nothing changed: {"off":[],"on":[],"wear":null}.' },
       { role: 'user', content: String(reply || '').slice(0, 1500) }];
   }
+  // the same for a room: list = [{ name, pieces }], the reply was written by `speaker`; one call covers everybody
+  function roomClothesAsk(list, speaker, reply) {
+    return [{ role: 'system', content: 'You track what adult women wear. ' + list.map(x => `${x.name} wears exactly: ${x.pieces.length ? x.pieces.map(p => '"' + p + '"').join(', ') : 'nothing'}.`).join(' ') + ` The text is written by ${speaker} («I»). ` +
+        'Report only REAL changes of clothes that happened in it, for each of them: she may undress herself or another one. Not wishes, offers, or things only talked about; a man\'s clothes do not count. ' +
+        'Answer with JSON only (English words only): ' + JSON.stringify(Object.fromEntries(list.map(x => [x.name, { off: ['pieces taken off, written exactly as listed'], on: ['short English description of each piece put on'] }]))) + '. Empty lists when nothing changed.' },
+      { role: 'user', content: String(reply || '').slice(0, 1500) }];
+  }
+  function parseRoomClothes(raw, names) {
+    const m = String(raw || '').match(/\{[\s\S]*\}/); if (!m) return {};
+    try { const j = JSON.parse(m[0]), out = {}; for (const n of names) { const r = j[n] && parseClothesCheck(JSON.stringify({ off: j[n].off, on: j[n].on })); if (r) out[n] = r; } return out; } catch (e) { return {}; }
+  }
   function parseClothesCheck(raw) {
     const m = String(raw || '').match(/\{[\s\S]*\}/); if (!m) return null;
     try {
@@ -644,6 +655,6 @@ const Pictures = (function () {
   // does this provider keep her face when she changes clothes (takes a reference picture)?
   const takesRef = st => st.picProvider === 'openrouter' || st.picProvider === 'comfy' || (st.picProvider === 'kobold' && (KPIC.presets[st.picPreset || 'kontext'] || {}).ref !== false);
 
-  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, showDraft, showAsk, parseShow, SHOW_REQ, SERIES_REQ, seriesCount, seriesAsk, parseSeries, seriesDraft, camera, RES, resScale, scaled, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, POSE_V, ARMS, outfitKey, newestLook, oldPose, nearestLook, provider, takesRef, explicitOk, nudity, trAsk, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
+  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, photoDraft, selfieDraft, showDraft, showAsk, parseShow, SHOW_REQ, SERIES_REQ, seriesCount, seriesAsk, parseSeries, seriesDraft, camera, RES, resScale, scaled, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, POSE_V, ARMS, outfitKey, newestLook, oldPose, nearestLook, provider, takesRef, explicitOk, nudity, trAsk, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, roomClothesAsk, parseRoomClothes, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Pictures;

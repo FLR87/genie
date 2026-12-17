@@ -381,5 +381,14 @@ const assert = require('assert');
   await p.fill('#w-on', 'green apron'); await p.click('#w-puton'); await p.waitForTimeout(2500); assert(/green apron/.test(await worn('ruta')) && !/green apron/.test(await worn('marisol')));
   const slots = id => p.evaluate(i => JSON.parse(localStorage.getItem('genie.wardrobe.' + i)).outfits.length, id), n0 = [await slots('ruta'), await slots('marisol')]; await p.click('#w-new-o'); assert.deepStrictEqual([await slots('ruta'), await slots('marisol')], [n0[0] + 1, n0[1]]);
   await p.click('#x'); await p.click('#x'); await p.click('#bubble'); assert(/Ruta/.test(await p.textContent('#sheetbox h3')));
+  // A2: the row above the input
+  await p.click('#x'); await p.evaluate(() => { GenieUI.st.provider = 'stub'; }); const count = () => p.evaluate(() => GenieUI.msgs.length), n1 = await count();
+  assert.strictEqual((await p.textContent('#rb-spend')).trim(), 'Balanced'); await p.click('#rb-spend'); assert.strictEqual((await p.textContent('#rb-spend')).trim(), 'Lively'); await p.click('#rb-spend'); assert.strictEqual((await p.textContent('#rb-spend')).trim(), 'Saver');
+  await p.click('#rb-talk'); await p.screenshot({ path: '/tmp/genie-room-bar.png' }); await p.waitForFunction(n => GenieUI.msgs.length === n + 4 && !GenieUI.busy(), n1, { timeout: 20000 }); await p.waitForTimeout(600); assert.strictEqual(await count(), n1 + 4);
+  const whos = await p.evaluate(() => GenieUI.msgs.slice(-4).map(m => m.who).join()); assert(whos === 'ruta,marisol,ruta,marisol' || whos === 'marisol,ruta,marisol,ruta', whos);
+  await p.evaluate(() => { document.getElementById('rb-talk').click(); const t = document.getElementById('txt'); t.value = 'стоп'; t.dispatchEvent(new Event('input')); }); await p.waitForFunction(() => !GenieUI.busy(), null, { timeout: 9000 }); await p.waitForTimeout(900); assert.strictEqual(await count(), n1 + 5);   // typing ends it after the reply being written
+  await p.fill('#txt', ''); await p.click('[data-say=ruta]'); await p.waitForFunction(() => !GenieUI.busy(), null, { timeout: 9000 }); assert.strictEqual(await p.evaluate(() => GenieUI.msgs.slice(-1)[0].who), 'ruta');
+  const f = await p.locator('[data-say=marisol]').boundingBox(); await p.mouse.move(f.x + 10, f.y + 10); await p.mouse.down(); await p.waitForTimeout(750); await p.mouse.up(); assert.strictEqual(await p.locator('.rf.off').count(), 1);
+  await p.screenshot({ path: '/tmp/genie-room-bar2.png' }); await p.click('[data-say=marisol]'); assert.strictEqual(await p.locator('.rf.off').count(), 0);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.room ok');
 })().catch(e => { console.error(e); process.exit(1); });

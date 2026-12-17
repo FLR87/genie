@@ -24,6 +24,13 @@ const Shape = (function () {
   const REASSURE = new RegExp('^' + P + '(?:\\s*[,;—–-]?\\s*' + P + ')*$', 'iu');
   const CALLS = /(?:^|[^\p{L}])(?:ти тут|тут\?|де ти|чуєш|слухаєш|агов|не йди|не зникай|не кидай|побудь|ти зі мною|ты тут|ты здесь|слышишь|не уходи|are you (?:there|here)|don't (?:go|leave)|stay with me)(?!\p{L})/iu;
 
+  // small stage business that says nothing: with two or more actions in a reply it goes, one action always stays
+  const FILLER = /^(?:я\s+)?(?:(?:ледь|повільно|коротко|тихо|злегка|мовчки|раз|знову)\s+)?(?:(?:по)?стукаю|барабаню|киваю|поправляю|відпиваю|знизую плечима|зітхаю|(?:по|у)сміхаю(?:ся|сь)|хмикаю|фиркаю|схиляю голову|нахиляю голову|повертаю голову|і? ?(?:taps?|nods?|shrugs?|sighs?|sips?|smiles?|smirks?|tilts?))(?![\p{L}])/iu;
+  function thin(t) {
+    const acts = t.match(/\*[^*]+\*/g) || []; let left = acts.length; if (left < 2) return t;
+    const out = t.replace(/\s*\*([^*]+)\*\s*/g, (m, b) => { if (left < 2 || b.length > 90 || !(FILLER.test(b.trim()) || isGaze(b))) return m; left--; return /\n/.test(m) ? '\n\n' : ' '; });
+    return out === t ? t : out.trim();
+  }
   function cutEnd(t) {
     for (let n = 0; n < 8; n++) {
       const b = /\s*\*([^*]+)\*\s*$/.exec(t);
@@ -43,6 +50,7 @@ const Shape = (function () {
       const m = /^\s*\*([^*]+)\*\s*/.exec(t);
       if (m && isGaze(m[1]) && /[\p{L}]/u.test(t.slice(m[0].length))) t = t.slice(m[0].length);
     }
+    if (!o.keepStart) t = thin(t);
     if (!o.keepEnd) t = cutEnd(t);
     return /[\p{L}]/u.test(t) ? t : src;
   }
@@ -51,20 +59,33 @@ const Shape = (function () {
   // the order of parts: A = action, S = speech
   const sig = t => (String(t || '').match(/\*[^*]+\*|[^*]+/g) || []).map(p => (p[0] === '*' && p.length > 2 ? 'A' : /\p{L}/u.test(p) ? 'S' : '')).join('');
   const SHAPES = [
-    ['S', 'speech only, no *actions* at all'],
-    ['SA', 'start with speech; one concrete action at the very end, and stop on it'],
-    ['SAS', 'start mid-thought with speech; one short action in the middle'],
-    ['AS', 'start with something your hands or body really do to a thing or to him, then speech, and stop'],
-    ['S', 'one sharp line of speech and nothing more, unless he asked for something long'],
-    ['SA', 'answer him at once in the first words; then do something that changes the scene'],
+    ['S', 'speech only, no *actions* at all', '"…"'],
+    ['SA', 'start with speech; one concrete action at the very end, and stop on it', '"…" *…*'],
+    ['SAS', 'start mid-thought with speech; one short action in the middle', '"…" *…* "…"'],
+    ['AS', 'start with something your hands or body really do to a thing or to him, then speech, and stop', '*…* "…"'],
+    ['S', 'one sharp line of speech and nothing more, unless he asked for something long', '"…"'],
+    ['SA', 'answer him at once in the first words; then do something that changes the scene', '"…" *…*'],
   ];
   // a shape she has not used in her last two replies; the same message always gives the same one (a swipe too)
   function next(replies, seed) {
     const used = replies.slice(-2).map(sig), ok = SHAPES.filter(s => !used.includes(s[0])), list = ok.length ? ok : SHAPES;
-    return list[Math.abs(seed) % list.length][1];
+    const s = list[Math.abs(seed) % list.length]; return s[1] + ' (skeleton: ' + s[2] + ')';
   }
   const line = (replies, seed) => `Shape of this reply: ${next(replies, seed)}. Never open with eyes, a look, a blink or a pause; never close by assuring him you are near or listening: just stop.`;
+  // what the talk is stuck on: demands for his words, and things named in almost every reply (lines: the last replies of everybody but him)
+  const DEMAND = /(?:^|[^\p{L}])(?:скажи|кажи|одне речення|речення від тебе|твоя черга|тепер ти|своїми словами|твоє слово|не мовчи|чекаю (?:від тебе|на тебе|твого|твоєї)|чекають від тебе|your turn|say it|say something|one sentence|your own words)(?!\p{L})/iu;
+  const COMMON = new Set('тільк,зара,прос,можн,треб,знов,поті,тако,тепе,біль,сьог,спра,коли,нічо,щось,хтос,тебе,мене,тобі,собі,всьо,дуже,ніби,наче,навк,після,перш,друг,одна,один,одно,інша,інши,якщо,хоче,хочу,можу,може,скаж,кажу,каже,знаю,знаєш,знає,буду,буде,було,була,сказ,вона,вони,цьог,цього,того,тому,чому,поки,поруч,добр,гарн,ціли,весь,вечі,очей,очима,руки,рука,рукою,себе,свої,своє,тобою,мною,нами,обид,дивл,дивлюс,йому,його,неї,більше,менше,краще,через,перед,навіть,завжд,about,there,their,would,could,which,while,where,right,again,think,going,something'.split(',').map(w => w.slice(0, 4)));
+  const stem = w => w.slice(0, Math.max(4, w.length - 3));
+  function stuck(lines, his, names) {
+    const out = [], skip = new Set((String(his || '') + ' ' + (names || []).join(' ')).toLowerCase().split(/[^\p{L}]+/u).filter(w => w.length > 3).map(w => w.slice(0, 4)));
+    if (lines.slice(-5).filter(l => DEMAND.test(l)).length >= 2) out.push('Lately he is being pressed for words again and again («say it», «one sentence», «your turn»). Drop that completely: a short message from him is a full answer. Carry the talk or the scene yourself.');
+    const last = lines.slice(-8), seen = new Map();
+    if (last.length >= 6) for (const l of last) for (const [s, w] of new Map((l.toLowerCase().match(/\p{L}{5,}/gu) || []).filter(w => w.length < 20).map(w => [stem(w), w]))) { if (COMMON.has(s.slice(0, 4)) || skip.has(s.slice(0, 4))) continue; const e = seen.get(s) || { n: 0 }; e.n++; e.w = w; seen.set(s, e); }
+    const worn = [...seen.values()].filter(e => e.n >= 5).sort((a, b) => b.n - a.n).slice(0, 5).map(e => '«' + e.w + '»');
+    if (worn.length) out.push('Worn out in this talk, in almost every reply: ' + worn.join(', ') + '. Leave them alone now and bring something new.');
+    return out;
+  }
   const GOON = 'You go on with your last reply: one short new step, in another rhythm than before (not gesture, speech, gesture, speech), then stop.';
-  return { GOON, trim, isGaze, keepEnd, sig, next, line, SHAPES };
+  return { GOON, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Shape;

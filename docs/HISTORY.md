@@ -1,5 +1,13 @@
 # HISTORY — Genie (newest first)
 
+## 0.20.0 — rooms, stage A2, and four faults from the owner's play
+- `Rooms.joins` (Saver 1, Balanced about 1.4, Lively 2-3 replies per message; never more than 3), `talkOrder` («Let them talk», 4 turns, stops on typing / Enough / Stop), `hint` (one tail line per kind of turn). When he is unwell nobody adds a line. New rooms are Balanced; older ones stay Saver.
+- The row above the input (`#roombar`): faces (tap = she speaks now, hold = silent until tapped, `room.muted`), «Let them talk» with the price from the room's own average (`room.avg`), the spending setting. The room's total (`room.usd`) is in the header.
+- A plural order («танцюйте», «посперечайтесь») is for both; the one who spoke last goes second. «Марі» = Marisol.
+- `Shape.stuck` (tail): demands for his words («скажи одне речення») and things named in 5 of the last 8 replies are called out. `Shape.thin`: idle business (taps, nods, shrugs) goes when there are two or more actions. The shape line has a skeleton and is the last thing she reads.
+- He is always «you» in a room, in the actions too.
+- Undressing the other one: `[off Ruta: …]` / `[on Ruta: …]` (`Rooms.acts`); without any tag one call reads the changes of all of them (`roomClothesAsk`).
+
 ## 0.19.5 — whose wardrobe, whose bubble
 - In a room: a tap on a portrait in the chat shows her bubble, clothes, pictures, memory and card; the wardrobe has a switch with both portraits. The bubble follows whoever speaks (not while a screen is open). `look` / `focus` in `ui.js`; `GenieUI.card()` = on screen, `GenieUI.talker()` = who is writing.
 - Fixed: a change of clothes, a selfie or a «show me» that is processed slowly went to the one speaking by then; now each carries its own character. Pictures of all the members are loaded in a room, and one built-in face no longer finds the other's looks.

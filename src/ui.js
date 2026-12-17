@@ -111,26 +111,66 @@
     $('hface').innerHTML = face(c) ? `<img class="face" src="${face(c)}" alt="" style="width:44px;height:44px">` : esc((c.name || '?')[0]);
     $('hname').textContent = room() ? room().name : c.name;
     const p = st.provider === 'openrouter' ? 'OpenRouter' : st.provider === 'local' ? Core.LOCAL.apps[Core.localOf(st).app].name : 'test stub';
-    $('hsub').textContent = `${p} · today $${(Core.spendDay(ls).usd || 0).toFixed(4)}`;
+    $('hsub').textContent = `${p} · today $${(Core.spendDay(ls).usd || 0).toFixed(4)}${room() && room().usd ? ` · room $${room().usd.toFixed(4)}` : ''}`;
     $('chips').innerHTML = Object.entries(Core.MODES).map(([k, m]) => `<button class="chip ${st.mode === k ? 'on' : ''}" data-mode="${k}">${m.label}</button>`).join('')
       + `<button class="chip" data-len="1">Length: ${Core.LENGTHS[st.length].label}</button>`
       + (st.adult ? `<button class="chip adult" data-adult="1">18+ on</button>` : '');
   }
-  const renderAll = () => { renderHead(); renderLog(true); if (window.GenieUI && GenieUI.bookBar) GenieUI.bookBar(); $('send').textContent = busy ? 'Stop' : 'Send'; };
+  const renderAll = () => { renderHead(); renderLog(true); if (window.GenieUI && GenieUI.bookBar) GenieUI.bookBar(); renderRoom(); $('send').textContent = busy ? 'Stop' : 'Send'; };
+  // the row above the input in a room: faces (tap = she speaks now, hold = silent until tapped), «Let them talk», the spending setting
+  const SPEND_LABEL = { saver: 'Saver', balanced: 'Balanced', lively: 'Lively' };
+  function renderRoom() {
+    const b = $('roombar'), r = room(); b.hidden = !r; if (!r) return;
+    const off = Rooms.silent(r), price = st.provider === 'openrouter' && r.avg ? ` ≈ $${(r.avg * Rooms.TALK).toFixed(r.avg * Rooms.TALK < 0.01 ? 4 : 2)}` : '';
+    b.innerHTML = members().map(c => `<button class="rf${off.includes(c.id) ? ' off' : ''}" data-say="${esc(c.id)}" title="${esc(c.name)}: tap = she speaks now, hold = she stays silent">${face(c) ? `<img src="${face(c)}" alt="${esc(c.name)}">` : esc(c.name[0])}${off.includes(c.id) ? '<i>🤫</i>' : ''}</button>`).join('')
+      + `<button id="rb-talk" ${busy && !talking ? 'disabled' : ''}>${talking ? (talking.stop ? 'Stopping…' : '■ Enough') : `💬 Let them talk<small>${Rooms.TALK} replies${price}</small>`}</button><button class="chip" id="rb-spend" title="How many answer one message">${SPEND_LABEL[r.spend] || 'Saver'}</button>`;
+  }
+  const SPEND_NOTE = { saver: 'Saver: one answers; the other one when you name her or speak to both.', balanced: 'Balanced: the other one sometimes adds a line (about 1.4 replies per message).', lively: 'Lively: both answer, sometimes with a third short line (2-3 replies per message).' };
+  let hold = 0, held = false;
+  $('roombar').addEventListener('pointerdown', e => { const f = e.target.closest('[data-say]'); held = false; clearTimeout(hold); if (f) hold = setTimeout(() => { held = true; mute(f.dataset.say, true); }, 550); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('roombar').addEventListener(ev, () => clearTimeout(hold));
+  $('roombar').addEventListener('contextmenu', e => { if (e.target.closest('[data-say]')) e.preventDefault(); });
+  function mute(id, on) {
+    const r = room(), c = cards.find(x => x.id === id); if (!r || !c) return; const m = Rooms.silent(r).filter(x => x !== id);
+    if (on && m.length + 1 >= r.members.length) return note('Somebody has to be able to answer.', true);
+    r.muted = on ? m.concat(id) : m; saveCards(); renderRoom(); note(on ? `${c.name} stays silent until you tap her.` : `${c.name} is back in the talk.`);
+  }
+  $('roombar').onclick = e => {
+    const r = room(), t = e.target.closest('button'); if (!r || !t) return; if (held) { held = false; return; }
+    if (t.id === 'rb-talk') return letTalk();
+    if (t.id === 'rb-spend') { r.spend = Rooms.SPEND[(Rooms.SPEND.indexOf(r.spend) + 1) % Rooms.SPEND.length]; saveCards(); renderRoom(); return note(SPEND_NOTE[r.spend]); }
+    const id = t.dataset.say; if (!id) return; if (Rooms.silent(r).includes(id)) return mute(id, false);
+    if (!busy && msgs.length) turn(id, 'send'); else if (!busy) note('Say something first.');
+  };
 
   // ---------- sending ----------
   // a room: the code decides who answers (Rooms.speakers), then each one answers in turn with her own card, memory and clothes
+  const UNDRESS = /знімаю|стягую|стаскую|скидаю|зриваю|роздягаю|розв['’ʼ]язую|розстібаю|розшнуровую|одягаю|вдягаю|накидаю|undress|unbutton|untie|(?:pull|take|slip|slide)s? (?:it |her |your |the |my )?.{0,30}(?:off|down)/iu;
   async function run(mode, rememberNote) {
     const r = room(); if (!r || mode === 'open') return runOne(mode, rememberNote);
-    let q;
-    if (mode === 'send') { const lu = Core.lastOf(msgs, 'user'); q = Rooms.speakers(r, msgs, lu ? Core.textOf(lu) : '', cards); }
-    else { const la = Core.lastOf(msgs, 'assistant'); if (!la) return; q = [Rooms.whoOf(la, r)]; }
-    for (const id of q) { if (busy) return; speaker = id; loadMem(); if (!$('sheet').classList.contains('on')) { look = id; if (GenieUI.paintBubble) GenieUI.paintBubble(); } if (await runOne(mode, id === q[0] ? rememberNote : undefined)) break; }
+    if (mode !== 'send') { const la = Core.lastOf(msgs, 'assistant'); return la && turn(Rooms.whoOf(la, r), mode); }
+    const lu = Core.lastOf(msgs, 'user'), text = lu ? Core.textOf(lu) : '', spoke = [];
+    for (const id of Rooms.speakers(r, msgs, text, cards)) { if (await turn(id, mode, spoke.length ? undefined : rememberNote, spoke.length ? 'join' : '')) return; spoke.push(id); }
+    for (let n; !(lu && lu.calm && spoke.length) && (n = Rooms.joins(r, spoke, Core.textOf(Core.lastOf(msgs, 'assistant') || {}), text, cards));) { if (await turn(n.id, mode, undefined, n.kind)) return; spoke.push(n.id); }   // when he is unwell nobody piles on
   }
-  async function runOne(mode, rememberNote) {
-    if (busy) return;
-    if (st.provider === 'openrouter' && !getKey()) return note('Add your OpenRouter key in Settings (⚙), or switch to the test stub.', true);
-    if (!Core.canSpend(ls, st)) return note('Daily AI spending limit reached. Raise it in Settings or switch provider.', true);
+  // one member speaks; true = stop the queue (stopped, failed, no money)
+  async function turn(id, mode, rememberNote, kind, last) {
+    if (busy || !room()) return true;
+    speaker = id; loadMem(); if (!$('sheet').classList.contains('on')) { look = id; if (GenieUI.paintBubble) GenieUI.paintBubble(); }
+    return runOne(mode, rememberNote, kind, last);
+  }
+  // «Let them talk»: up to four turns between them; typing, Stop or a screen change ends it
+  let talking = null;
+  async function letTalk() {
+    const r = room(); if (!r) return; if (talking) { talking.stop = true; return renderRoom(); } if (busy) return;
+    const t = talking = { stop: false, after: '' }, order = Rooms.talkOrder(r, msgs);
+    for (let i = 0; i < order.length && !t.stop; i++) if (await turn(order[i], 'send', undefined, 'talk', i === order.length - 1)) break;
+    talking = null; renderRoom(); if (t.after) sendUser(t.after);
+  }
+  async function runOne(mode, rememberNote, kind, last) {
+    if (busy) return true;
+    if (st.provider === 'openrouter' && !getKey()) { note('Add your OpenRouter key in Settings (⚙), or switch to the test stub.', true); return true; }
+    if (!Core.canSpend(ls, st)) { note('Daily AI spending limit reached. Raise it in Settings or switch provider.', true); return true; }
     notes = []; const who = card();   // her hooks below run later: by then another one may be speaking
     let target, prefix = '';
     if (mode === 'regen') { target = Core.lastOf(msgs, 'assistant'); if (!target) return; target.versions.push(''); target.v = target.versions.length - 1; }
@@ -141,13 +181,17 @@
     const m0 = models.find(x => x.id === st.model);
     const extra = window.GenieUI && GenieUI.bookText ? await GenieUI.bookText() : '';   // the book she reads with him: only what is read so far
     const prep = Memory.prepare({ card: card(), st, mem, hist: history, ms: ms(), rememberNote, modelContext: m0 && m0.context, extra });
-    const keep = mode === 'goon' ? prefix : '';
+    const keep = mode === 'goon' ? prefix : ''; let failed = false;
+    const rg = rm ? Rooms.forGenerate(rm, who.id, cards, st.userName, id => ls.getItem('genie.wear.' + id) || (cards.find(c => c.id === id) || {}).appearance, kind, last) : undefined;
     try {
-      const r = await Core.generate({ llm: Core.makeLLM(st, { key: getKey(), token: getTok() }), card: card(), st, msgs: history, mode, signal: ctl.signal, prep, room: rm ? Rooms.forGenerate(rm, cid(), cards, st.userName, id => ls.getItem('genie.wear.' + id) || (cards.find(c => c.id === id) || {}).appearance) : undefined, wear: ls.getItem('genie.wear.' + cid()) || '', wardrobe: window.GenieUI && GenieUI.wardrobeLine ? GenieUI.wardrobeLine(who) : '',
-        onToken: (d, full) => { if (rm) full = Rooms.cutOthers(full, Rooms.forGenerate(rm, cid(), cards, st.userName).names); Core.editMsg(target, keep ? keep + ' ' + full : full); paintBusy(target); } });
+      const r = await Core.generate({ llm: Core.makeLLM(st, { key: getKey(), token: getTok() }), card: card(), st, msgs: history, mode, signal: ctl.signal, prep, room: rg, wear: ls.getItem('genie.wear.' + cid()) || '', wardrobe: window.GenieUI && GenieUI.wardrobeLine ? GenieUI.wardrobeLine(who) : '',
+        onToken: (d, full) => { if (rg) full = rg.guard(rg.acts(full).text); Core.editMsg(target, keep ? keep + ' ' + full : full); paintBusy(target); } });
       if (r.inner && !r.blocked) Core.setInner(target, r.inner);   // on this version of the message: swipe / regenerate / delete roll the mood back
-      Core.addSpend(ls, r.cost, 'chat'); if ((r.wear || (r.off && r.off.length) || (r.on && r.on.length)) && window.GenieUI && GenieUI.onWear) GenieUI.onWear({ wear: r.wear, off: r.off, on: r.on }, who);
-      else if (!r.blocked && Core.clothesChange(r.text) && window.GenieUI && GenieUI.checkClothes) GenieUI.checkClothes(r.text, who);
+      Core.addSpend(ls, r.cost, 'chat'); if (rm && r.cost) { rm.usd = (rm.usd || 0) + r.cost; rm.avg = rm.avg ? rm.avg * 0.7 + r.cost * 0.3 : r.cost; saveCards(); }
+      for (const a of r.toOthers || []) { const c = cards.find(x => x.id === a.id); if (c && GenieUI.onWear) GenieUI.onWear({ wear: null, off: a.off, on: a.on }, c); }
+      if ((r.wear || (r.off && r.off.length) || (r.on && r.on.length)) && window.GenieUI && GenieUI.onWear) GenieUI.onWear({ wear: r.wear, off: r.off, on: r.on }, who);
+      else if (rm && !(r.toOthers || []).length && !r.blocked && (Core.clothesChange(r.text) || UNDRESS.test(r.text)) && GenieUI.checkRoomClothes) GenieUI.checkRoomClothes(r.text, who, members());
+      else if (!rm && !r.blocked && Core.clothesChange(r.text) && window.GenieUI && GenieUI.checkClothes) GenieUI.checkClothes(r.text, who);
       if (r.selfie && window.GenieUI && GenieUI.onSelfie) setTimeout(() => GenieUI.onSelfie(r.selfie, who), 0);
       const lu = Core.lastOf(msgs, 'user'), ut = lu ? Core.textOf(lu) : '';
       if (!r.blocked && mode !== 'regen' && window.GenieUI && GenieUI.checkSeries && Pictures.SERIES_REQ.test(ut)) GenieUI.checkSeries(ut, r.text, who);
@@ -158,11 +202,11 @@
       if (!text && !keep) removeEmpty(target, mode); else Core.editMsg(target, keep ? keep + ' ' + text : text);
       if (r.cut) notes = [{ t: 'The reply hit the length limit and was trimmed. Tap ⏩ to continue.' }];
     } catch (e) {
-      if (mode === 'open') Core.deleteMsg(msgs, target.id); else removeEmpty(target, mode, keep); notes = [{ t: e.message || String(e), bad: true }];
+      if (mode === 'open') Core.deleteMsg(msgs, target.id); else removeEmpty(target, mode, keep); notes = [{ t: e.message || String(e), bad: true }]; failed = true;
     }
     const stopped = ctl.signal.aborted;
     busy = null; saveChat(); renderAll(); saveMem(); background(); if (window.GenieUI && GenieUI.onBookReply) GenieUI.onBookReply();
-    return stopped;
+    return stopped || failed;
   }
   async function background() {
     if (st.provider === 'stub' || room() || !Core.canSpend(ls, st) || mem.busy) return;   // room memory comes in stage A3
@@ -178,7 +222,7 @@
   }
   function sendText() {
     const t = $('txt').value.trim();
-    if (busy) { busy.ctl.abort(); return; }
+    if (busy) { if (talking && t) { talking.after = t; $('txt').value = ''; $('txt').style.height = '42px'; } if (talking) talking.stop = true; busy.ctl.abort(); return; }
     if (!t) return;
     $('txt').value = ''; $('txt').style.height = '42px'; sendUser(t);
   }
@@ -408,7 +452,7 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + l], { type: 'text/plain;charset=utf-8' })); a.download = ChatLog.fileName(room() ? room().name : card().name);
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); say('Saved to Downloads: ' + a.download);
   }
-  const roomsBlock = () => `<h3>Rooms</h3><p class="hint">One chat with two of them. Each stays herself: her own card, memory and clothes. They answer when named; otherwise the one you spoke to last, and after two replies in a row it is the other one’s turn.</p>
+  const roomsBlock = () => `<h3>Rooms</h3><p class="hint">One chat with two of them. Each stays herself: her own card, memory and clothes. They answer when named; otherwise the one you spoke to last, and after two replies in a row it is the other one’s turn. How often the second one joins is set in the chat, above the input.</p>
     <div class="slots">${rooms.map(r => `<div class="slot${r.id === active ? ' on' : ''}"><div class="sface" data-sw="${r.id}" role="button">${Rooms.membersOf(r, cards).map(c => face(c) ? `<img src="${face(c)}" alt="" style="width:50%;height:50%">` : esc(c.name[0])).join('')}</div><b>${esc(r.name)}</b><span class="hint">${r.id === active ? 'with you now' : esc(Rooms.membersOf(r, cards).map(c => c.name).join(' + '))}</span><div class="sact"><button data-rmr="${r.id}" title="Delete the room">🗑</button></div></div>`).join('')}</div>
     ${cards.length > 1 ? `<label class="f">New room: tick two</label><div>${cards.map(c => `<label style="margin-right:12px"><input type="checkbox" class="rm-pick" value="${c.id}"> ${esc(c.name)}</label>`).join('')}</div><div class="btns"><button id="rm-new">Make the room</button></div>` : ''}`;
   async function deleteCard(id) {
@@ -522,7 +566,7 @@
   });
   $('hname').onclick = $('bwho').onclick = () => cardsSheet(); $('hname').style.cursor = 'pointer'; $('bmem').onclick = () => { syncLook(); memSheet(); }; $('bset').onclick = settingsSheet; $('bchar').onclick = () => { syncLook(); characterSheet(); }; $('send').onclick = sendText;
   $('txt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !/Mobi|Android/i.test(navigator.userAgent)) { e.preventDefault(); sendText(); } });
-  $('txt').addEventListener('input', e => { e.target.style.height = '42px'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; });
+  $('txt').addEventListener('input', e => { if (talking && !talking.stop && e.target.value.trim()) { talking.stop = true; renderRoom(); } e.target.style.height = '42px'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; });
   window.GenieUI = { saveChat, $, esc, ls, get st() { return st; }, set st(v) { st = v; }, card: lookCard, talker: card, members, focus, nameOf, faceOf: face, chatId: () => active, isRoom: () => !!room(), cards: () => cards, saveCards, saveSettings, sheet, closeSheet, say, getKey, note, renderAll, settingsSheet,
     get msgs() { return msgs; }, addMsg: m => { msgs.push(m); saveChat(); renderLog(true); }, sendUser, saveMem, sendBook: m => { if (busy) return; msgs.push(m); saveChat(); run('send'); }, busy: () => !!busy, getTok, renderLog, switchCard, cardsSheet, wearKey: c => 'genie.wear.' + (c ? c.id : lookId()), mem: () => mem };
   window.__genie = { get msgs() { return msgs; }, get st() { return st; } };

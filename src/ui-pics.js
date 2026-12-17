@@ -188,6 +188,14 @@
       Core.addSpend(ls, r.cost, 'other'); const tg = Pictures.parseClothesCheck(r.text); if (tg) U.onWear({ wear: tg.wear || null, off: tg.off, on: tg.on }, c);
     } catch (e) { /* quiet: it is only a safety net */ }
   };
+  // in a room one may undress the other without a tag: one call reads the changes of all of them
+  U.checkRoomClothes = async (text, speaker, list) => {
+    const s = U.st; if (s.provider === 'openrouter' && !Core.canSpend(ls, s)) return;
+    try {
+      const r = await U.llm().complete(Pictures.roomClothesAsk(list.map(c => ({ name: c.name, pieces: pieces(c) })), speaker.name, text), { maxTokens: 260, temperature: 0 });
+      Core.addSpend(ls, r.cost, 'other'); const got = Pictures.parseRoomClothes(r.text, list.map(c => c.name)); for (const c of list) if (got[c.name]) await U.onWear(got[c.name], c);
+    } catch (e) { /* quiet: it is only a safety net */ }
+  };
   U.setPieces = (arr, c) => finishWear(arr, c);
   let changed = null;   // whose clothes the «Draw her in this» note is about
   function wearChanged(c) {

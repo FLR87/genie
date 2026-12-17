@@ -1114,6 +1114,32 @@ test('chat log: who, when, model; no thoughts, keys or addresses; last N', () =>
   assert(/a\/b/.test(t) && /ruta:\n"Ну\."/.test(t) && /Він:\nагов/.test(t) && /2 of 3/.test(t) && !/перше|secret|192\.168/.test(t)); assert(/перше/.test(L.text(Object.assign({}, o, { last: 0 }))));
   assert(/^genie-log-Marisol-Ruta-[\d-]+\.txt$/.test(L.fileName('Marisol & Ruta')));
 });
+test('rooms A2: how many answer (saver 1, balanced about 1.4, lively 2-3), let them talk, hints', () => {
+  const mar = mkMar(), ruta = mkRuta(), cards = [mar, ruta], room = R.newRoom('M & R', [mar.id, ruta.id]); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const avg = (spend, text, reply) => { room.spend = spend; let n = 0, max = 0; for (let i = 0; i < 3000; i++) { const spoke = [mar.id]; for (let j; (j = R.joins(room, spoke, reply || 'Ну.', text, cards, rnd));) { assert(j.id !== spoke[spoke.length - 1]); spoke.push(j.id); } n += spoke.length; max = Math.max(max, spoke.length); } return [n / 3000, max]; };
+  assert.deepStrictEqual(avg('saver', 'ага'), [1, 1]);
+  const b = avg('balanced', 'ага'); assert(b[0] > 1.35 && b[0] < 1.45 && b[1] === 2, String(b)); assert(avg('balanced', 'Марісоль?')[0] < 1.25 && avg('balanced', 'ага', 'Руто, скажи йому.')[0] > 1.7);
+  const l = avg('lively', 'ага'); assert(l[0] > 2.25 && l[0] < 2.45 && l[1] === 3, String(l)); room.muted = [ruta.id]; assert.strictEqual(avg('lively', 'ага')[0], 1); room.muted = [];
+  const last = Object.assign(C.newMsg('assistant', 'x'), { who: mar.id }); assert.deepStrictEqual(R.talkOrder(room, [last]), [ruta.id, mar.id, ruta.id, mar.id]);
+  const g = R.forGenerate(room, ruta.id, cards, 'Він', null, 'talk', true); assert(/only listens now/.test(g.tail) && /Bring it to a point/.test(g.tail) && /always «you»/.test(g.tail)); assert(!/only listens/.test(R.forGenerate(room, ruta.id, cards, 'Він').tail));
+  const m = C.buildMessages(ruta, st(), [C.newMsg('user', 'ага')], { roomTail: g.tail }), end = m[m.length - 1].content; assert(end.indexOf('Shape of this reply') > end.indexOf('only listens now'));
+});
+test('rooms: undressing the other one is written to the other one', () => {
+  const P = require('../src/pictures.js'), mar = mkMar(), ruta = mkRuta(), cards = [mar, ruta], room = R.newRoom('M & R', [mar.id, ruta.id]);
+  const a = R.acts('"Не поспішаю."\n[off Марісоль: wrap top]\n[on Ruta: red scarf]\n[off Він: shirt]', room, ruta.id, cards);
+  assert.deepStrictEqual(a.list, [{ id: mar.id, off: ['wrap top'], on: [] }]); assert(/\[on: red scarf\]/.test(a.text) && !/Він|wrap/.test(a.text));
+  const q = P.roomClothesAsk([{ name: 'Marisol', pieces: ['wrap top'] }, { name: 'Ruta', pieces: [] }], 'Ruta', 'x'); assert(/Marisol wears exactly: "wrap top"/.test(q[0].content) && /written by Ruta/.test(q[0].content));
+  assert.deepStrictEqual(P.parseRoomClothes('{"Marisol":{"off":["wrap top"],"on":[]},"Ruta":{"off":[],"on":[]}}', ['Marisol', 'Ruta']), { Marisol: { off: ['wrap top'], on: [], wear: '' } });
+});
+test('shape: idle business is thinned, worn-out things and demands are named', () => {
+  const S = require('../src/shape.js');
+  assert.strictEqual(S.trim('"Ні." *Стукаю пальцем по столу один раз.* "Бо так." *Кладу туза на ребро.*'), '"Ні." "Бо так." *Кладу туза на ребро.*');
+  assert.strictEqual(S.trim('*Стукаю пальцем по столу.* "Ні."'), '*Стукаю пальцем по столу.* "Ні."'); assert.strictEqual(S.trim('*Беру карту.* "Ні." *Знімаю чоботи.*'), '*Беру карту.* "Ні." *Знімаю чоботи.*');
+  assert.strictEqual(S.trim('*Беру карту.* "Ні." *Киваю.*'), '*Беру карту.* "Ні."');
+  const l = ['Скажи одне речення. Фішки на столі.', 'Твоя черга. Кидаю фішки.', 'Рахую фішку.', 'Падають фішки.', 'Забираю фішки. Чекаю від тебе слова.', 'Ну.'];
+  const o = S.stuck(l, 'ага', ['Ruta']); assert(/pressed for words/.test(o[0]) && /«фішки»/.test(o[1]), JSON.stringify(o)); assert(!S.stuck(l, 'де мої фішки?', []).some(x => /фішк/.test(x)));
+  assert.deepStrictEqual(S.stuck(['Ну привіт.', 'Сідай.'], '', []), []);
+});
 test('rooms: the quiet one gets her turn, «the other one», girls by any name', () => {
   const mar = mkMar(), ruta = mkRuta(), cards = [mar, ruta], room = R.newRoom('M & R', [mar.id, ruta.id]);
   const order = [], ms = [];
@@ -1122,11 +1148,13 @@ test('rooms: the quiet one gets her turn, «the other one», girls by any name',
   const h = [C.newMsg('user', 'a'), Object.assign(C.newMsg('assistant', 'x'), { who: mar.id })], say = t => R.speakers(room, h.concat(C.newMsg('user', t)), t, cards);
   for (const t of ['а чому інша мовчить?', 'а чому ынша мовчить', 'а друга що скаже?', 'чого мовчиш?', 'а ти?', 'а інша?']) assert.deepStrictEqual(say(t), [ruta.id], t);
   for (const t of ['це інша справа', 'я зустрів друга', 'їв борщ, а ти?', 'а друга година вже', 'ну']) assert.deepStrictEqual(say(t), [mar.id], t);
-  for (const t of ['привіт дівчатка', 'привіт дівки', 'дівчата!']) assert.deepStrictEqual(say(t), [mar.id, ruta.id], t);
+  for (const t of ['привіт дівчатка', 'привіт дівки', 'дівчата!', 'танцюйте', 'посперечайтесь одна з одною плз', 'тепер і мене роздягніть']) assert.deepStrictEqual(say(t), [ruta.id, mar.id], t);   // the one who spoke last goes second
+  for (const t of ['Марі, танцюйте', 'ще мить', 'вона спить', 'це мідь']) assert.deepStrictEqual(say(t), [mar.id], t);
+  room.muted = [ruta.id]; assert.deepStrictEqual(say('дівчата!'), [mar.id]); assert.deepStrictEqual(say('Руто?'), [mar.id]); room.muted = [];
 });
 test('rooms: data, speakers (saver), her own view of the room', () => {
   const mar = mkMar(), ruta = mkRuta(), cards = [mar, ruta], room = R.newRoom('M & R', [mar.id, ruta.id]);
-  assert(R.isRoom(room.id) && room.spend === 'saver' && R.newRoom('x', [mar.id]) === null && R.newRoom('x', [mar.id, mar.id]) === null);
+  assert(R.isRoom(room.id) && room.spend === 'balanced' && R.newRoom('x', [mar.id]) === null && R.newRoom('x', [mar.id, mar.id]) === null);
   const u1 = C.newMsg('user', 'Привіт, Руто, як ти?');
   assert.deepStrictEqual(R.speakers(room, [u1], 'Привіт, Руто, як ти?', cards), [ruta.id]);
   assert.deepStrictEqual(R.speakers(room, [u1], 'Руто і Марісоль, ви тут?'.replace('Марісоль', mar.name), cards), [ruta.id, mar.id]);

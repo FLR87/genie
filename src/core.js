@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.19.5';
+const BUILD = '0.20.0';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -314,6 +314,8 @@ function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
   if (st.mode !== 'story' && lu && !lu.calm && !closeScene(st, msgs)) {
     const said = (msgs || []).filter(m => !m.pending), last = said[said.length - 1];
     // in a room the line before hers counts too (`who` on a user line = another character), so two do not answer in one mould
+    const hers = said.filter(m => (m.role === 'assistant' || m.who) && !m.pic).slice(-8), him = said.filter(m => m.role === 'user' && !m.who).slice(-1)[0];
+    lines.push(...ReplyShape.stuck(hers.map(m => (m.role === 'assistant' ? textOf(m) : textOf(m).replace(/^[^:\n]{1,40}: /, ''))), him ? textOf(him) : '', [c.name, st.userName]));
     if (last && last.role === 'assistant') lines.push(ReplyShape.GOON);
     else lines.push(ReplyShape.line(said.filter(m => m.role === 'assistant' || m.who).slice(-2).map(m => (m.role === 'assistant' ? textOf(m) : textOf(m).replace(/^[^:\n]{1,40}: /, ''))), hash32('shape:' + c.id + (lu.id || textOf(lu)))));
   }
@@ -335,7 +337,8 @@ function buildMessages(c, st, history, opt = {}) {
   if (!from && h.length && h[0].role === 'assistant') h.unshift({ role: 'user', content: FIRST_LINE });   // her greeting stays in her mind
   while (h.length && h[0].role === 'assistant') h.shift();
   if (!h.length || h[h.length - 1].role === 'assistant') h.push({ role: 'user', content: opt.userLine || GOON_LINE });
-  const tail = tailText(c, st, history, opt.now, opt.memText, opt.wear, opt.wardrobe, opt.mood, opt.impulse) + (opt.roomTail ? '\n' + opt.roomTail : '');
+  let tail = tailText(c, st, history, opt.now, opt.memText, opt.wear, opt.wardrobe, opt.mood, opt.impulse);
+  if (opt.roomTail) { const i = tail.lastIndexOf('\nShape of this reply'), at = i < 0 ? tail.length : i; tail = tail.slice(0, at) + '\n' + opt.roomTail + tail.slice(at); }   // the shape stays the last thing she reads
   const last = h[h.length - 1];
   h[h.length - 1] = { role: 'user', content: last.content + '\n\n[Note for you, not part of his message:\n' + tail + ']' };
   return [{ role: 'system', content: opening(c, st.userName) }].concat(h);
@@ -638,7 +641,9 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   const shaped = t => (st.mode === 'story' ? t : ReplyShape.trim(t, shapeOpt));
   const opt = { stop: room && room.stop, maxTokens: (LENGTHS[st.length] || LENGTHS.auto).tokens + (st.mode === 'story' ? 0 : INNER_ROOM), onToken: st.stream === false || !onToken ? null : (d, full) => onToken(d, ReplyShape.trim(full, { keepStart: shapeOpt.keepStart || st.mode === 'story', keepEnd: true })), signal, model: st.adult && st.sceneModel && st.provider === 'openrouter' ? st.sceneModel : undefined };
   const res = await llm.complete(messages, opt);
-  const pw = parseTags(parseReply(room && room.guard ? room.guard(res.text) : res.text, card.name));
+  const acts = room && room.acts ? room.acts(res.text) : { text: res.text, list: [] };   // [off Ruta: …]: what she did to the other one's clothes
+  const fine = v => checkText(v).ok && !MINOR_EN.test(v) && !MINOR_CYR.test(v), toOthers = acts.list.map(a => ({ id: a.id, off: a.off.filter(fine), on: a.on.filter(fine) })).filter(a => a.off.length || a.on.length);
+  const pw = parseTags(parseReply(room && room.guard ? room.guard(acts.text) : acts.text, card.name));
   let text = pw.text;
   const cut = res.finish === 'length';
   if (cut && text) text = trimCut(text);
@@ -649,7 +654,7 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   if (want === 'Ukrainian' && !res.aborted && !cut && russianLeak(text) && !signal?.aborted) {
     try { const f = await cleanUkrainian(llm, text, signal, isBold(card)); extra = f.cost; if (f.text) { text = f.text; fixed = true; } } catch (e) { /* keep the original */ }
   }
-  return { text, fixed, inner: pw.inner, wear: pw.wear, selfie: pw.selfie, show: pw.show, off: pw.off, on: pw.on, cost: (res.cost || 0) + extra, cut, aborted: !!res.aborted, repeated: repeatsOpening(text, hist) };
+  return { text, fixed, inner: pw.inner, wear: pw.wear, selfie: pw.selfie, show: pw.show, off: pw.off, on: pw.on, toOthers, cost: (res.cost || 0) + extra, cut, aborted: !!res.aborted, repeated: repeatsOpening(text, hist) };
 }
 
 // ---------- spend counter (a store = localStorage-like { getItem, setItem }) ----------
