@@ -27,12 +27,20 @@ const Rooms = (function () {
   // her own view of the room: her lines are `assistant`, everybody else's are `user` with the name in front
   function view(msgs, room, meId, cards, userName) {
     const name = id => (cards.find(c => c.id === id) || {}).name || 'Someone';
+    let calm = false;   // «he is unwell» must reach the second one to answer too, not only the first
     return msgs.filter(m => !m.pending).map(m => {
-      if (m.role === 'user') return m;
+      if (m.role === 'user') { calm = !!m.calm; return m; }
       const t = _C.textOf(m);
       if (whoOf(m, room) === meId) return m;
-      return Object.assign({}, m, { role: 'user', versions: [name(whoOf(m, room)) + ': ' + t], v: 0, inner: undefined });
+      return Object.assign({}, m, { role: 'user', versions: [name(whoOf(m, room)) + ': ' + t], v: 0, inner: undefined, calm: calm || undefined });
     });
+  }
+
+  // her own manner from her card, said again before every reply in a room, so that two voices do not melt into one
+  function voice(c) {
+    const s = (String((c && c.directive) || '').replace(/\*/g, '').match(/[^.!?]+[.!?]+/g) || []).map(x => x.trim()).filter(x => !/asterisk|in quotes|sentences|length/i.test(x));
+    let out = ''; for (const x of s) { if ((out + ' ' + x).length > 240) break; out += (out ? ' ' : '') + x; }
+    return out || String((c && c.tag) || '');
   }
 
   // a name written in Latin also matches its Cyrillic spelling and its endings («Ruta» = «Руто», «Руті»; «Marisol» = «Марісоль»)
@@ -75,8 +83,10 @@ const Rooms = (function () {
     const names = others.map(c => c.name);
     const who = `You are in a room with ${u} and ${names.join(' and ')}${room.place ? ' (' + room.place + ')' : ''}. Their lines come to you as «Name: …».`;
     const wear = others.map(c => { const w = wearOf && wearOf(c.id); return w ? `${c.name} wears: ${String(w).slice(0, 200)}.` : ''; }).filter(Boolean).join(' ');
-    const rule = `Write only as ${me.name}. Never write lines, actions or thoughts for ${names.concat(u).join(' or ')}. You may speak to ${names.join(' or ')}, not only to ${u}.`;
-    return [who, wear, rule].filter(Boolean).join('\n');
+    const rule = `Write only as ${me.name}. Never write lines, actions or thoughts for ${names.concat(u).join(' or ')}. You may speak to ${names.join(' or ')}, not only to ${u}, and you may disagree with her.`;
+    const theirs = names.join(' and '), v = voice(me);
+    const self = `Stay ${me.name}, unlike ${theirs}. ${v ? 'Your manner: ' + v + ' ' : ''}Never take over the words, foreign words, jokes, gestures or rhythm of ${theirs}, even if your own earlier lines did. Do not describe what ${theirs} does, feels or how ${names.length > 1 ? 'they react' : 'she reacts'}: leave it to her.`;
+    return [who, wear, rule, self].filter(Boolean).join('\n');
   }
 
   // stop sequences (the API takes at most 4) and the cut for a reply that starts writing for another
@@ -95,6 +105,6 @@ const Rooms = (function () {
     return { tail: tail(room, meId, cards, userName, wearOf), stop: stopFor(room, meId, cards, userName), guard: t => cutOthers(t, names), names };
   }
 
-  return { SPEND, MAX_MEMBERS, MAX_IN_ROW, isRoom, newRoom, cleanRoom, roomOf, membersOf, whoOf, view, named, addressesAll, speakers, tail, stopFor, cutOthers, forGenerate };
+  return { SPEND, MAX_MEMBERS, MAX_IN_ROW, isRoom, voice, newRoom, cleanRoom, roomOf, membersOf, whoOf, view, named, addressesAll, speakers, tail, stopFor, cutOthers, forGenerate };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Rooms;

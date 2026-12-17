@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.19.2';
+const BUILD = '0.19.3';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -311,7 +311,12 @@ function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
   if (over.length) lines.push('You have used these phrases too much lately, avoid them: ' + over.map(x => `"${x}"`).join(', '));
   const lu = lastOf(msgs || [], 'user');
   if (st.mode !== 'story' && !(lu && lu.calm) && questionStreak(msgs || [])) lines.push('Your last replies all ended with a question: end this one with a statement: your last real point, and no soothing line after it.');
-  if (st.mode !== 'story' && lu && !lu.calm && !closeScene(st, msgs)) lines.push(ReplyShape.line((msgs || []).filter(m => m.role === 'assistant' && !m.pending).slice(-2).map(textOf), hash32('shape:' + c.id + (lu.id || textOf(lu)))));
+  if (st.mode !== 'story' && lu && !lu.calm && !closeScene(st, msgs)) {
+    const said = (msgs || []).filter(m => !m.pending), last = said[said.length - 1];
+    // in a room the line before hers counts too (`who` on a user line = another character), so two do not answer in one mould
+    if (last && last.role === 'assistant') lines.push(ReplyShape.GOON);
+    else lines.push(ReplyShape.line(said.filter(m => m.role === 'assistant' || m.who).slice(-2).map(m => (m.role === 'assistant' ? textOf(m) : textOf(m).replace(/^[^:\n]{1,40}: /, ''))), hash32('shape:' + c.id + (lu.id || textOf(lu)))));
+  }
   return fill(lines.filter(Boolean).join('\n'), c, st.userName);
 }
 

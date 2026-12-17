@@ -1097,6 +1097,16 @@ test('shape: the next reply is asked for in another shape; calm, story: not; her
   h[2].calm = true; assert(!/Shape of this reply/.test(C.tailText(jin, st(), h)));
   assert(!/looks up from her book/.test(C.opening(jin, 'X')));
 });
+test('rooms: each stays herself; calm reaches both; shape looks at the other one too', () => {
+  const mar = mkMar(), ruta = mkRuta(), cards = [mar, ruta], room = R.newRoom('M & R', [mar.id, ruta.id]);
+  const a = R.tail(room, ruta.id, cards, 'Він'), b = R.tail(room, mar.id, cards, 'Він');
+  assert(/Stay Ruta, unlike Marisol\. Your manner: Dry, warm/.test(a) && /Stay Marisol, unlike Ruta\. Your manner: Alive, hot-blooded/.test(b) && !/Dry, warm/.test(b) && /foreign words/.test(a) && /Do not describe what Marisol does/.test(a));
+  assert(R.voice(ruta).length <= 240 && !/asterisk/i.test(R.voice(ruta)) && R.voice({ tag: 'x' }) === 'x');
+  const u = C.newMsg('user', 'мені зле'); u.calm = true; const l = Object.assign(C.newMsg('assistant', '*Сідаю.* "Паскудно."'), { who: mar.id });
+  const v = R.view([u, l], room, ruta.id, cards, 'Він'); assert(v[1].role === 'user' && v[1].calm && !l.calm); assert(!/Shape of this reply/.test(C.tailText(ruta, st(), v)));
+  for (let i = 0; i < 12; i++) { const u2 = C.newMsg('user', 'ну ' + i), t = C.tailText(ruta, st(), R.view([u2, l], room, ruta.id, cards, 'Він')); assert(/Shape of this reply/.test(t) && !/something your hands or body really do/.test(t)); }
+  assert(/You go on with your last reply/.test(C.tailText(ruta, st(), [C.newMsg('user', 'а'), C.newMsg('assistant', 'б')])));
+});
 test('rooms: the quiet one gets her turn, «the other one», girls by any name', () => {
   const mar = mkMar(), ruta = mkRuta(), cards = [mar, ruta], room = R.newRoom('M & R', [mar.id, ruta.id]);
   const order = [], ms = [];

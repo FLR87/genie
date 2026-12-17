@@ -64,6 +64,7 @@ const Shape = (function () {
     return list[Math.abs(seed) % list.length][1];
   }
   const line = (replies, seed) => `Shape of this reply: ${next(replies, seed)}. Never open with eyes, a look, a blink or a pause; never close by assuring him you are near or listening: just stop.`;
-  return { trim, isGaze, keepEnd, sig, next, line, SHAPES };
+  const GOON = 'You go on with your last reply: one short new step, in another rhythm than before (not gesture, speech, gesture, speech), then stop.';
+  return { GOON, trim, isGaze, keepEnd, sig, next, line, SHAPES };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Shape;

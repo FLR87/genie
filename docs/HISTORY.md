@@ -1,5 +1,10 @@
 # HISTORY — Genie (newest first)
 
+## 0.19.3 — in a room each one stays herself
+- Room tail: her own manner, taken from her card's response style (`Rooms.voice`), is said again before every reply; she does not take over the other's words, foreign words, jokes, gestures or rhythm, and does not describe what the other one does or feels.
+- The shape of a reply also avoids the shape of the other one's last line; ⏩ has its own line (one short new step, another rhythm).
+- `view`: the «he is unwell» mark of his message now reaches the second one to answer, not only the first.
+
 ## 0.19.2 — replies stop following one mould
 - The mould: a look or a blink, speech, a gesture, speech, «I am here, I hear you, I am not going anywhere». `src/shape.js` (no DOM): `Shape.trim` cuts a short opening beat that is only about eyes / a look / a pause, and last sentences that only assure him she is near. Kept when he asks «ти тут?», when he is unwell (`calm`), in Story, and when nothing else would be left.
 - The same cut is applied to her old replies in the prompt (the saved chat is not changed) and to the example messages of any card, so she does not learn the mould from them.
