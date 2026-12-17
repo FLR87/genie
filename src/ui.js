@@ -567,8 +567,7 @@
     if (t.closest && t.closest('[data-len]')) { const k = Object.keys(Core.LENGTHS); st.length = k[(k.indexOf(st.length) + 1) % k.length]; saveSettings(); return renderHead(); }
     if (t.closest && t.closest('[data-adult]')) return settingsSheet();
     if (t.closest && t.closest('#hface') && window.GenieUI && GenieUI.picView) return GenieUI.picView();
-    if (t.closest && t.closest('#hface')) { const c = card(); if (AVATARS[c.id]) { $('zoom').querySelector('img').src = AVATARS[c.id].ref; $('zoom').classList.add('on'); } return; }
-    if (t.closest && t.closest('#zoom')) $('zoom').classList.remove('on');
+    if (t.closest && t.closest('#hface')) { const c = card(); if (AVATARS[c.id]) { GenieUI.zoom(AVATARS[c.id].ref); } return; }
   });
   $('hname').onclick = $('bwho').onclick = () => cardsSheet(); $('hname').style.cursor = 'pointer'; $('bmem').onclick = () => { syncLook(); memSheet(); }; $('bset').onclick = settingsSheet; $('bchar').onclick = () => { syncLook(); characterSheet(); }; $('send').onclick = sendText;
   $('txt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !/Mobi|Android/i.test(navigator.userAgent)) { e.preventDefault(); sendText(); } });

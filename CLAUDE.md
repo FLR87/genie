@@ -33,6 +33,7 @@ Save usage by reading and running less, **never by checking less**.
 - `src/shape.js` — the shape of a reply: cuts stock openings and endings, asks for a different shape each time. No DOM.
 - `src/chatlog.js` — the open chat as plain text for the owner to send (never keys, memories, private thoughts). No DOM.
 - `src/ui.js` — chat, character editor, memory screen, settings, pictures UI.
+- `src/ui-zoom.js` — the full-screen picture viewer (`U.zoom(src)`, `data-big`).
 - `src/index.html` — page shell + CSS, placeholders `/*CORE*/`, `/*UI*/`, `/*AVATAR*/` filled by `build.js`.
 - `assets/<id>-ref.jpg` (full-length reference, the base for every later picture of her), `assets/<id>-face.jpg` (square portrait for the bubble and her slot), for every built-in character — inlined by `build.js` as `AVATARS[id] = { ref, face }`.
 - `build.js` — builds `site/` (Pages) and `dist/genie-v<x.y.z>.html` (one self-contained file); bumps `build-number.txt` (version `x.y.z.b`).

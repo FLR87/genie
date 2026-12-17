@@ -227,7 +227,7 @@
   function picView(msg) {
     const c = U.card(), look = lookNow(), src = (look && look.src) || refOf(c), w = wearNow(c) || c.appearance || '';
     U.sheet(`<div class="btns"><button id="x">← Back</button></div><h3>${esc(c.name)}</h3>
-      ${src ? `<img src="${src}" alt="" style="width:100%;border-radius:12px">` : '<p class="hint">No picture yet. Open «Faces and looks» to make her face.</p>'}
+      ${src ? `<img data-big src="${src}" alt="" style="width:100%;border-radius:12px">` : '<p class="hint">No picture yet. Open «Faces and looks» to make her face.</p>'}
       <label class="f">What she wears now ${wearNow(c) ? '(set by the chat)' : '(her usual clothes)'}</label><textarea id="pv-wear" rows="3">${esc(w)}</textarea>
       <p class="hint">${look && !Pictures.oldPose(look) ? 'This look is drawn; the same words cost nothing.' : 'Draw her in this: ' + (U.st.picProvider === 'openrouter' ? 'about $0.02.' : U.st.picProvider === 'off' || !U.st.picProvider ? 'pictures are off.' : 'free, on your PC.')}</p>
       <div class="msgline" id="say">${esc(msg || '')}</div>
@@ -260,7 +260,7 @@
       <div class="btns"><button class="pri" id="fc-make">Make 4 variants</button><button id="fc-cancel" hidden>Cancel</button></div>
       <p class="hint">${U.st.picProvider === 'openrouter' ? 'About $0.08 for four.' : U.st.picProvider === 'off' || !U.st.picProvider ? 'Pictures are off: pick a provider in Picture settings.' : 'Free, on your PC; each takes from seconds to minutes.'}</p>
       <div class="msgline" id="say">${esc(msg || '')}</div>
-      <div id="fc-var" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${variants.map(v => `<div><img src="${v.src}" alt="" style="width:100%;border-radius:10px"><button data-pick="${v.id}" style="width:100%;margin-top:4px">Use this face</button></div>`).join('')}</div>
+      <div id="fc-var" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${variants.map(v => `<div><img data-big src="${v.src}" alt="" style="width:100%;border-radius:10px"><button data-pick="${v.id}" style="width:100%;margin-top:4px">Use this face</button></div>`).join('')}</div>
       <h3>Archive (${faces().length}${b ? ' + built-in' : ''})</h3>
       <div style="display:flex;gap:8px;flex-wrap:wrap">${b ? `<div style="text-align:center"><img src="${b.face}" alt="" style="width:72px;height:72px;border-radius:12px;object-fit:cover"><br><button data-use="">Built-in</button></div>` : ''}${faces().map(f => `<div style="text-align:center"><img src="${f.thumb || f.src}" alt="" style="width:72px;height:72px;border-radius:12px;object-fit:cover"><br><button data-use="${f.id}">${c.faceId === f.id ? '✓ In use' : 'Use'}</button><button data-rm="${f.id}">🗑</button></div>`).join('')}</div>
       <div class="btns"><button id="fc-exp">Export faces</button><button id="fc-imp">Import faces</button></div><input type="file" id="fc-file" accept=".genie-pics,.json,application/json" hidden>
@@ -286,7 +286,7 @@
     for (let i = 0; i < Pictures.PIC.variants && !j.cancelled; i++) {
       say(`Drawing ${i + 1} of ${Pictures.PIC.variants}…`);
       try { const r = await draw(d.prompt, null, Math.floor(Math.random() * 1e9)); if (j.cancelled) break; const v = { id: uid(), card: c.id, kind: 'variant', src: r.src, t: Date.now() }; variants.push(v); pics.push(v); await put(v);
-        if ($('fc-var')) $('fc-var').innerHTML = variants.map(x => `<div><img src="${x.src}" alt="" style="width:100%;border-radius:10px"><button data-pick="${x.id}" style="width:100%;margin-top:4px">Use this face</button></div>`).join(''); }
+        if ($('fc-var')) $('fc-var').innerHTML = variants.map(x => `<div><img data-big src="${x.src}" alt="" style="width:100%;border-radius:10px"><button data-pick="${x.id}" style="width:100%;margin-top:4px">Use this face</button></div>`).join(''); }
       catch (e) { err = e.message; break; }
     } }, 'Four face variants', { key: 'faces' });
     if ($('fc-make')) { facesSheet(err || (!was || was.cancelled ? 'Cancelled.' : variants.length ? 'Pick one.' : '')); if (err) say(err, true); }

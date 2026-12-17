@@ -130,7 +130,7 @@
   }
 
   // ---------- screens ----------
-  const thumb = (src, extra) => src ? `<img loading="lazy" decoding="async" src="${src}" alt="" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;display:block;${extra || ''}">`
+  const thumb = (src, extra, big) => src ? `<img ${big ? 'data-big ' : ''}loading="lazy" decoding="async" src="${src}" alt="" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;display:block;${extra || ''}">`
     : `<div style="width:100%;aspect-ratio:2/3;border-radius:10px;border:1px dashed #6d5a8a;display:flex;align-items:center;justify-content:center;color:#8a7da8;font-size:12px;${extra || ''}">no picture</div>`;
   // in a room: whose wardrobe this is, one tap to switch
   const whoRow = () => U.members().length < 2 ? '' : `<div class="btns">${U.members().map(c => { const f = U.faceOf(c); return `<button data-whose="${esc(c.id)}" class="${c.id === U.card().id ? 'pri' : ''}" style="display:inline-flex;align-items:center;gap:8px">${f ? `<img src="${f}" alt="" style="width:32px;height:32px;border-radius:8px;object-fit:cover">` : ''}${esc(c.name)}</button>`; }).join('')}</div>`;
@@ -166,7 +166,7 @@
   function outfitView(w, o) {
     if (!o) { sel = null; return listView(w); }
     const l = lookOf(o), stale = l && o.drawn && o.drawn !== o.desc, ex = Pictures.explicitOk(st());
-    return head(true) + `<div style="max-width:260px;margin:0 auto">${thumb(l && l.src)}</div>${stale ? '<p class="hint">The description changed since this picture: draw her again.</p>' : ''}
+    return head(true) + `<div style="max-width:260px;margin:0 auto">${thumb(l && l.src, '', true)}</div>${stale ? '<p class="hint">The description changed since this picture: draw her again.</p>' : ''}
       <label class="f">Name</label><input id="o-name" value="${esc(o.name)}" ${o.reserved ? 'disabled' : ''}>
       <label class="f">What she wears (English: the picture model reads it)</label><textarea id="o-desc" rows="3" ${o.reserved ? 'disabled' : ''}>${esc(o.desc)}</textarea>${U.lang() && T(o.desc) !== o.desc ? `<p class="hint">${esc(T(o.desc))}</p>` : ''}
       <div class="btns"><button class="pri" data-oa="wear">Wear now</button><button data-oa="draw">${l ? 'Draw again' : 'Draw her in this'}</button></div>
@@ -176,7 +176,7 @@
   }
   function itemView(w, i) {
     if (!i) { selItem = null; return listView(w); }
-    return head(true) + (i.pic ? `<div style="max-width:200px;margin:0 auto"><img src="${i.pic}" alt="" style="width:100%;border-radius:10px"></div>` : '') +
+    return head(true) + (i.pic ? `<div style="max-width:200px;margin:0 auto"><img data-big src="${i.pic}" alt="" style="width:100%;border-radius:10px"></div>` : '') +
       `<label class="f">Name</label><input id="i-name" value="${esc(i.name)}">
       <label class="f">Category</label><select id="i-cat">${Pictures.CATS.map(c => `<option ${c === i.cat ? 'selected' : ''}>${c}</option>`).join('')}</select>
       <label class="f">Description</label><textarea id="i-desc" rows="3">${esc(i.desc)}</textarea>

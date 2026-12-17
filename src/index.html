@@ -53,7 +53,7 @@ label.c{display:flex;gap:8px;align-items:flex-start;margin:10px 0;font-size:14px
 .hint{font-size:12px;color:var(--dim);margin:3px 0}.msgline{min-height:18px;font-size:13px;margin:6px 0}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 #zoom{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;z-index:9;align-items:center;justify-content:center}
-#zoom.on{display:flex}#zoom img{max-width:94%;max-height:94%;border-radius:12px}
+#zoom{touch-action:none;overflow:hidden;user-select:none;-webkit-user-select:none}#zoom.on{display:flex}#zoom img{max-width:94%;max-height:94%;border-radius:12px;cursor:zoom-in}#zoom.in img{cursor:grab}#zoom button{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:1;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.6)}img[data-big]{cursor:zoom-in}
 input[type=range]{padding:0}
 details{margin:8px 0}summary{cursor:pointer;color:var(--dim);font-size:13px}
 .slots{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;margin:10px 0}.slot{display:flex;flex-direction:column;gap:2px;min-width:0}.slot .hint{margin:0;min-height:2.6em}
@@ -73,7 +73,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--dim);font-size:13px}
   <div id="inp"><button class="ic" id="bcam" title="Photo of the moment">📷</button><button class="ic" id="bshow" title="Show her a picture">📎</button><textarea id="txt" rows="1" placeholder="Write to her…"></textarea><button class="pri" id="send">Send</button></div>
 </div>
 <div id="sheet"><div id="sheetbox"></div></div>
-<div id="zoom"><img alt=""></div>
+<div id="zoom"><img alt=""><button aria-label="Close">✕</button></div>
 <script>
 /*AVATAR*/
 </script>

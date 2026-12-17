@@ -1,5 +1,9 @@
 # HISTORY — Genie (newest first)
 
+## 0.21.2 — the picture viewer zooms
+- `src/ui-zoom.js`: a picture over the whole screen can be enlarged: click or tap (2.5× at that spot, again = back), wheel, two fingers, drag to move; ✕, Esc or the dark edge close it. Before, it only opened fitted and any tap closed it.
+- It also opens from the wardrobe (an outfit, a garment), her look card and the face variants, where a tap on the picture did nothing.
+
 ## 0.21.1 — ears and tail in pictures
 - Pictures made from the reference kept «face, hair, skin» and dropped Mia's ears and tail as ornaments. `Pictures.traitLine` names what is not human in her looks (animal or pointed ears, tail, horns, wings) as a part of her body in looks and photos; also for the owner's own characters. Not in extreme close-ups.
 - «sheer» in her default outfit was stopped by the clothes filter without 18+: now «thin». `migrateMia` fixes a saved card and what she wears, and lets go of the pictures drawn without ears (`lookV` 2).
