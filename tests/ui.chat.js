@@ -109,7 +109,7 @@ const assert = require('assert');
   assert((await p.locator('[data-pv="closer"]').count()) >= 1 && (await p.locator('[data-pv="again"]').count()) >= 1);
   await p.locator('[data-pv="angle"]').last().click(); await p.click('[data-an="0"]');
   await p.waitForFunction(() => document.querySelectorAll('.pimg').length === 5, null, { timeout: 8000 });
-  assert(/Seen from behind/.test(bodies[4].prompt));
+  assert(/from behind it/.test(bodies[4].prompt));
   await p.locator('[data-pv="again"]').last().click(); await p.waitForFunction(() => document.querySelectorAll('.pimg').length === 6, null, { timeout: 8000 });
   assert.strictEqual(bodies[5].prompt, bodies[4].prompt);
   // series of shots: one viewer, 3 frames drawn one after another, ‹ › and play

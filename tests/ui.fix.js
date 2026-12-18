@@ -37,7 +37,7 @@ const assert = require('assert'), fs = require('fs');
   };
   await open('pt'); await p.waitForTimeout(200); assert(/Fix a spot/.test(await bar()));
   await fix(0.6, 0.405, 'hand'); assert(/Done/.test(await bar()), await bar());
-  const g = sent[0]; assert.strictEqual(g.ks.inputs.denoise, 0.5); assert.strictEqual(g.lat.class_type, 'VAEEncode'); assert(!g.pos.inputs.image1 && !g.lora18 && !g.posm); assert.strictEqual(uploads, 1);
+  const g = sent[0]; assert.strictEqual(g.ks.inputs.denoise, 0.42); assert.strictEqual(g.lat.class_type, 'VAEEncode'); assert(!g.pos.inputs.image1 && !g.lora18 && !g.posm); assert.strictEqual(uploads, 1);
   const size = await p.evaluate(async () => { const i = new Image(); i.src = GenieUI.pics.get('pt').src; await i.decode(); return [i.width, i.height]; }); assert.deepStrictEqual(size, [1664, 2496]); assert.strictEqual(await get('prev'), src);
   await fix(0.51, 0.132, 'face'); assert(sent[1].pos.inputs.image1 && uploads === 3); assert(/as in the reference image/.test(sent[1].pos.inputs.prompt));
   if (outs.length !== 2) { await fix(0.27, 0.957, 'other', 'a white sneaker'); assert(/A white sneaker\./.test(sent[2].pos.inputs.prompt)); }
@@ -55,7 +55,7 @@ const assert = require('assert'), fs = require('fs');
   await p.click('#zoom > button'); const n2 = sent.length; let asked = '';
   await p.route('https://openrouter.ai/api/v1/chat/completions', r => { asked = r.request().postData(); r.fulfill({ json: { choices: [{ message: { content: JSON.stringify({ title: 'A drink', place: 'a bar', steps: [1, 2, 3].map(i => ({ desc: 'she pours a drink, step ' + i, wear: 'a grey dress' })) }) }, finish_reason: 'stop' }], usage: { cost: 0 } } }); });
   await p.click('#bcam'); await p.click('[data-shot=close]'); await p.click('#ph-go'); assert(/what to show/i.test(await p.textContent('#say'))); await p.fill('#ph-about', 'her ears'); await p.click('[data-sd="from behind"]'); assert.strictEqual(await p.inputValue('#ph-about'), 'her ears'); await p.screenshot({ path: '/tmp/genie-shot-close.png' });
-  await p.click('#ph-go'); await p.waitForFunction(() => GenieUI.msgs.some(m => m.pic), null, { timeout: 20000 }); assert.strictEqual(sent.length, n2 + 1); assert(/close-up of her ears, from behind/i.test(sent[n2].pos.inputs.prompt), sent[n2].pos.inputs.prompt);
+  await p.click('#ph-go'); await p.waitForFunction(() => GenieUI.msgs.some(m => m.pic), null, { timeout: 20000 }); assert.strictEqual(sent.length, n2 + 1); assert(/one thing: her ears, from behind/i.test(sent[n2].pos.inputs.prompt), sent[n2].pos.inputs.prompt);
   await p.evaluate(() => { GenieUI.st.provider = 'openrouter'; localStorage.setItem('genie.apikey', 'sk-test'); });
   await p.click('#bcam'); await p.click('[data-shot=series]'); await p.fill('#ph-about', 'she pours a drink'); await p.click('[data-fr="3"]'); await p.screenshot({ path: '/tmp/genie-shot-series.png' }); await p.click('#ph-go');
   await p.waitForFunction(() => GenieUI.msgs.some(m => m.series && m.series.length === 3 && !m.pending), null, { timeout: 40000 }); assert(/exactly 3/.test(asked)); assert.strictEqual(sent.length, n2 + 4);
