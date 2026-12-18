@@ -1259,3 +1259,10 @@ test('0.23.1: «this or that?», an untold story and «not X, but Y» are pointe
   for (const t of ['Гаразд, я перша.', 'Зараз розкажу. Тільки не смійся.', 'Let me tell you something.']) { assert(/promised/.test(h(t)), t); assert(!/promised/.test(h(t, 'Ну от і все.'))); }
   assert(!/promised/.test(h('Розкажи мені.'))); assert(/Worn-out pattern/.test(h('Це не сум, це просто дощ.', 'Не тому, що нудно, а тому, що тихо.')) && !/Worn-out pattern/.test(h('Не хочу.', 'Це не сум, це дощ.')));
 });
+test('0.23.2: «you decide» gives her the wheel: no questions back, a guess is allowed', () => {
+  const S = require('../src/shape.js');
+  for (const t of ['давай сама рулюй', 'Вгадуй', 'придумай щось, пофіг', 'на твій розсуд', 'сама вирішуй', 'не знаю', 'та пофіг', 'ну хз', 'як хочеш', 'you decide', 'surprise me']) assert(/given you the wheel/.test(S.wheel(['Привіт', t])), t);
+  for (const t of ['Привіт', 'мені пофіг на той футбол, а от хокей люблю', 'я не знаю, куди подів ключі від машини', 'вгадав трьох із п’яти']) assert(!S.wheel([t]), t);
+  assert(S.wheel(['рулюй сама', 'ага', 'гарно']) && !S.wheel(['рулюй сама', 'ні, стоп', 'ага']) && !S.wheel(['рулюй сама', 'ага', 'ага', 'ага', 'ага']) && !S.wheel(['не знаю', 'ага']));
+  const U = t => ({ id: 'u' + t, role: 'user', versions: [t], v: 0 }), m = C.tailText(jin, st({ mode: 'companion', length: 'auto' }), [U('рулюй сама')], Date.now(), '', '', '', ''); assert(/given you the wheel/.test(m) && /at most 180 words/.test(m));
+});

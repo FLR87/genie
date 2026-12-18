@@ -107,15 +107,25 @@ const Shape = (function () {
   const TOO_LONG = /(?:так|дуже|занадто|стільки|за)?\s*(?:багато|много)\s+(?:слів|букв|тексту|слов|текста)|(?:пиши|відповідай|кажи|говори|можна|давай|будь|отвечай)\s+(?:\p{L}+\s+)?(?:коротше|короче|стисліше)|менше (?:слів|тексту)|too many words|too long|(?:be|write|keep it) (?:brief|short\p{L}*)/iu;
   const LONGER = /(?:пиши|відповідай|розказуй|розповідай|кажи|давай|хочу|можна)\s+(?:\p{L}+\s+)?(?:довше|довші|детальніше|докладніше|більше)|write (?:longer|more)|more detail/iu;
   const ASKS = /(?:^|[^\p{L}])(?:розкажи|розповідай|розповіси|розкажеш|розкаж\p{L}*|поясни|опиши|обіцял\p{L}*|історі\p{L}*|казк\p{L}*|детальн\p{L}*|расскажи|объясни|опиши|tell me|explain|describe|story)(?!\p{L})/iu;
+  // «рулюй сама», «вгадай», «придумай щось», «пофіг»: he gives her the wheel. A clear phrase holds for his next messages too, a shrug («не знаю», «пофіг») only for this one
+  const WHEEL = /(?:^|[^\p{L}])(?:(?:рулюй|рули|керуй|веди|вирішуй|вирішиш|обирай|вибирай|думай|придумуй|придумай|вгадуй|вгадай|решай|выбирай|придумай|угадай)\s+(?:\p{L}+\s+)?(?:сама|самій|щось|що-небудь|шось|что-нибудь)|(?:сама|давай сама|тоді сама)\s+(?:\p{L}+\s+)?(?:рулюй|рули|керуй|веди|вирішуй|вирішиш|обирай|вибирай|думай|придумуй|придумай|вгадуй|вгадай|решай|выбирай|угадай)|рулюй|вгадуй|на твій (?:розсуд|вибір|смак)|як (?:сама )?(?:хочеш|знаєш|скажеш)|здивуй мене|бери кермо|you (?:decide|choose|lead|drive)|up to you|surprise me|your (?:call|choice)|just guess)(?!\p{L})/iu;
+  const SHRUG = /^[\s*"«(]*(?:(?:та|ну|хз|блін|мені|я|просто|чесно|й)[\s,]+)*(?:не знаю|хз|пофіг|байдуже|все одно|всеодно|однаково|без різниці|будь-що|шо завгодно|що завгодно|пофиг|всё равно|idk|whatever|anything)(?:[\s,]+\p{L}+){0,2}[\s.!?…)*"»]*$/iu;
+  const BACK = /(?:^|[^\p{L}])(?:ні|не треба|стоп|стій|досить|хочу|давай я|тепер я|no|stop|wait|нет|хватит)(?!\p{L})/iu;
+  function drives(his) {
+    const last = his[his.length - 1]; if (!last) return false; if (WHEEL.test(last) || SHRUG.test(last)) return true;
+    for (let i = his.length - 1; i >= Math.max(0, his.length - 4); i--) { if (WHEEL.test(his[i])) return true; if (BACK.test(his[i])) return false; }
+    return false;
+  }
+  const wheel = his => (drives(his) ? 'He has given you the wheel. Decide by yourself: pick the subject, the place, what happens next, and do it in this very reply, one concrete thing. What you do not know about him, guess out loud as your own cheeky guess; a wrong guess is half the fun and he will correct you. No question to him, no asking for permission or for more details, and never say that you cannot, or that you need to know first. His «no» still stops you at once.' : '');
   const count = t => (String(t || '').match(/[\p{L}\p{N}’']+/gu) || []).length;
   // his: his messages, oldest first; o.scene: roleplay; o.owed: she has a story to tell. '' = the usual «adapt» line
   function room(his, o) {
     const last = his[his.length - 1]; if (!last) return ''; o = o || {};
     let brief = false; for (const t of his) { if (LONGER.test(t)) brief = false; else if (TOO_LONG.test(t)) brief = true; }
-    const n = count(last), big = ASKS.test(last) || o.owed, max = big ? (brief ? 110 : 180) : n <= 12 ? (brief ? 50 : 70) : n <= 40 ? (brief ? 70 : 110) : (brief ? 110 : 180), cap = o.scene ? Math.round(max * 1.6) : max;
+    const n = count(last), big = ASKS.test(last) || o.owed || drives(his), max = big ? (brief ? 110 : 180) : n <= 12 ? (brief ? 50 : 70) : n <= 40 ? (brief ? 70 : 110) : (brief ? 110 : 180), cap = o.scene ? Math.round(max * 1.6) : max;
     return `Length: at most ${cap} words in all.` + (!big && n <= 12 ? ` He wrote ${n === 1 ? 'one word' : n + ' words'}; answer in kind: ${o.scene ? 'one beat of the scene' : 'one to three sentences and at most one action'}, one thought, then stop.` : ' Stop when the thought is said.') + (brief ? ' He has told you that you use too many words: remember it.' : '');
   }
   const GOON = 'You go on with your last reply: one short new step, in another rhythm than before (not gesture, speech, gesture, speech), then stop.';
-  return { GOON, habits, room, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
+  return { GOON, habits, wheel, room, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Shape;

@@ -1,5 +1,9 @@
 # HISTORY — Genie (newest first)
 
+## 0.23.2 — the wheel is hers when he gives it
+- Owner: «рулюй сама, вгадуй, придумай щось» got «I cannot, I need to know». `Shape.wheel` hears such phrases (they hold for his next three messages, a bare «не знаю» / «пофіг» for one) and the tail says: decide and do it now, guess out loud, ask nothing back. A «ні» / «стоп» ends it. The word limit is the larger one then.
+- The rule about his real life forbade inventing; it read as a ban on guessing. Now: guess aloud, never state it as fact.
+
 ## 0.23.1 — fewer words, no questionnaire
 From the owner's first long talk with Mia: jokes do not repeat, but he wrote 5 words and got 130–240, every second reply ended in «this or that?», and she promised a story twice without telling it.
 - Length «auto» said «long when a scene is unfolding», and the model took every talk for a scene. `lengthLine` now gives a number of words from his message (up to 12 words → 70; a request for a story → 180), less after «too many words» until he asks for more. Not in Story, close scenes, distress, or with Short / Detailed chosen.
