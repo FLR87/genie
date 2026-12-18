@@ -1,6 +1,6 @@
 # STATUS — Genie
 
-Build: **0.23.4** (Mia, the fourth built-in character; rooms are at stages A1 and A2 of `docs/GROUP.md`). The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
+Build: **0.23.5** (Mia, the fourth built-in character; rooms are at stages A1 and A2 of `docs/GROUP.md`). The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
 
 ## What exists (short map)
 - **Chat** (`src/core.js`, `src/ui.js`): four built-in characters (Jin, Marisol, Ruta, Mia) and the owner's own, in slots,, modes Talk / Companion / Roleplay / Story, 18+ switch (off by default), providers OpenRouter / local (KoboldCpp, LM Studio, Ollama) / test stub, streaming, spend counter and limit, export / import (no keys), PWA.
@@ -14,7 +14,8 @@ Build: **0.23.4** (Mia, the fourth built-in character; rooms are at stages A1 an
 - **Humour** (`BANTER` in `src/core.js`): how she jokes, with examples, in the cached opening; off when Playfulness is 0-3; after two replies ending in a question the tail asks for one without it.
 - **Relationship** (`docs/WILL.md` Part B): `mem.bond` (stage, note, ≤5 threads) updated in the same call as facts, one step per update, shown in the tail and on the 🧠 screen.
 - **Reply length** (`Shape.room`, 0.23.1): «auto» is a word limit counted from his message; «too many words» is remembered for the whole chat, and so is «write longer» (0.23.4: 120-260 words, also in a room). `Shape.habits` points out «this or that?» questions, a story promised and not told, and «not X, but Y».
-- **Reply shape** (`src/shape.js`): stock openings (a look, a blink) and endings («я тут, я поряд») are cut in code, also from the history she sees; the tail asks for another shape each time.
+- **Comic scuffle** in a room (`Shape.scuffle`, `fightLine` in rooms.js): «побийтеся» is played as a game, until «стоп».
+- **Reply shape** (`src/shape.js`): a sentence already said lately is cut (`Shape.unrepeat`); stock openings (a look, a blink) and endings («я тут, я поряд») are cut in code, also from the history she sees; the tail asks for another shape each time.
 - **On screen in a room**: a portrait tap or the switch in the wardrobe picks whose bubble, clothes and pictures are shown; hooks after a reply carry their own character.
 - **Log** (`src/chatlog.js`): the open chat as a text file or to the clipboard, from the 👥 page.
 - **Books** (`docs/BOOKS.md`, `src/books.js`, `src/ui-books.js`): 📚 page (txt / fb2, max 30), reading bar (Back / Next / Pause), passage cards, bookmark per character, prompt block holds only what is read (summary + impressions + last ≤3 passages), digest of other books, unsafe passages skipped; optional per-book translation of the card (→ Ukrainian / English, tap the header for the original). Books stay on the device (IndexedDB `genie-books`), never exported.
@@ -22,7 +23,7 @@ Build: **0.23.4** (Mia, the fourth built-in character; rooms are at stages A1 an
 - **Characters**: Jin, Marisol, Ruta, Mia (`src/character-*.js`, list `BUILTIN` in `src/characters.js`), slots page, optional `whims` (one a day on her mind), `greeting`, starter `outfits`, `tag`.
 - **Boldness** slider (7+; Marisol 9, Ruta 7, Mia 7): the bold rules line, freer swearing, «bold, physical, acts first», a Spanish exclamation allowed, impulses in the tail (Companion / Roleplay).
 - **Replies**: language follows the chat; Russian words in Ukrainian are rewritten.
-- Tests: `node tests/core.test.js` (163), `tests/ui.chat.js` (Playwright, 14 scenarios, mocks).
+- Tests: `node tests/core.test.js` (166), `tests/ui.chat.js` (Playwright, 14 scenarios, mocks).
 
 - **Intimate scenes** (`closeScene`): impulses are off, the tail tells her to stay in the moment.
 - **Default poses**: only `ARMS` / `stance` in `src/pictures.js`; looks carry `pv` (`POSE_V`), older ones are redrawn from the wardrobe.

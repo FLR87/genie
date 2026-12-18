@@ -1,5 +1,12 @@
 # HISTORY — Genie (newest first)
 
+## 0.23.5 — a cat fight is a game, no speech twice
+- Owner's log: longer messages work (0.23.4), but «побийтеся» got a lecture twice, the second time with the same sentences; a story was promised again and again and never told; both bargained for his stories.
+- `Shape.scuffle` (his last two messages, ended by «стоп») puts `fightLine` in the room tail: a comic game of two adult friends, each writes only her own moves, nobody is hurt. The hard bans are unchanged.
+- `Shape.unrepeat`: a sentence sharing seven words in a row with the last 14 replies of anybody in the chat is cut, with the sentences after it that come from the same old speech; never to a stub; not in Story, not when he asks to repeat.
+- `PROMISE` hears more forms, two promises in six replies count as owed; «tell me something» and «one try» count as pressing him. In a room they have known each other for a while.
+- Checked by tests and by replaying the log; not on a live model.
+
 ## 0.23.4 — «write longer» works, also in a room
 - Owner's log of a room: he asked for longer messages and got two sentences. The room tail said «1 to 4 sentences» whatever the length setting was, and `Shape.room` only knew «shorter». Now `Shape.wants` hears «longer» / «shorter» and the last one holds for the whole chat (also after old messages leave the window); `Core.wantsLong` (that or «Detailed») lifts the cap in `Rooms.tail` and `hint`.
 - In a room her *actions* are in the first person; a reply with her own name in an action goes through `cleanUkrainian` once (not for a card whose example is written by name).

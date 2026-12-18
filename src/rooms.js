@@ -114,6 +114,8 @@ const Rooms = (function () {
     if (kind === 'talk') return `${u} only listens now. Speak to ${n}, not to him: answer her last words, argue when you disagree, and move it on with something new, ${size('1 to 4 sentences')}. Ask him for nothing.` + (last ? ' Bring it to a point here, so that he can step in if he likes.' : '');
     return '';
   }
+  // he calls for a fight between them: a game of two grown friends, never real harm (the hard bans in core.js stay as they are)
+  const fightLine = names => `He calls for a comic scuffle between you and ${names.join(' and ')}: a game of adult friends who both enjoy it. Play it now, in your own manner: no refusal, no lecture, no moral, no other subject, no question to him. Make one or two concrete moves of your own (a wet towel, a cushion, a stolen card, a hold, tickling, a pile of napkins), answer her last move, brag, tease, keep the score, knock something over. Nobody gets hurt or humiliated, and what your move does to her is hers to tell.`;
   // what she did to the other one's clothes: [off Ruta: …] / [on Ruta: …]; her own name in it = a plain tag, his name = nothing
   function acts(text, room, meId, cards) {
     const list = [], me = cards.find(c => c.id === meId);
@@ -140,7 +142,7 @@ const Rooms = (function () {
     const theirs = names.join(' and '), v = voice(me);
     const self = `Stay ${me.name}, unlike ${theirs}. ${v ? 'Your manner: ' + v + ' ' : ''}Never take over the words, foreign words, jokes, gestures or rhythm of ${theirs}, even if your own earlier lines did. Do not describe what ${theirs} does, feels or how ${names.length > 1 ? 'they react' : 'she reacts'}: leave it to her.`;
     const own = thirdPerson(me) ? '' : 'Your own *actions* are in the first person («ставлю», «сідаю»), never with your name, even if your earlier lines did.';
-    const done = `What is already done here stays done, whoever did it: a cup on the table, a chair moved, an invitation to sit. Do not do it, offer it or say it again; ${u} has heard it. The place is the one the earlier lines settled; do not move it or claim it as yours if it is hers.`;
+    const done = `What is already done here stays done, whoever did it: a cup on the table, a chair moved, an invitation to sit. Do not do it, offer it or say it again; ${u} has heard it. The place is the one the earlier lines settled; do not move it or claim it as yours if it is hers. You have known ${names.join(' and ')} for a while; never say you meet today for the first time.`;
     return [who, wear, rule, you, own, done, self, touch].filter(Boolean).join('\n');
   }
 
@@ -155,10 +157,10 @@ const Rooms = (function () {
     return m ? t.slice(0, m.index).trimEnd() : t;
   }
   // everything the generator needs for her turn
-  function forGenerate(room, meId, cards, userName, wearOf, kind, last, long) {
+  function forGenerate(room, meId, cards, userName, wearOf, kind, last, long, fight) {
     const me = cards.find(c => c.id === meId), names = others(room, meId, cards, userName), h = hint(kind, membersOf(room, cards).filter(c => c.id !== meId).map(c => c.name), userName || 'He', last, long);
     const him = String(userName || '').trim().length > 2 ? nameRx(userName) : null;   // «дивлюся на Ефелара» in an action: he is «you» there
-    return { about: t => !!him && inActions(t, him), selfName: t => !!me && !thirdPerson(me) && inActions(t, nameRx(me.name)), acts: t => acts(t, room, meId, cards), tail: tail(room, meId, cards, userName, wearOf, long) + (h ? '\n' + h : ''), stop: stopFor(room, meId, cards, userName), guard: t => cutOthers(t, names), names };
+    return { about: t => !!him && inActions(t, him), selfName: t => !!me && !thirdPerson(me) && inActions(t, nameRx(me.name)), acts: t => acts(t, room, meId, cards), tail: tail(room, meId, cards, userName, wearOf, long) + (h ? '\n' + h : '') + (fight ? '\n' + fightLine(membersOf(room, cards).filter(c => c.id !== meId).map(c => c.name)) : ''), stop: stopFor(room, meId, cards, userName), guard: t => cutOthers(t, names), names };
   }
 
   return { SPEND, MAX_MEMBERS, MAX_IN_ROW, isRoom, voice, newRoom, cleanRoom, roomOf, membersOf, whoOf, view, named, addressesAll, speakers, joins, talkOrder, TALK, acts, awake, silent, tail, stopFor, cutOthers, forGenerate };

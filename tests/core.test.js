@@ -1294,3 +1294,21 @@ test('0.23.4: «write longer» holds after his message has left the window', asy
   let sent = ''; const llm = { complete: async m => { sent = m[m.length - 1].content; return { text: 'Добре.', cost: 0 }; } }, last = C.newMsg('user', 'ага');
   await C.generate({ llm, card: jin, st: st({ mode: 'companion', length: 'auto' }), msgs: [C.newMsg('user', 'пишіть довше'), C.newMsg('assistant', 'Гаразд.'), last], prep: { history: [last] } }); assert(/LONGER/.test(sent));
 });
+// ---- 0.23.5: a playful scuffle is played, old sentences are cut, promised stories are owed (the examples are invented) ----
+test('0.23.5: he calls for a comic fight and gets one, until he says stop', () => {
+  const S = require('../src/shape.js'), R = require('../src/rooms.js'), mar = mkMar(), ruta = mkRuta(), cards = [mar, ruta], room = R.newRoom('M & R', [mar.id, ruta.id]);
+  for (const t of ['побийтесь трішки', 'бийтеся!', 'cat fight cat fight', 'хочу бійку', 'поборіться']) { assert(S.scuffle([t]), t); assert(S.scuffle([t, 'слабо']) && !S.scuffle([t, 'стоп']) && !S.scuffle([t, 'ага', 'ну']), t); }
+  for (const t of ['вибийте килим', 'привіт', 'не бийтеся', 'бій курантів']) assert(!S.scuffle([t]), t);
+  const a = R.forGenerate(room, mar.id, cards, 'Max', null, '', false, false, true).tail; assert(/comic scuffle/.test(a) && /Nobody gets hurt/.test(a)); assert(!/scuffle/.test(R.forGenerate(room, mar.id, cards, 'Max').tail));
+});
+test('0.23.5: a sentence already said is cut with the rest of the old speech, quotes stay whole', () => {
+  const S = require('../src/shape.js'), old = ['"Я десять років жила біля моря й щоранку слухала чайок. Спершу сміялася. Потім звикла."'];
+  const r = S.unrepeat('*Ставлю чайник.*\n\n"Я десять років жила біля моря й щоранку слухала чайок. Спершу сміялася. Потім звикла."\n\n"А сьогодні чайок нема, і мені їх бракує більше, ніж я думала."', old);
+  assert.strictEqual(r, '*Ставлю чайник.*\n\n"А сьогодні чайок нема, і мені їх бракує більше, ніж я думала."');
+  assert.strictEqual(S.unrepeat(old[0], old), old[0]); const n = '"Нове речення, якого ще ніхто тут не казав... зовсім." *Сміюся.*'; assert.strictEqual(S.unrepeat(n, old), n);
+});
+test('0.23.5: a story promised again and again is owed', () => {
+  const S = require('../src/shape.js'), h = (...l) => S.habits(l).join(' ');
+  assert(/You promised/.test(h('Я розповім тобі про козу.', 'Ні, спершу чай.', 'Потім розкажу про козу.', 'Ходімо.'))); assert(!/You promised/.test(h('Ходімо.', 'Розкажи про козу.')));
+  assert(/pressed for words/.test(S.stuck(['Розкажи мені щось.', 'Гарно.', 'Одна спроба.'], 'F', []).join(' ')));
+});

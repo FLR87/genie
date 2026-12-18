@@ -75,7 +75,7 @@ const Shape = (function () {
   // the same when he wants long messages: the short skeletons do not fit there
   const lineLong = 'Shape of this reply: several paragraphs, speech and actions mixed in another order than in the last replies. Never open with eyes, a look, a blink or a pause; never close by assuring him you are near or listening: just stop.';
   // what the talk is stuck on: demands for his words, and things named in almost every reply (lines: the last replies of everybody but him)
-  const DEMAND = /(?:^|[^\p{L}])(?:скажи|кажи|одне речення|речення від тебе|твоя черга|тепер ти|своїми словами|твоє слово|не мовчи|чекаю (?:від тебе|на тебе|твого|твоєї)|чекають від тебе|your turn|say it|say something|one sentence|your own words)(?!\p{L})/iu;
+  const DEMAND = /(?:^|[^\p{L}])(?:скажи|кажи|одне речення|речення від тебе|твоя черга|тепер ти|своїми словами|твоє слово|не мовчи|чекаю (?:від тебе|на тебе|твого|твоєї)|чекають від тебе|розкажи (?:мені|нам|щось)|одн[ау] спроб[ау]|що там у тебе|вирішуй сам|your turn|say it|say something|one sentence|your own words|tell me something)(?!\p{L})/iu;
   // «if you …, I will …» and threats to bite or leave: funny once
   const THREAT = /(?:^|[^\p{L}])(?:(?:по|за)?кусаю|вкушу|вкусити|зупинюсь|зупинюся)(?!\p{L})|якщо (?:ти|він|вона)(?!\p{L})[^.!?]{0,160}[—–,-]\s*(?:то\s+|і\s+)?я(?!\p{L})|if you [^.!?]{0,120}, I(?:'ll| will)/iu;
   const COMMON = new Set('тільк,зара,прос,можн,треб,знов,поті,тако,тепе,біль,сьог,спра,коли,нічо,щось,хтос,тебе,мене,тобі,собі,всьо,дуже,ніби,наче,навк,після,перш,друг,одна,один,одно,інша,інши,якщо,хоче,хочу,можу,може,скаж,кажу,каже,знаю,знаєш,знає,буду,буде,було,була,сказ,вона,вони,цьог,цього,того,тому,чому,поки,поруч,добр,гарн,ціли,весь,вечі,очей,очима,руки,рука,рукою,себе,свої,своє,тобою,мною,нами,обид,дивл,дивлюс,йому,його,неї,більше,менше,краще,через,перед,навіть,завжд,about,there,their,would,could,which,while,where,right,again,think,going,something'.split(',').map(w => w.slice(0, 4)));
@@ -96,12 +96,12 @@ const Shape = (function () {
   // «це не сором, це просто вечір», «не тому, що …, а тому, що …»
   const NOT_BUT = /(?:^|[^\p{L}])(?:не|not)\s[^.!?*"\n]{2,70}?(?:,|\s[—–-])\s*(?:а|це|it's|but)\s(?=\p{L})/giu;
   // «я розповім перша», «зараз розкажу»: said, and then the reply ends
-  const PROMISE = /(?:^|[^\p{L}])(?:(?:розповідаю|розказую|розповім|розкажу|рассказываю|расскажу)\s+(?:я\s+)?(?:перша|тобі|щось|одн\p{L}+|перв\p{L}+|тебе)|(?:зараз|тоді|тож|а я|сейчас)\s+(?:я\s+)?(?:розповім|розкажу|расскажу)|я\s+(?:почну\s+)?перша|I(?:'ll| will) (?:tell you|go first)|let me tell you)(?!\p{L})/iu;
+  const PROMISE = /(?:^|[^\p{L}])(?:я\s+(?:тобі\s+|вам\s+)?(?:зараз\s+|потім\s+)?(?:розповім|розкажу)|(?:розповім|розкажу)\s+(?:тобі|вам|про|чому|як)|(?:розповідаю|розказую|розповім|розкажу|рассказываю|расскажу)\s+(?:я\s+)?(?:перша|тобі|щось|одн\p{L}+|перв\p{L}+|тебе)|(?:зараз|тоді|тож|а я|сейчас)\s+(?:я\s+)?(?:розповім|розкажу|расскажу)|я\s+(?:почну\s+)?перша|I(?:'ll| will) (?:tell you|go first)|let me tell you)(?!\p{L})/iu;
   // lines: her own last replies, oldest first
   function habits(lines) {
     const out = [], last = lines[lines.length - 1] || '';
     if (lines.slice(-4).some(l => EITHER.test(l))) out.push('You gave him a choice between two answers lately («this or that?»). None in this reply: guess for yourself, say your guess, and go on from it.');
-    if (PROMISE.test(last)) out.push('In your last reply you promised to tell him something and did not. Unless his message is about something more important, tell it now: one concrete small story from your life with a beginning and an end. Never announce a story and stop.');
+    if (PROMISE.test(last) || lines.slice(-6).filter(l => PROMISE.test(l)).length >= 2) out.push('You promised lately to tell something and did not. If it is still untold and his message is not about something more important, tell it now: one concrete small story from your life with a beginning and an end. Never announce a story and stop, and ask nothing in exchange for it.');
     if (lines.slice(-3).reduce((n, l) => n + (l.match(NOT_BUT) || []).length, 0) >= 2) out.push('Worn-out pattern: «not X, but Y», «it is not X, it is Y». Do not use it in this reply; say Y and nothing else.');
     return out;
   }
@@ -136,7 +136,32 @@ const Shape = (function () {
     const n = count(last), big = ASKS.test(last) || o.owed || drives(his), max = big ? (brief ? 110 : 180) : n <= 12 ? (brief ? 50 : 70) : n <= 40 ? (brief ? 70 : 110) : (brief ? 110 : 180), cap = o.scene ? Math.round(max * 1.6) : max;
     return `Length: at most ${cap} words in all.` + (!big && n <= 12 ? ` He wrote ${n === 1 ? 'one word' : n + ' words'}; answer in kind: ${o.scene ? 'one beat of the scene' : 'one to three sentences and at most one action'}, one thought, then stop.` : ' Stop when the thought is said.') + (brief ? ' He has told you that you use too many words: remember it.' : '');
   }
+  // 0.23.5: «побийтеся», «cat fight»: he calls for a comic scuffle between the two of them (rooms); holds for his next message too, until «стоп»
+  const FIGHT = /(?:^|[^\p{L}])(?:(?:по)?бийте?с[ья]|(?:по)?бийтеся|(?:по)?боріться|поборіться|бійк\p{L}*|подеріться|поборюкайтес[ья]|подушк\p{L}* в бій|cat ?fights?|pillow fight|wrestle|fight each other)(?!\p{L})/iu;
+  const CALM = /(?:^|[^\p{L}])(?:стоп|стій|досить|годі|хватит|миріться|помиріться|не (?:треба|бийтес[ья]|бийтеся)|без бійк\p{L}*|stop|enough)(?!\p{L})/iu;
+  function scuffle(his) {
+    for (let i = his.length - 1; i >= Math.max(0, his.length - 2); i--) { if (CALM.test(his[i])) return false; if (FIGHT.test(his[i])) return true; }
+    return false;
+  }
+  // a sentence she or the other one has already said in the last replies (seven words in a row the same) is cut, with what follows from the same old speech
+  const wordsOf = t => (String(t || '').toLowerCase().match(/[\p{L}\p{N}’']+/gu) || []);
+  function unrepeat(text, lines) {
+    const N = 7, old = (lines || []).map(l => { const w = wordsOf(l), g = new Set(); for (let i = 0; i + N <= w.length; i++) g.add(w.slice(i, i + N).join(' ')); return { g, w: new Set(w) }; });
+    if (!old.some(o => o.g.size)) return text;
+    let hit = false;
+    const clean = body => {
+      let src = null;
+      return (body.match(/[^.!?…]+[.!?…]*\s*/gu) || [body]).filter(s => {
+        const w = wordsOf(s); if (!w.length) return true;
+        for (let i = 0; i + N <= w.length; i++) { const k = w.slice(i, i + N).join(' '), o = old.find(x => x.g.has(k)); if (o) { src = o; hit = true; return false; } }
+        if (src && w.filter(x => src.w.has(x)).length >= w.length * 0.8) return false;
+        src = null; return true;
+      }).join('').trim();
+    };
+    const out = String(text || '').split(/\n{2,}/).map(p => p.replace(/"([^"]+)"|\*([^*]+)\*/g, (m, q, a) => { const r = clean(q || a), c = m[0]; return r ? c + r + c : ''; }).replace(/[ \t]{2,}/g, ' ').trim()).filter(Boolean).join('\n\n');
+    return hit && out.length >= String(text).length * 0.35 ? out : text;   // never leaves a stub
+  }
   const GOON = 'You go on with your last reply: one short new step, in another rhythm than before (not gesture, speech, gesture, speech), then stop.';
-  return { GOON, habits, wheel, room, wants, lineLong, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
+  return { GOON, scuffle, unrepeat, habits, wheel, room, wants, lineLong, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Shape;

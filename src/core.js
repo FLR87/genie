@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.23.4';
+const BUILD = '0.23.5';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -327,7 +327,7 @@ function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
     // in a room the line before hers counts too (`who` on a user line = another character), so two do not answer in one mould
     const hers = said.filter(m => (m.role === 'assistant' || m.who) && !m.pic).slice(-8), him = said.filter(m => m.role === 'user' && !m.who).slice(-1)[0];
     lines.push(...ReplyShape.stuck(hers.map(m => (m.role === 'assistant' ? textOf(m) : textOf(m).replace(/^[^:\n]{1,40}: /, ''))), him ? textOf(him) : '', [c.name, st.userName]));
-    if (!close) lines.push(...ReplyShape.habits(said.filter(m => m.role === 'assistant' && !m.pic && !m.who).slice(-4).map(m => stripInner(textOf(m)))));
+    if (!close) lines.push(...ReplyShape.habits(said.filter(m => m.role === 'assistant' && !m.pic && !m.who).slice(-6).map(m => stripInner(textOf(m)))));
     const wheel = ReplyShape.wheel(said.filter(m => m.role === 'user' && !m.who).map(textOf)); if (wheel) lines.push(wheel);
     if (close) lines.push(PLACES); else if (last && last.role === 'assistant') lines.push(ReplyShape.GOON);
     else if (wantsLong(st, msgs)) lines.push(ReplyShape.lineLong);
@@ -666,6 +666,7 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   const cut = res.finish === 'length';
   if (cut && text) text = trimCut(text);
   text = shaped(text);
+  if (st.mode !== 'story' && mode !== 'goon' && !(lu && /повтор|ще раз|repeat|again/i.test(textOf(lu)))) text = ReplyShape.unrepeat(text, hist.filter(m => (m.role === 'assistant' || m.who) && !m.pic).slice(-14).map(m => stripInner(textOf(m))));
   if (!checkText(text).ok) return { text: blockedLine(), cost: res.cost || 0, blocked: true };
   let extra = 0, fixed = false;
   const want = REPLY_LANG[st.replyLang] || (st.replyLang === 'auto' || !st.replyLang ? userLang(hist) : '');

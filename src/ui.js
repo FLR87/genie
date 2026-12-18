@@ -188,7 +188,7 @@
     const extra = window.GenieUI && GenieUI.bookText ? await GenieUI.bookText() : '';   // the book she reads with him: only what is read so far
     const prep = Memory.prepare({ card: card(), st, mem, hist: history, ms: ms(), rememberNote, modelContext: m0 && m0.context, extra });
     const keep = mode === 'goon' ? prefix : ''; let failed = false;
-    const rg = rm ? Rooms.forGenerate(rm, who.id, cards, st.userName, id => ls.getItem('genie.wear.' + id) || (cards.find(c => c.id === id) || {}).appearance, kind, last, Core.wantsLong(st, msgs)) : undefined;
+    const rg = rm ? Rooms.forGenerate(rm, who.id, cards, st.userName, id => ls.getItem('genie.wear.' + id) || (cards.find(c => c.id === id) || {}).appearance, kind, last, Core.wantsLong(st, msgs), Shape.scuffle(msgs.filter(m => m.role === 'user' && !m.pic).map(Core.textOf))) : undefined;
     try {
       const r = await Core.generate({ llm: Core.makeLLM(st, { key: getKey(), token: getTok() }), card: card(), st, msgs: history, mode, signal: ctl.signal, prep, room: rg, wear: ls.getItem('genie.wear.' + cid()) || '', wardrobe: window.GenieUI && GenieUI.wardrobeLine ? GenieUI.wardrobeLine(who) : '',
         onToken: (d, full) => { if (rg) full = rg.guard(rg.acts(full).text); Core.editMsg(target, keep ? keep + ' ' + full : full); paintBusy(target); } });
