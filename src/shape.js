@@ -193,9 +193,12 @@ const Shape = (function () {
   // «мене можна викинути», «я нікому не потрібен»: said lightly or not, it is never passed over with a joke
   const WORTH = /(?:^|[^\p{L}])(?:мене (?:можна |треба |краще |варто )(?:викинути|списати|здати на смітник)|я (?:нікому не потрібен|нікому не потрібна|зайвий|зайва|нікчема|ніщо|тягар|непотріб)|я (?:тут|всюди|скрізь|їм|усім|всім) (?:зайвий|зайва|не потрібен|не потрібна)|(?:я )?нікому (?:я )?не потріб(?:ен|на)|i(?:'m| am) (?:worthless|useless|a burden)|nobody needs me)(?!\p{L})/iu;
   const worth = his => (his.slice(-2).some(t => WORTH.test(t)) ? 'He has said something bitter about his own worth. Do not joke about it, play on the words or pass it by. Stop what you are doing, tell him simply and warmly that you heard it and that it is not so to you, and ask gently whether he meant it. No trips, chores or new subjects in this reply.' : '');
+  // 0.23.10: «your turn, I have told mine»: stories traded like cards, and she has told nothing (lines: her own last replies)
+  const TRADE = /(?:^|[^\p{L}])(?:твоя черга|тепер ти|(?:розкажи|розкажеш|розказуй|розказуєш|розповідай|розповісти|розкажи мені) (?:мені )?(?:про )?сво[єюї]|я сво[єю]\p{L}* (?:вже|уже)|сво[єю] (?:\p{L}+ )?(?:вже|уже) (?:сказала|розповіла)|спершу ти|your turn|tell me yours)(?!\p{L})/iu;
+  const trade = lines => (lines.slice(-10).filter(l => TRADE.test(l)).length >= 2 ? 'You keep asking him for «his story» in exchange for yours and say that you have told yours. Nobody owes a story here. Drop it for good: no turns, no trade, no «now you». Enjoy what is happening now.' : '');
   // what weak models miss: the sense of his line, and where the two of them are
   const SENSE = 'First settle what his last message means after the lines above it and answer the meaning, not one word picked out of it: a «heap of things» that tires him is troubles, not rubbish; typos are typos. His «no» to advice is final. Place, clothes and things in hands stay as the last lines left them.';
   const GOON = 'You go on with your last reply: one short new step, in another rhythm than before (not gesture, speech, gesture, speech), then stop.';
-  return { GOON, closed, told, toldLately, worth, WORTH, SENSE, heart, HEART, lineHeart, scuffle, unrepeat, habits, wheel, room, wants, lineLong, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
+  return { GOON, trade, closed, told, toldLately, worth, WORTH, SENSE, heart, HEART, lineHeart, scuffle, unrepeat, habits, wheel, room, wants, lineLong, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Shape;

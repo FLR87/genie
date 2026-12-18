@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.23.9';
+const BUILD = '0.23.10';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -252,6 +252,8 @@ function wardrobeLine(w, st) {
 const SERIES_WORDS = /сері[яюї]|кадр|покроков|по кроках|крок за кроком|послідовн|series|step[- ]by[- ]step|sequence|several (?:shots|photos)/iu;
 // 0.16.0: impulses of a bold card (boldness 7+): in the tail only, never in the opening.
 // Deterministic from a hash of his message id (regenerate keeps the same impulse); never on two of his messages in a row.
+// only for a card that speaks of Spanish itself (Marisol): Mia said «Ay, no»
+const spanishOf = c => isBold(c) && /spanish|іспан|испан/i.test(String((c && c.directive) || '') + (c && c.backstory || ''));
 const SPANISH_OK = ' Exception: one short Spanish exclamation per reply is allowed.';
 const IMPULSE_SKIP = ' Skip it if he is sad, worn out, talking about something serious, or has just said no.';
 const IMPULSES = {
@@ -318,7 +320,7 @@ function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
       : 'Adult content (18+): OFF. Keep it tender; let intimacy fade to black. Nothing explicit.',
     (st.showPics || 'auto') !== 'off' && SERIES_WORDS.test(textOf((msgs || []).filter(m => m.role === 'user').slice(-1)[0] || {})) ? 'He asked for a series of pictures: the app draws the frames from your reply. Write ONE flowing passage of what she does and says (3 to 5 sentences). Do not number, label or list the frames, and never write "first shot", "frame 1" and so on.' : '',
     st.autoSelfie && st.autoSelfie !== 'off' ? `Selfies: allowed, ${st.autoSelfie === 'sometimes' ? 'now and then' : 'rarely'}, only when it truly fits.` : 'Selfies: not allowed now; do not use [selfie:].',
-    (l => l ? `Reply in ${l}${LANG_PURE[l] || ''}${isBold(c) && (l === 'Ukrainian' || l === 'Russian') ? SPANISH_OK : ''}${(l === 'Ukrainian' || l === 'Russian') && c.sex !== 'man' ? HER_FORMS : ''}` : '')(REPLY_LANG[st.replyLang] || (st.replyLang === 'auto' || !st.replyLang ? userLang(msgs) : '')),
+    (l => l ? `Reply in ${l}${LANG_PURE[l] || ''}${spanishOf(c) && (l === 'Ukrainian' || l === 'Russian') ? SPANISH_OK : ''}${(l === 'Ukrainian' || l === 'Russian') && c.sex !== 'man' ? HER_FORMS : ''}` : '')(REPLY_LANG[st.replyLang] || (st.replyLang === 'auto' || !st.replyLang ? userLang(msgs) : '')),
     `Now: ${d.toDateString()}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}.`];
   const over = overusedPhrases(msgs, 8);
   if (over.length) lines.push('You have used these phrases too much lately, avoid them: ' + over.map(x => `"${x}"`).join(', '));
@@ -333,7 +335,7 @@ function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
     if (!close) lines.push(...ReplyShape.habits(said.filter(m => m.role === 'assistant' && !m.pic && !m.who).slice(-6).map(m => stripInner(textOf(m))), heart || ReplyShape.toldLately(said.filter(m => m.role === 'user' && !m.who).map(textOf))));
     if (heart) lines.push(ReplyShape.HEART);
     const hisAll = st.his || said.filter(m => m.role === 'user' && !m.who).map(textOf);
-    lines.push(...[ReplyShape.closed(hisAll), ReplyShape.told(hisAll), ReplyShape.SENSE].filter(Boolean));
+    lines.push(...[ReplyShape.closed(hisAll), ReplyShape.told(hisAll), ReplyShape.trade(said.filter(m => m.role === 'assistant' && !m.pic).map(m => stripInner(textOf(m)))), ReplyShape.SENSE].filter(Boolean));
     const wheel = ReplyShape.wheel(said.filter(m => m.role === 'user' && !m.who).map(textOf)); if (wheel && !heart) lines.push(wheel);
     if (close) lines.push(PLACES); else if (last && last.role === 'assistant') lines.push(ReplyShape.GOON);
     else if (heart) lines.push(ReplyShape.lineHeart);
@@ -638,7 +640,7 @@ function deleteMsg(msgs, id) { const i = msgs.findIndex(m => m.id === id); if (i
 // Returns { text, cost, cut, blocked, aborted }. The caller shows it and stores it. Safety is applied here, on his text and on hers.
 const OPEN_LINE = '(He has just opened the chat. Greet him with one short, warm line that fits the time of day and how long he was away.)';
 // Russian words / letters that never occur in Ukrainian (weaker models slip them into Ukrainian replies)
-const RU_LEAK = /[ыэёъ]|(?<![\p{L}])(?:ты|тебя|тебе|как|что|это|очень|меня|мне|сейчас|если|чтобы|только|всё|уже|тоже|потому|когда|тут|вдвоём|здесь|хочешь|можешь)(?![\p{L}])/iu;
+const RU_LEAK = /[ыэёъ]|(?<![\p{L}])(?:ты|тебя|как|что|это|очень|меня|мне|сейчас|если|чтобы|только|всё|тоже|потому|когда|вдвоём|утро|сегодня|хорошо|ничего|почему|конечно|здесь|хочешь|можешь)(?![\p{L}])/iu;
 const russianLeak = t => RU_LEAK.test(String(t || ''));
 // an English phrase (two words or more, one of them a common one) inside a Ukrainian reply: «bite me»
 const EN_WORD = /^(?:the|you|your|my|me|it|is|are|and|not|this|that|with|what|for|of|to|just|so|we|he|she|him|her|don't|i'm|it's|let's)$/i;
@@ -678,7 +680,7 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   let extra = 0, fixed = false;
   const want = REPLY_LANG[st.replyLang] || (st.replyLang === 'auto' || !st.replyLang ? userLang(hist) : '');
   if (want === 'Ukrainian' && !res.aborted && !cut && !signal?.aborted && (russianLeak(text) || englishLeak(text) || (room && room.about && room.about(text)) || (room && room.selfName && room.selfName(text)))) {
-    try { const f = await cleanUkrainian(llm, text, signal, isBold(card), room && room.about && room.about(text) ? st.userName : '', room && room.selfName && room.selfName(text) ? card.name : ''); extra = f.cost; if (f.text) { text = f.text; fixed = true; } } catch (e) { /* keep the original */ }
+    try { const f = await cleanUkrainian(llm, text, signal, spanishOf(card), room && room.about && room.about(text) ? st.userName : '', room && room.selfName && room.selfName(text) ? card.name : ''); extra = f.cost; if (f.text) { text = f.text; fixed = true; } } catch (e) { /* keep the original */ }
   }
   return { text, fixed, inner: pw.inner, wear: pw.wear, selfie: pw.selfie, show: pw.show, off: pw.off, on: pw.on, toOthers, cost: (res.cost || 0) + extra, cut, aborted: !!res.aborted, repeated: repeatsOpening(text, hist) };
 }

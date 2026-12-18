@@ -961,8 +961,8 @@ test('boldness 0-6 or missing: the prompt is exactly the old one; 7+ changes onl
   assert.strictEqual(C.tailText(bold(5), st({ replyLang: 'uk' }), [], 0), tail0);
 });
 test('bold: Spanish exception in the Ukrainian and Russian language text, and for the cleaner', async () => {
-  const sp = l => C.tailText(bold(8), st({ replyLang: l }), [], 0).includes(C.SPANISH_OK), spOld = l => C.tailText(bold(5), st({ replyLang: l }), [], 0).includes('Spanish');
-  assert(sp('uk') && sp('ru') && !sp('en') && !spOld('uk') && !spOld('ru'));
+  const span = b => Object.assign(bold(b), { directive: 'A short Spanish word now and then.' }), sp = l => C.tailText(span(8), st({ replyLang: l }), [], 0).includes(C.SPANISH_OK), spOld = l => C.tailText(bold(5), st({ replyLang: l }), [], 0).includes('Spanish');
+  assert(!C.tailText(bold(8), st({ replyLang: 'uk' }), [], 0).includes('Spanish')); assert(sp('uk') && sp('ru') && !sp('en') && !spOld('uk') && !spOld('ru'));
   let seen = ''; const llm = { complete: async m => { seen = m[0].content; return { text: 'Ай, любий, ходімо.', cost: 0 }; } };
   await C.cleanUkrainian(llm, 'Ай, любий, ходімо.', undefined, true); assert(/Spanish/.test(seen));
   await C.cleanUkrainian(llm, 'Ай, любий, ходімо.', undefined, false); assert(!/Spanish/.test(seen));
@@ -1231,9 +1231,9 @@ test('0.22.0: a spot is redrawn from its own cut, with the same safety rules as 
 test('0.23.0: the spots of «Improve»: her face and the hands in front, not the people behind', () => {
   // real answers of SAM 3.1 for a photo in a bar: her hands and face, then a hand and a face in the background
   const b = (x, y, width, height) => ({ x, y, width, height, score: 0.9 }), raw = list => ({ text: [JSON.stringify([list], null, 4)] });
-  const hands = P.parseBoxes(raw([b(129.5, 447, 135.75, 69.5), b(657.5, 439, 34.5, 36)])), faces = P.parseBoxes(raw([b(378.75, 99.8, 105.5, 143.5), b(656, 336.5, 49, 66.25)])), s = P.improveSpots({ hands, faces }, 832, 1248);
+  const hands = P.parseBoxes(raw([b(129.5, 447, 135.75, 69.5), b(657.5, 439, 34.5, 36)])), faces = P.parseBoxes(raw([b(378.75, 99.8, 105.5, 143.5), b(656, 336.5, 49, 66.25)])), s = P.improveSpots({ hands, faces }, 832, 1248, { hands: true }); assert.deepStrictEqual(P.improveSpots({ hands, faces }, 832, 1248).map(x => x.part), ['face']);
   assert.deepStrictEqual(s.map(x => x.part), ['hand', 'face']); assert(Math.abs(s[0].x - 197.4 / 832) < 0.01 && Math.abs(s[1].y - 171.5 / 1248) < 0.01 && s[1].share > 0.2 && s[1].share < 0.26);
-  assert.strictEqual(P.improveSpots({ faces: [b(100, 100, 600, 800)], hands: [] }, 1024, 1024).length, 0); assert.strictEqual(P.improveSpots({ faces: [], hands: [b(5, 5, 60, 60)] }, 832, 1248).length, 1); assert.deepStrictEqual(P.parseBoxes(undefined), []);
+  assert.strictEqual(P.improveSpots({ faces: [b(100, 100, 600, 800)], hands: [] }, 1024, 1024).length, 0); assert.strictEqual(P.improveSpots({ faces: [], hands: [b(5, 5, 60, 60)] }, 832, 1248).length, 0); assert.deepStrictEqual(P.parseBoxes(undefined), []);
   const g = P.samWorkflow('sam3.1.safetensors', 'a.png'); assert(g.out_hands && g.out_faces && g.t_hands.inputs.text === 'hand:6');
 });
 test('0.23.0: close-ups, skin and plain words', () => {
@@ -1360,4 +1360,11 @@ test('0.23.9: a spot without a reference gets its share of the eight Lightning s
   const d = { kind: 'qwen', unet: 'u', clip: 'c', vae: 'v', lora: 'l', v2511: true }, n = (o, dd) => P.comfyWorkflow(Object.assign({}, d, dd), Object.assign({ prompt: 'p' }, o)).ks.inputs.steps;
   assert.deepStrictEqual([n({ start: 's', denoise: 0.42 }), n({ start: 's', denoise: 0.7 }), n({ start: 's', denoise: 0.1 }), n({ start: 's', denoise: 0.5, image: 'r' }), n({ image: 'r' }), n({})], [3, 6, 3, 8, 8, 8]); assert.strictEqual(n({ start: 's', denoise: 0.42 }, { lora: '' }), 40);
   const h = P.fixDraft(jin, 'hand', {}), his = P.fixDraft(jin, 'hishand', {}), f = P.fixDraft(jin, 'face', {}); assert(h.soft > 0 && his.soft > 0 && !f.soft && !/sharp|raw|crisp/i.test(h.prompt + his.prompt) && /sharp/.test(f.prompt) && /adult woman/.test(h.prompt));
+});
+// ---- 0.23.10: no trade in stories; Ukrainian words are not Russian (the examples are invented) ----
+test('0.23.10: «your turn, I have told mine» is dropped, and Ukrainian «тебе / тут / уже» need no cleaning', async () => {
+  const S = require('../src/shape.js'); assert(/Nobody owes/.test(S.trade(['Тепер твоя черга.', 'Гарний чай.', 'Розкажи своє старе. Я своє вже сказала.'])) && !S.trade(['Твоя черга.', 'Гарний чай.']) && !S.trade(['Сідай тут.', 'Я тебе чую.']));
+  let n = 0; const run = async t => { n = 0; await C.generate({ llm: { complete: async () => { n++; return { text: t, cost: 0 }; } }, card: jin, st: st({ mode: 'companion', replyLang: 'uk' }), msgs: [C.newMsg('user', 'привіт')] }); return n; };
+  assert.strictEqual(await run('"Я тебе чекала тут, уже й чай готовий."'), 1); assert.strictEqual(await run('"Доброе утро, любий."'), 2); assert.strictEqual(await run('"Сегодня тепло."'), 2);
+  assert(/grumbles once at most/.test(require('../src/character-mia.js').miaCharacter().directive));
 });

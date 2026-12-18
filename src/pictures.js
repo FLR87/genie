@@ -438,11 +438,12 @@ const Pictures = (function () {
     throw new Error('ComfyUI took too long to find the spots.');
   }
   // what «Improve» redraws: her face (the largest one) and the hands that belong to the people in front (by size next to that face). Big ones have their detail already. → [{ part, x, y, share }], hands first
-  function improveSpots(found, w, h) {
+  function improveSpots(found, w, h, o) {
     const side = b => Math.max(b.width, b.height), m = Math.min(w, h), at = (b, part, pad) => ({ part, x: (b.x + b.width / 2) / w, y: (b.y + b.height / 2) / h, share: Math.max(0.06, side(b) * pad / m) });
     const face = ((found && found.faces) || []).slice().sort((a, b) => side(b) - side(a))[0], least = face ? side(face) * 0.38 : m * 0.05;
     const hands = ((found && found.hands) || []).filter(b => side(b) >= least).sort((a, b) => side(b) - side(a)).slice(0, 3).map(b => at(b, 'hand', 1.25));
-    return hands.concat(face ? [at(face, 'face', 1.35)] : []).filter(s => s.share <= 0.5);
+    // 0.23.10: her hands are left alone: on the owner's PC a redraw gave them wrinkles or, gentler, only less detail than they had. «Fix a spot» still does one on demand
+    return (o && o.hands ? hands : []).concat(face ? [at(face, 'face', 1.35)] : []).filter(s => s.share <= 0.5);
   }
   // wait for a queued ComfyUI prompt and fetch its picture: { src, cost, seed }
   async function comfyResult(url, id, seed) {

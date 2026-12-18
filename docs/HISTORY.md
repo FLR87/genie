@@ -1,5 +1,12 @@
 # HISTORY — Genie (newest first)
 
+## 0.23.10 — Improve is for the face only; Mia may meow
+- Owner: he saw no improvement in the hands of 0.23.9. Measured on the same renders: detail 3.8 before, 2.8 after the gentle redraw (5.8 for the wrinkled one). Good hands only lose, so «Improve» leaves them alone; a broken one goes through «Fix a spot». A face that is already large gains next to nothing as well (3.74 → 3.79).
+- Mia refused a harmless silly request again and again and took his laugh for an insult: the card now lets her grumble once and play along (`MIA_OLD_NEW`, saved cards too).
+- `Shape.trade`: «your turn, I have told mine» twice in ten replies → no more trading of stories.
+- `RU_LEAK` listed «тебе», «тут», «уже», which are Ukrainian: such replies went to the language cleaner for nothing (an extra paid call, and its answer was thrown away for the same words). Removed; real ones added («утро», «сегодня»…).
+- The Spanish exclamation is allowed only for a card that speaks of Spanish (Marisol).
+
 ## 0.23.9 — young hands
 - Owner: «Improve» gave her an old woman's hands. Tried on his PC (one picture, both hands, 17 short renders): neither the words nor a lower denoise helped; eight steps of the Lightning LoRA squeezed into 42% of the way overcook the skin. Three steps (`8 * denoise`) give smooth hands, about twice as fast. JPEG squares in the source were still drawn as veins: the cut is blurred by 3 px first (`FIX.soft`).
 - Only for spots without a reference (hands, «something else»); her face with the portrait is as good with eight steps and stays so.

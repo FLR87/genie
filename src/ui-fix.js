@@ -81,23 +81,23 @@
   }
   const tellOf = p => t => { busy.set(p.id, t); if (pid === p.id) paint(); };
   function finish(p, err, good) { busy.delete(p.id); if (pid === p.id) { msg = err || good; on = false; at = null; paint(); } else if (err) U.note('The picture was not changed: ' + err); }
-  // «Improve»: her face and hands found by SAM3, each redrawn large, one after another in one place of the queue; «As it was» takes all of it back
+  // «Improve»: her face found by SAM3 and redrawn large after her portrait; «As it was» takes all of it back
   // pressed again, it starts from the picture as it was before (p.imp), so one redraw never lies on another
   async function improve(p) {
     if (!p || busy.has(p.id)) return; const c = cardOf(p), ex = Pictures.explicitOk(U.st), tell = tellOf(p); let err = '', good = '';
-    tell(PS().busy() ? 'In the queue…' : 'Looking for her face and hands…');
+    tell(PS().busy() ? 'In the queue…' : 'Looking for her face…');
     await PS().run(async j => {
       try {
-        if (j.cancelled) return; tell('Looking for her face and hands…');
+        if (j.cancelled) return; tell('Looking for her face…');
         const src = p.imp === 'on' && p.prev ? p.prev : p.src, i = await image(src), found = await Pictures.comfySpots(U.st.comfyUrl, src, id => { j.comfyId = id; }); if (j.cancelled) return;
         if (!found) throw new Error('ComfyUI needs one more file for this: sam3.1_multiplex_fp16.safetensors. Run the installer again (Settings → Picture settings → Get the installer), it adds only what is missing; or put the file in models/checkpoints yourself. «Fix a spot» works without it.');
-        const spots = Pictures.improveSpots(found, i.width, i.height); if (!spots.length) { good = 'No small face or hands here. «Fix a spot» redraws anything you tap.'; return; }
-        let out = src, n = 0;
+        const spots = Pictures.improveSpots(found, i.width, i.height); if (!spots.length) { good = 'No small face here: nothing to improve. «Fix a spot» redraws anything you tap.'; return; }
+        let out = src;
         for (const s of spots) {
           const d = Pictures.fixDraft(c, s.part, { nude: p.nude, explicit: ex }); if (!d.ok) throw new Error(d.why);
-          tell(`Redrawing ${++n} of ${spots.length}: ${s.part === 'face' ? 'her face' : 'a hand'}…`); out = await redraw(p, c, out, d, s, s.share); if (j.cancelled) return;
+          tell('Redrawing her face…'); out = await redraw(p, c, out, d, s, s.share); if (j.cancelled) return;
         }
-        p.prev = src; p.imp = 'on'; await store(p, out); good = 'Done. Not better? Take it back.';
+        p.prev = src; p.imp = 'on'; await store(p, out); good = 'Done: her face. A hand came out wrong? «Fix a spot».';
       } catch (e) { if (!j.cancelled) err = e.message; }
     }, 'Improve');
     finish(p, err, good || 'Stopped.');
