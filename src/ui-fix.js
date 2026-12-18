@@ -50,7 +50,7 @@
   });
 
   async function store(p, src) { p.src = src; if (p.thumb) p.thumb = await U.shrink(src, 360, 0.8); await PS().save(p); if (pid === p.id) im.src = src; U.renderLog(); }
-  async function undo(p) { if (!p || !p.prev) return; const now = p.src; p.src = p.prev; p.prev = now; await store(p, p.src); paint(); }
+  async function undo(p) { if (!p || !p.prev) return; const now = p.src; p.imp = p.imp === 'on' ? 'off' : p.imp === 'off' ? 'on' : ''; p.src = p.prev; p.prev = now; await store(p, p.src); paint(); }
   // her portrait: the built-in one, or the head of the reference she was given
   async function portrait(c) {
     const b = typeof AVATARS !== 'undefined' && (AVATARS[c.id] || AVATARS[c.base]); if (b && !c.faceId) return b.face;
@@ -75,20 +75,21 @@
   }
   // one spot of `src` redrawn and put back; `tell` shows where it is
   async function redraw(p, c, src, d, spot, share) {
-    const i = await image(src), q = square(i.width, i.height, spot, share), [cv, g] = canvas(F.side, F.side); g.drawImage(i, q.x, q.y, q.s, q.s, 0, 0, F.side, F.side);
+    const i = await image(src), q = square(i.width, i.height, spot, share), [cv, g] = canvas(F.side, F.side); const put = () => g.drawImage(i, q.x, q.y, q.s, q.s, 0, 0, F.side, F.side); put(); if (d.soft) { g.filter = `blur(${d.soft}px)`; put(); g.filter = 'none'; }   // the sharp copy under it keeps the border from going transparent
     const ref = d.ref ? await portrait(c) : null, r = await PS().draw(d.prompt, ref ? [ref] : null, undefined, { aspect: '1:1', nude: d.nude, start: cv.toDataURL('image/png'), denoise: d.denoise });
     return merge(src, r.src, spot, share);
   }
   const tellOf = p => t => { busy.set(p.id, t); if (pid === p.id) paint(); };
   function finish(p, err, good) { busy.delete(p.id); if (pid === p.id) { msg = err || good; on = false; at = null; paint(); } else if (err) U.note('The picture was not changed: ' + err); }
   // «Improve»: her face and hands found by SAM3, each redrawn large, one after another in one place of the queue; «As it was» takes all of it back
+  // pressed again, it starts from the picture as it was before (p.imp), so one redraw never lies on another
   async function improve(p) {
     if (!p || busy.has(p.id)) return; const c = cardOf(p), ex = Pictures.explicitOk(U.st), tell = tellOf(p); let err = '', good = '';
     tell(PS().busy() ? 'In the queue…' : 'Looking for her face and hands…');
     await PS().run(async j => {
       try {
         if (j.cancelled) return; tell('Looking for her face and hands…');
-        const src = p.src, i = await image(src), found = await Pictures.comfySpots(U.st.comfyUrl, src, id => { j.comfyId = id; }); if (j.cancelled) return;
+        const src = p.imp === 'on' && p.prev ? p.prev : p.src, i = await image(src), found = await Pictures.comfySpots(U.st.comfyUrl, src, id => { j.comfyId = id; }); if (j.cancelled) return;
         if (!found) throw new Error('ComfyUI needs one more file for this: sam3.1_multiplex_fp16.safetensors. Run the installer again (Settings → Picture settings → Get the installer), it adds only what is missing; or put the file in models/checkpoints yourself. «Fix a spot» works without it.');
         const spots = Pictures.improveSpots(found, i.width, i.height); if (!spots.length) { good = 'No small face or hands here. «Fix a spot» redraws anything you tap.'; return; }
         let out = src, n = 0;
@@ -96,7 +97,7 @@
           const d = Pictures.fixDraft(c, s.part, { nude: p.nude, explicit: ex }); if (!d.ok) throw new Error(d.why);
           tell(`Redrawing ${++n} of ${spots.length}: ${s.part === 'face' ? 'her face' : 'a hand'}…`); out = await redraw(p, c, out, d, s, s.share); if (j.cancelled) return;
         }
-        p.prev = src; await store(p, out); good = 'Done. Not better? Take it back.';
+        p.prev = src; p.imp = 'on'; await store(p, out); good = 'Done. Not better? Take it back.';
       } catch (e) { if (!j.cancelled) err = e.message; }
     }, 'Improve');
     finish(p, err, good || 'Stopped.');
@@ -113,7 +114,7 @@
       await PS().run(async j => {
         try {
           if (j.cancelled) return; tell('Redrawing the spot: about a minute…');
-          const src = p.src, out = await redraw(p, c, src, d, spot, share); if (j.cancelled) return; p.prev = src; await store(p, out);
+          const src = p.src, out = await redraw(p, c, src, d, spot, share); if (j.cancelled) return; p.prev = src; p.imp = ''; await store(p, out);
         } catch (e) { err = e.message; }
       }, 'Fix: ' + NAMES[what]);
     } catch (e) { err = e.message; }

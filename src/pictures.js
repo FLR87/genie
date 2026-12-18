@@ -330,7 +330,9 @@ const Pictures = (function () {
         pos = ['posm', 0]; negc = ['negm', 0];
       }
       // the official templates: 2509 20 steps / cfg 2.5, 2511 40 / 3; with the 8-step Lightning LoRA 8 / 1
-      steps = d.lora ? 8 : d.v2511 ? 40 : 20; cfg = d.lora ? 1 : d.v2511 ? 3 : 2.5;
+      // 0.23.9: the Lightning LoRA knows eight big steps. Given a part of the way (a hand redrawn from itself) eight tiny ones overcook the skin into veins and wrinkles,
+      // so it gets its share of them. A face with her portrait as the reference does not suffer and keeps all eight (both tried on the owner's PC)
+      steps = d.lora ? (start && denoise && !image ? Math.max(3, Math.round(8 * denoise)) : 8) : d.v2511 ? 40 : 20; cfg = d.lora ? 1 : d.v2511 ? 3 : 2.5;
     } else {
       g.clip = { class_type: 'DualCLIPLoader', inputs: { clip_name1: d.clip1, clip_name2: d.clip2, type: 'flux', device: 'default' } };
       g.txt = { class_type: 'CLIPTextEncode', inputs: { clip: ['clip', 0], text: prompt } };
@@ -568,7 +570,7 @@ const Pictures = (function () {
   // shown as a reference it was copied together with its blur (tests of 2026-12-18). Her face has her portrait as the reference, everything else has none.
   // part: 'face' | 'his' | 'hand' | 'hishand' | 'other'; o: { words, wear, nude, explicit, userLooks, strong }
   // parts: the circle that is replaced, as a share of the shorter side; around: how much more the model sees, so the cloth around a hand is not replaced with it
-  const FIX = { side: 1024, around: 1.5, parts: { face: 0.215, his: 0.215, hand: 0.173, hishand: 0.19, other: 0.2 }, denoise: 0.5, hand: 0.42, strong: 0.7 };
+  const FIX = { side: 1024, around: 1.5, parts: { face: 0.215, his: 0.215, hand: 0.173, hishand: 0.19, other: 0.2 }, denoise: 0.5, hand: 0.42, strong: 0.7, soft: 3 };   // soft: a hand's cut is blurred by so many of its 1024 px first: the model takes the squares of JPEG for veins
   function fixDraft(c, part, o) {
     o = o || {};
     const words = String(o.words || '').replace(/\s+/g, ' ').replace(/[.\s]+$/, '').trim().slice(0, 300), wear = dressText(o.wear || '').replace(/\.$/, '').slice(0, 250), ex = !!o.explicit, nud = nudity(wear) || (o.nude ? 'naked' : '');
@@ -580,9 +582,10 @@ const Pictures = (function () {
     const his = String(o.userLooks || '').replace(/\s+/g, ' ').trim().slice(0, 300), safeHis = his && !unsafe(his) && !sexual(his) ? ' ' + his.replace(/[.\s]*$/, '.') : '';
     const what = part === 'face' ? `A sharp high-resolution close-up portrait photo of the same adult woman (${age} years old) as in the reference image. Clear detailed eyes, natural eyelashes, individual hair strands.`
       : part === 'his' ? `A sharp high-resolution close-up portrait photo of an adult man's face.${safeHis} Clear detailed eyes, individual hair strands.`
-        : part === 'hand' || part === 'hishand' ? `A sharp high-resolution close-up photo of the hand of ${part === 'hand' ? `an adult woman, ${age} years old: one thumb and four slender fingers, delicate, with smooth skin, a slim wrist, correct joints and short neat nails` : 'an adult man: one thumb and four fingers, correct joints, short nails'}.`
+        : part === 'hand' || part === 'hishand' ? `A softly lit photo of the hand of ${part === 'hand' ? `an adult woman, ${age} years old: one thumb and four slender fingers, relaxed, ${age < 40 ? 'smooth youthful skin' : 'well-kept skin that fits her age'}, short neat nails. Gentle diffused light, clean smooth skin` : 'an adult man: one thumb and four fingers, relaxed, short nails. Gentle diffused light, natural skin'}.`
           : `A sharp high-resolution close-up photo, one detail of a picture of an adult woman (${age} years old).${her}`;
-    return { ok: true, ref: part === 'face', nude: ex && part === 'other' && !!(nud || sexual(words)), denoise: o.strong ? FIX.strong : part === 'hand' ? FIX.hand : FIX.denoise, prompt: what + says + ' ' + (/^his/.test(part) ? 'Raw photo, natural skin' : skin(age).replace(/^r/, 'R')) + ', crisp focus, 85mm lens, no text.' };
+    const hand = /hand$/.test(part);
+    return { ok: true, ref: part === 'face', soft: hand ? FIX.soft : 0, nude: ex && part === 'other' && !!(nud || sexual(words)), denoise: o.strong ? FIX.strong : hand ? FIX.hand : FIX.denoise, prompt: hand ? what + says + ' No text.' : what + says + ' ' + (/^his/.test(part) ? 'Raw photo, natural skin' : skin(age).replace(/^r/, 'R')) + ', crisp focus, 85mm lens, no text.' };
   }
   // «show me»: he asked her to show something. A close request is a close-up of that place; otherwise she takes the pose that shows it best (lifts the skirt, pulls the sweater aside) instead of undressing
   const CLOSE = /close-?up|closer|macro|zoom|extreme|detail of|крупн|ближче|впритул|клоу?[сз]-?\s?ап/i;

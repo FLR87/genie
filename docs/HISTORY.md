@@ -1,5 +1,10 @@
 # HISTORY — Genie (newest first)
 
+## 0.23.9 — young hands
+- Owner: «Improve» gave her an old woman's hands. Tried on his PC (one picture, both hands, 17 short renders): neither the words nor a lower denoise helped; eight steps of the Lightning LoRA squeezed into 42% of the way overcook the skin. Three steps (`8 * denoise`) give smooth hands, about twice as fast. JPEG squares in the source were still drawn as veins: the cut is blurred by 3 px first (`FIX.soft`).
+- Only for spots without a reference (hands, «something else»); her face with the portrait is as good with eight steps and stays so.
+- «Improve» pressed again starts from the picture before it (`p.imp`), not from its own result.
+
 ## 0.23.8 — Mia's other face
 - Owner: she has one emotion even when he is low. Her card now says what she is like then (the sharp tongue goes away, quiet, slow, nothing about herself, the jokes wait for his first one), with an example; the paragraph about her letters is shorter. Sliders, tail, humour and whims are as before.
 - `migrateMiaText`: a saved Mia gets the new sentences only where the old default text is untouched; pictures are not touched. Tone not tried on a live model.

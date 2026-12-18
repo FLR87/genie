@@ -1355,3 +1355,9 @@ test('0.23.8: a saved Mia gets the new text once, his own edits stay', () => {
   const own = Object.assign(miaCharacter(), { backstory: 'mine', directive: 'mine too', example: 'x' }); assert(!migrateMiaText(own) && own.backstory === 'mine' && own.example === 'x'); assert(!migrateMiaText(mkRuta()));
   assert(/another woman/.test(n.backstory) && /the bite is gone/.test(n.directive) && n.sliders.playfulness === 9);
 });
+// ---- 0.23.9: hands are not overcooked ----
+test('0.23.9: a spot without a reference gets its share of the eight Lightning steps', () => {
+  const d = { kind: 'qwen', unet: 'u', clip: 'c', vae: 'v', lora: 'l', v2511: true }, n = (o, dd) => P.comfyWorkflow(Object.assign({}, d, dd), Object.assign({ prompt: 'p' }, o)).ks.inputs.steps;
+  assert.deepStrictEqual([n({ start: 's', denoise: 0.42 }), n({ start: 's', denoise: 0.7 }), n({ start: 's', denoise: 0.1 }), n({ start: 's', denoise: 0.5, image: 'r' }), n({ image: 'r' }), n({})], [3, 6, 3, 8, 8, 8]); assert.strictEqual(n({ start: 's', denoise: 0.42 }, { lora: '' }), 40);
+  const h = P.fixDraft(jin, 'hand', {}), his = P.fixDraft(jin, 'hishand', {}), f = P.fixDraft(jin, 'face', {}); assert(h.soft > 0 && his.soft > 0 && !f.soft && !/sharp|raw|crisp/i.test(h.prompt + his.prompt) && /sharp/.test(f.prompt) && /adult woman/.test(h.prompt));
+});
