@@ -41,7 +41,7 @@
     if (v) { const m = U.msgs.find(x => x.id === v.dataset.id), p = m && PS().get(m.pic); if (!p) return;
       if (v.dataset.pv === 'words') return wordsSheet(m, p); if (v.dataset.pv === 'angle') return angleSheet(m); return variant(m, v.dataset.pv); }
     const z = e.target.closest && e.target.closest('[data-zoom]'); if (!z) return;
-    const p = PS().get(z.dataset.zoom); if (p) U.zoom(p.src);
+    const p = PS().get(z.dataset.zoom); if (p) U.zoom(p.src, p.id);
   });
 
   async function shrink(src, side, q) {   // (exported below as U.shrink)   // keeps the stored / sent picture small

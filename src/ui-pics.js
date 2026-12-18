@@ -88,7 +88,7 @@
   async function draw(prompt, refs, seed, extra) {
     const P = Pictures.provider(U.st);
     const j = job;   // the job this picture belongs to (the queue may have moved on if it was removed)
-    const r = await P.draw({ prompt, refs, seed, aspect: (extra && extra.aspect) || '2:3', scale: Pictures.resScale(U.st.picRes, !!(extra && extra.series) && U.st.seriesLower !== 'no'), nude: !!(extra && extra.nude && Pictures.explicitOk(U.st)), male: !!(extra && extra.male), solo: !extra || extra.solo !== false, onQueued: id => { if (j) j.comfyId = id; if (extra && extra.onQueued) extra.onQueued(id); } }, keys());
+    const r = await P.draw({ prompt, refs, seed, aspect: (extra && extra.aspect) || '2:3', scale: Pictures.resScale(U.st.picRes, !!(extra && extra.series) && U.st.seriesLower !== 'no'), nude: !!(extra && extra.nude && Pictures.explicitOk(U.st)), male: !!(extra && extra.male), solo: !extra || extra.solo !== false, start: extra && extra.start, denoise: extra && extra.denoise, onQueued: id => { if (j) j.comfyId = id; if (extra && extra.onQueued) extra.onQueued(id); } }, keys());
     if (r.cost) Core.addSpend(ls, r.cost, 'picture'); else if (P.paid) Core.addSpend(ls, 0.02, 'picture');
     return r;
   }
@@ -227,7 +227,7 @@
   function picView(msg) {
     const c = U.card(), look = lookNow(), src = (look && look.src) || refOf(c), w = wearNow(c) || c.appearance || '';
     U.sheet(`<div class="btns"><button id="x">← Back</button></div><h3>${esc(c.name)}</h3>
-      ${src ? `<img data-big src="${src}" alt="" style="width:100%;border-radius:12px">` : '<p class="hint">No picture yet. Open «Faces and looks» to make her face.</p>'}
+      ${src ? `<img ${look ? `data-zoom="${look.id}"` : 'data-big'} src="${src}" alt="" style="width:100%;border-radius:12px;cursor:zoom-in">` : '<p class="hint">No picture yet. Open «Faces and looks» to make her face.</p>'}
       <label class="f">What she wears now ${wearNow(c) ? '(set by the chat)' : '(her usual clothes)'}</label><textarea id="pv-wear" rows="3">${esc(w)}</textarea>
       <p class="hint">${look && !Pictures.oldPose(look) ? 'This look is drawn; the same words cost nothing.' : 'Draw her in this: ' + (U.st.picProvider === 'openrouter' ? 'about $0.02.' : U.st.picProvider === 'off' || !U.st.picProvider ? 'pictures are off.' : 'free, on your PC.')}</p>
       <div class="msgline" id="say">${esc(msg || '')}</div>
@@ -343,7 +343,7 @@
   }
 
   U.paintBubble = () => { if (bub) paintBubble(); };
-  U.pics = { all: c => own(c), get: id => pics.find(p => p.id === id), add: async p => { pics.push(p); await put(p); if (p.kind === 'look') repaint(); }, remove: U.onPicDelete, refOf, wearNow, check, draw, uid, faceKey, crop, busy: () => queue.length > 0, run, dequeue, queueLength: () => queue.length };
+  U.pics = { all: c => own(c), get: id => pics.find(p => p.id === id), add: async p => { pics.push(p); await put(p); if (p.kind === 'look') repaint(); }, save: async p => { cropCache.delete(p.id); await put(p); if (p.kind === 'look') repaint(); }, remove: U.onPicDelete, refOf, wearNow, check, draw, uid, faceKey, crop, busy: () => queue.length > 0, run, dequeue, queueLength: () => queue.length };
   U.reloadPics = async () => { variants = []; await load(); paintBubble(); };
   U.wipePics = id => tx('readwrite', st => { const r = st.index('card').getAllKeys(id); r.onsuccess = () => r.result.forEach(k => st.delete(k)); });
   U.picView = () => picView(); U.facesSheet = () => facesSheet(); U.picSettings = () => picSettings();

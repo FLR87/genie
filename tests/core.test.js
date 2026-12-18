@@ -1218,3 +1218,12 @@ test('ears and tail: named in every picture made from the reference, only when h
   const old = Object.assign(miaCharacter(), { appearance: 'shorts, sheer black tights', backstory: 'mine' }); delete old.lookV;
   assert(migrateMia(old) && old.appearance === 'shorts, thin black tights' && old.backstory === 'mine' && !migrateMia(old) && !migrateMia(mkRuta()) && !migrateMia(miaCharacter()));
 });
+// ---- 0.22.0: one spot of a picture redrawn large ----
+test('0.22.0: a spot is redrawn from its own cut, with the same safety rules as a picture', () => {
+  const c = jin, W = { wear: 'a grey wool dress' }, ok = (p, o) => P.fixDraft(c, p, Object.assign({}, W, o)), no = d => assert(!d.ok && d.why, JSON.stringify(d));
+  assert(ok('face').ref && !ok('hand').ref && !ok('other').ref && !ok('his').ref && !ok('hand').nude); assert(ok('hand', { strong: true }).denoise > ok('hand').denoise);
+  for (const p of ['face', 'hand', 'other']) { assert(/adult/.test(ok(p).prompt) && !/freckle/i.test(ok(p).prompt)); no(ok(p, { words: 'a 12 year old girl' })); no(ok(p, { words: 'a 12 year old girl', explicit: true })); }
+  no(ok('other', { words: 'a naked body' })); no(ok('hand', { nude: true })); no(ok('other', { wear: 'nothing, completely naked' })); no(ok('nose')); assert(ok('other', { nude: true, explicit: true }).nude);
+  const d = { kind: 'qwen', unet: 'u', clip: 'c', vae: 'v', lora: 'l', v2511: true, refMethod: { name: 'm', value: 'x' } }, a = P.comfyWorkflow(d, { prompt: 'p', start: 's.png', denoise: 0.5 }), n = P.comfyWorkflow(d, { prompt: 'p', image: 'r.png', denoise: 0.5 });
+  assert(a.lat.class_type === 'VAEEncode' && a.start.inputs.image === 's.png' && a.ks.inputs.denoise === 0.5 && !a.posm && !a.pos.inputs.image1); assert(n.lat.class_type === 'EmptySD3LatentImage' && n.ks.inputs.denoise === 1 && n.posm);
+});

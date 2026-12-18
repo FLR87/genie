@@ -53,7 +53,7 @@ label.c{display:flex;gap:8px;align-items:flex-start;margin:10px 0;font-size:14px
 .hint{font-size:12px;color:var(--dim);margin:3px 0}.msgline{min-height:18px;font-size:13px;margin:6px 0}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 #zoom{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;z-index:9;align-items:center;justify-content:center}
-#zoom{touch-action:none;overflow:hidden;user-select:none;-webkit-user-select:none}#zoom.on{display:flex}#zoom img{max-width:94%;max-height:94%;border-radius:12px;cursor:zoom-in}#zoom.in img{cursor:grab}#zoom button{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:1;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.6)}img[data-big]{cursor:zoom-in}
+#zoom{touch-action:none;overflow:hidden;user-select:none;-webkit-user-select:none}#zoom.on{display:flex}#zoom img{max-width:94%;max-height:94%;border-radius:12px;cursor:zoom-in}#zoom.in img{cursor:grab}#zoom>button{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:1;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.6)}img[data-big]{cursor:zoom-in}#fixbar{position:absolute;left:0;right:0;bottom:0;z-index:1;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(18,12,30,.86);touch-action:auto}#fixbar[hidden]{display:none}#fixbar .btns{margin:4px 0;justify-content:center}#fixbar p{margin:2px 0;text-align:center}#fixbar input{user-select:text;-webkit-user-select:text;width:100%;max-width:520px;display:block;margin:4px auto}#zoom.fix img{max-height:calc(100% - 180px);margin-bottom:160px}#fixring{position:absolute;border:2px solid #e0a96d;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.5);pointer-events:none}#fixring[hidden]{display:none}
 input[type=range]{padding:0}
 details{margin:8px 0}summary{cursor:pointer;color:var(--dim);font-size:13px}
 .slots{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;margin:10px 0}.slot{display:flex;flex-direction:column;gap:2px;min-width:0}.slot .hint{margin:0;min-height:2.6em}
@@ -73,7 +73,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--dim);font-size:13px}
   <div id="inp"><button class="ic" id="bcam" title="Photo of the moment">📷</button><button class="ic" id="bshow" title="Show her a picture">📎</button><textarea id="txt" rows="1" placeholder="Write to her…"></textarea><button class="pri" id="send">Send</button></div>
 </div>
 <div id="sheet"><div id="sheetbox"></div></div>
-<div id="zoom"><img alt=""><button aria-label="Close">✕</button></div>
+<div id="zoom"><img alt=""><button aria-label="Close">✕</button><div id="fixring" hidden></div><div id="fixbar" hidden></div></div>
 <script>
 /*AVATAR*/
 </script>

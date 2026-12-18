@@ -1,5 +1,12 @@
 # HISTORY — Genie (newest first)
 
+## 0.22.0 — fix a spot
+- In the full-screen viewer of a stored picture: «Fix a spot» → tap → her face / hand / something else → Redraw. The spot goes to ComfyUI at 1024 px and comes back with a soft round edge; the picture grows up to 2x so the detail survives; «As it was» swaps the last fix.
+- What the tests on the owner's PC showed (Qwen Image Edit 2511 Q4, 8 steps): the blurred cut given as a **reference** is copied with its blur, at any denoise. As the **start** of the drawing (img2img, denoise 0.5) without a reference it gets real joints, nails and pores and stays in place; a face also gets her portrait as the reference. The model sees 1.5x more than the circle that is replaced. Known limit: coarse knitwear around a hand can show a patch.
+- 24 steps without the Lightning LoRA: 4x slower and softer, not worth it.
+- `SKIN`: pores and uneven tone in every picture prompt. «Freckles» covers her in them, so it is not there.
+- Only Qwen Image Edit in ComfyUI. Explicit spots follow the same rule as explicit pictures (18+ and his own PC). A reload loses a running fix, not the picture.
+
 ## 0.21.3 — her clothes let go of the reference
 - The line about ears and a tail (0.21.1) said «exactly as in the reference» and stood before the clothes, so the model could keep the clothes of the reference as well (owner: a look kept the waistcoat and the shorts). It now comes after the clothes and does not point at the reference. Prompts of characters without such traits are unchanged.
 
