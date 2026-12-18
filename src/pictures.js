@@ -25,8 +25,8 @@ const Pictures = (function () {
   // the card may add what she wears «at home …»: another outfit, and about her hands; it is not for a picture
   const dressText = t => String(t || '').replace(/\s+/g, ' ').replace(/[;,]\s*at home\b[^.;]*/i, '').trim();
   const isMinor = t => MINOR_EN.test(t) || MINOR_CYR.test(t);
-  // 0.22.0: skin in words. No «freckles»: the fast model covers her in them
-  const SKIN = 'unretouched raw photo, real skin with fine pores and slight uneven tone';
+  // 0.22.0: skin in words. No «freckles»: the fast model covers her in them. 0.23.0: no «pores», «real skin», «unretouched» either: close up they became wrinkles and hairy arms
+  const skin = age => 'raw photo, ' + (Number(age) >= 40 ? 'natural skin that fits her age, with a fine texture' : 'smooth soft young skin with a natural fine texture');
   const SHEER = /\b(sheer|see-?through|transparent|translucent|mesh|fishnet|crotchless|cupless|open-?cup|pasties|naked|nude|topless)\b|прозор|напівпрозор|полупрозрач|прозрач|сітчаст|сетчат|гола|голий|гол[аи]я/iu;
   // 0.21.1: what is not human in her looks (cat ears, a tail, horns, wings). A picture made from the reference keeps «face, hair, skin» and drops the rest as an ornament, so it is named as a part of her body.
   // 0.21.3: without «exactly as in the reference», and after the clothes: that wording made the model keep the reference's clothes too
@@ -44,7 +44,7 @@ const Pictures = (function () {
     if (!checkText(looks).ok) return { ok: false, why: 'Her looks contain content that is not allowed.' };
     const col = PIC.colors[color] || PIC.colors.black;
     return { ok: true, prompt: `Full-body photo of an adult woman, ${age} years old; ${ageLook(age)}. ${PIC_FACE}Looks: ${looks.slice(0, LIMITS.looks)} She wears a simple ${col} bikini. ` + PIC_POSE + PIC_CAM +
-      'Head to feet in frame, sharp detailed face with clear natural eyes, realistic ' + SKIN + ', soft even light, plain dark navy background.' };
+      'Head to feet in frame, sharp detailed face with clear natural eyes, realistic ' + skin(age) + ', soft even light, plain dark navy background.' };
   }
   // what her clothes text says about nudity: the state decides, not a switch ('naked' | 'topless' | 'bottomless' | '')
   function nudity(t) {
@@ -152,7 +152,7 @@ const Pictures = (function () {
     const sheerParts = ex && !nud ? parsePieces(what).filter(x => SHEER.test(x)) : [], sheer = sheerParts.length > 0;   // sheer cloth is explicit-only; then the picture must really show it
     return { ok: true, nude: ex && (!!nud || sheer), prompt: `The same adult woman (${age} years old) as in the reference image: keep exactly her face, hair, skin, body and proportions. ${nud === 'naked' ? 'Now she is completely naked, no clothes at all: bare breasts with natural nipples, natural anatomically correct female genitals (vagina). She is barefoot: bare feet, no shoes, no socks, no boots, even if the reference shows shoes.' : 'Now she wears: ' + what + (nud ? ' (' + nud + ')' : '') + '.' + (/barefoot|босоніж|босиком|без взутт/iu.test(what) || !footListed(what) ? ' She is barefoot: bare feet, no shoes, no socks, even if the reference shows shoes.' : ' Her footwear is exactly the listed one, nothing else.')}${micro ? ' A MICRO bikini: extremely small, tiny triangle cups that barely cover, thin string ties, a minimal thong-style bottom, minimal coverage with large areas of bare skin, not an ordinary bikini.' : ''}${sheer ? ' Sheer pieces, EACH of them clearly see-through and NOT opaque, her skin and the outline of her body visible through the whole piece (sleeves included): ' + sheerParts.join('; ') + '.' : ''}${traitLine(c)} Nothing else: no extra jewellery, chains, trims or ornaments beyond what is listed. ` +
       `The reference shows only who she is; her pose is new: ${poseOf(what)}. The same straight-on camera angle, calm slight smile, looking at the camera. ` +
-      'Head to feet in frame, sharp detailed face with clear natural eyes, realistic ' + SKIN + ', soft even light, plain dark navy background.' };
+      'Head to feet in frame, sharp detailed face with clear natural eyes, realistic ' + skin(age) + ', soft even light, plain dark navy background.' };
   }
   // the same look twice costs nothing: a stable key from the face and the words
   // no picture for exactly this outfit: the closest drawn one (the largest share of its words found in the new outfit; ties go to the newest), or none when they hardly match
@@ -384,16 +384,17 @@ const Pictures = (function () {
     return new Blob([a], { type: m[1] });
   }
   function blobData(b) { return new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); }); }
+  async function comfyUpload(base, src) {
+    const fd = new FormData(), b = dataBlob(src);
+    if (!b) throw new Error('Her reference picture could not be read.');
+    fd.append('image', b, 'genie-ref-' + (b.size % 100000) + '-' + b.size + '.' + (b.type === 'image/png' ? 'png' : 'jpg')); fd.append('overwrite', 'true');
+    const r = await fetch(base + '/upload/image', { method: 'POST', body: fd });
+    if (!r.ok) throw await readError(r, 'ComfyUI upload');
+    const j = await r.json(); return (j.subfolder ? j.subfolder + '/' : '') + j.name;
+  }
   async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect, male, solo, scale, onQueued, start, denoise }) {
     const d = await comfyDetect(url), base = cbase(url);
-    const up = async src => {
-      const fd = new FormData(), b = dataBlob(src);
-      if (!b) throw new Error('Her reference picture could not be read.');
-      fd.append('image', b, 'genie-ref-' + (b.size % 100000) + '-' + b.size + '.' + (b.type === 'image/png' ? 'png' : 'jpg')); fd.append('overwrite', 'true');
-      const r = await fetch(base + '/upload/image', { method: 'POST', body: fd });
-      if (!r.ok) throw await readError(r, 'ComfyUI upload');
-      const j = await r.json(); return (j.subfolder ? j.subfolder + '/' : '') + j.name;
-    };
+    const up = src => comfyUpload(base, src);
     if (start && d.kind !== 'qwen') throw new Error('Fixing a spot needs Qwen Image Edit in ComfyUI.');
     if (start) start = await up(start);
     let image = '';
@@ -408,6 +409,38 @@ const Pictures = (function () {
     const id = (await r.json()).prompt_id;
     if (onQueued) onQueued(id);   // 0.15.3 fix: the page keeps the id, so a reload can pick the picture up or cancel it
     return comfyResult(url, id, seed);
+  }
+  // 0.23.0: where the faces and hands are (SAM 3.1, optional): { faces, hands }, each { x, y, width, height, score } in the picture's pixels, or null when its weights are not there.
+  // «:4» is how many of them it may return (one without it); the words go to the model on his PC only
+  const SAM = { ask: { faces: "woman's face:3", hands: 'hand:6' }, threshold: 0.5, timeout: 3 * 60 * 1000 };
+  function samWorkflow(ckpt, image) {
+    const g = { img: { class_type: 'LoadImage', inputs: { image } }, ck: { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: ckpt } } };
+    for (const k of Object.keys(SAM.ask)) {
+      g['t_' + k] = { class_type: 'CLIPTextEncode', inputs: { clip: ['ck', 1], text: SAM.ask[k] } };
+      g['d_' + k] = { class_type: 'SAM3_Detect', inputs: { model: ['ck', 0], image: ['img', 0], conditioning: ['t_' + k, 0], threshold: SAM.threshold, refine_iterations: 0, individual_masks: false } };
+      g['out_' + k] = { class_type: 'PreviewAny', inputs: { source: ['d_' + k, 1] } };
+    }
+    return g;
+  }
+  const parseBoxes = o => { try { return JSON.parse(o.text[0]).flat(2).filter(b => b && b.width > 0 && b.height > 0); } catch (e) { return []; } };
+  async function comfySpots(url, src, onQueued) {
+    const ckpt = pick(await cchoices(url, 'CheckpointLoaderSimple', 'ckpt_name'), /sam3/i); if (!ckpt || (await cchoices(url, 'SAM3_Detect', 'threshold')) === null) return null;
+    const base = cbase(url), image = await comfyUpload(base, src), r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: samWorkflow(ckpt, image), client_id: 'genie' }) });
+    if (!r.ok) throw await readError(r, 'ComfyUI'); const id = (await r.json()).prompt_id; if (onQueued) onQueued(id);
+    for (const t0 = Date.now(); Date.now() - t0 < SAM.timeout;) {
+      await new Promise(ok => setTimeout(ok, COMFY.poll)); let h = null; try { h = (await cget(url, '/history/' + id))[id]; } catch (e) { h = null; } if (!h) continue;
+      if ((h.status || {}).status_str === 'error') throw new Error('SAM3 could not read the picture.');
+      const o = h.outputs || {}; if (o.out_faces || o.out_hands) return { faces: parseBoxes(o.out_faces), hands: parseBoxes(o.out_hands) };
+      if ((h.status || {}).completed) return { faces: [], hands: [] };
+    }
+    throw new Error('ComfyUI took too long to find the spots.');
+  }
+  // what «Improve» redraws: her face (the largest one) and the hands that belong to the people in front (by size next to that face). Big ones have their detail already. → [{ part, x, y, share }], hands first
+  function improveSpots(found, w, h) {
+    const side = b => Math.max(b.width, b.height), m = Math.min(w, h), at = (b, part, pad) => ({ part, x: (b.x + b.width / 2) / w, y: (b.y + b.height / 2) / h, share: Math.max(0.06, side(b) * pad / m) });
+    const face = ((found && found.faces) || []).slice().sort((a, b) => side(b) - side(a))[0], least = face ? side(face) * 0.38 : m * 0.05;
+    const hands = ((found && found.hands) || []).filter(b => side(b) >= least).sort((a, b) => side(b) - side(a)).slice(0, 3).map(b => at(b, 'hand', 1.25));
+    return hands.concat(face ? [at(face, 'face', 1.35)] : []).filter(s => s.share <= 0.5);
   }
   // wait for a queued ComfyUI prompt and fetch its picture: { src, cost, seed }
   async function comfyResult(url, id, seed) {
@@ -528,14 +561,14 @@ const Pictures = (function () {
     const setting = o.setting || `a cosy place, ${dayLight(Number.isFinite(o.hour) ? o.hour : 19)}`;
     const bare = ex && (!!nud || !!o.nude);
     return { ok: true, nude: bare, male: bare && !!o.pair, solo: !o.pair, prompt: `The same adult woman as in the reference image (${age} years old): keep exactly her face, hair, skin, body and proportions.${o.close ? '' : traitLine(c)} ${nud === 'naked' || (ex && o.nude) ? (o.noGenital ? 'She is naked: bare breasts with natural nipples; her legs, hands and arms are placed exactly as described, her pose is not more open or more exposed than described.' : 'She is naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina).') : 'She wears: ' + what + (nud ? ' (' + nud + ')' : '') + '.' + (footListed(what) ? '' : ' No footwear is listed, so her feet are bare.')}${capt} ` +
-      (o.close ? '' : 'The reference shows only who she is; her pose is new. ') + `Pose: ${pose}${o.pose && !/Seen from|angle shot|view|Shot over|mirror photo|full-body|waist-up/.test(pose) ? camera(pose) : ''}${o.pose && o.pair ? ' Reproduce exactly this arrangement of the two bodies.' : ''} ${o.close ? 'An extreme close-up' : PHOTO_SIZES[o.aspect] || PHOTO_SIZES['2:3']}. Setting: ${setting}. ` + (o.pair ? '' : 'Only she is in the photo, alone; no other person anywhere in the frame. ') +
-      (o.close ? 'Candid realistic ' + SKIN + ', sharp detail, no text, no watermark.' : 'Candid realistic photo, sharp detailed face with clear natural eyes, ' + SKIN + ', no text, no watermark.') };
+      (o.close ? '' : 'The reference shows only who she is; her pose is new. ') + `Pose: ${pose}${o.pose && !o.close && !/Seen from|angle shot|view|Shot over|mirror photo|full-body|waist-up/.test(pose) ? camera(pose) : ''}${o.pose && o.pair ? ' Reproduce exactly this arrangement of the two bodies.' : ''} ${o.close ? 'An extreme close-up' : PHOTO_SIZES[o.aspect] || PHOTO_SIZES['2:3']}. Setting: ${setting}. ` + (o.pair ? '' : 'Only she is in the photo, alone; no other person anywhere in the frame. ') +
+      (o.close ? 'Candid realistic ' + skin(age) + ', sharp detail, no text, no watermark.' : 'Candid realistic photo, sharp detailed face with clear natural eyes, ' + skin(age) + ', no text, no watermark.') };
   }
   // 0.22.0: one spot of a finished picture, cut out, redrawn large and put back. The blurred cut is only the start of the drawing, never a reference:
   // shown as a reference it was copied together with its blur (tests of 2026-12-18). Her face has her portrait as the reference, everything else has none.
-  // part: 'face' | 'his' | 'hand' | 'other'; o: { words, wear, nude, explicit, userLooks, strong }
+  // part: 'face' | 'his' | 'hand' | 'hishand' | 'other'; o: { words, wear, nude, explicit, userLooks, strong }
   // parts: the circle that is replaced, as a share of the shorter side; around: how much more the model sees, so the cloth around a hand is not replaced with it
-  const FIX = { side: 1024, around: 1.5, parts: { face: 0.215, his: 0.215, hand: 0.173, other: 0.2 }, denoise: 0.5, strong: 0.7 };
+  const FIX = { side: 1024, around: 1.5, parts: { face: 0.215, his: 0.215, hand: 0.173, hishand: 0.19, other: 0.2 }, denoise: 0.5, hand: 0.42, strong: 0.7 };
   function fixDraft(c, part, o) {
     o = o || {};
     const words = String(o.words || '').replace(/\s+/g, ' ').replace(/[.\s]+$/, '').trim().slice(0, 300), wear = dressText(o.wear || '').replace(/\.$/, '').slice(0, 250), ex = !!o.explicit, nud = nudity(wear) || (o.nude ? 'naked' : '');
@@ -545,15 +578,15 @@ const Pictures = (function () {
     const age = Math.max(18, Math.floor(Number(c && c.age) || 18)), says = words ? ` ${words[0].toUpperCase() + words.slice(1)}.` : '';
     const her = nud === 'naked' ? ' She is naked.' : wear ? ` She wears: ${wear}${nud ? ' (' + nud + ')' : ''}.` : '';
     const his = String(o.userLooks || '').replace(/\s+/g, ' ').trim().slice(0, 300), safeHis = his && !unsafe(his) && !sexual(his) ? ' ' + his.replace(/[.\s]*$/, '.') : '';
-    const what = part === 'face' ? `A sharp high-resolution close-up portrait photo of the same adult woman (${age} years old) as in the reference image. Clear detailed eyes, separate eyelashes, individual hair strands.`
+    const what = part === 'face' ? `A sharp high-resolution close-up portrait photo of the same adult woman (${age} years old) as in the reference image. Clear detailed eyes, natural eyelashes, individual hair strands.`
       : part === 'his' ? `A sharp high-resolution close-up portrait photo of an adult man's face.${safeHis} Clear detailed eyes, individual hair strands.`
-        : part === 'hand' ? "A sharp high-resolution close-up photo of an adult's hand: one thumb and four slender fingers, correct joints, short neat nails."
+        : part === 'hand' || part === 'hishand' ? `A sharp high-resolution close-up photo of the hand of ${part === 'hand' ? `an adult woman, ${age} years old: one thumb and four slender fingers, delicate, with smooth skin, a slim wrist, correct joints and short neat nails` : 'an adult man: one thumb and four fingers, correct joints, short nails'}.`
           : `A sharp high-resolution close-up photo, one detail of a picture of an adult woman (${age} years old).${her}`;
-    return { ok: true, ref: part === 'face', nude: ex && part === 'other' && !!(nud || sexual(words)), denoise: o.strong ? FIX.strong : FIX.denoise, prompt: what + says + ' Natural ' + SKIN + ', crisp focus, 85mm lens, no text.' };
+    return { ok: true, ref: part === 'face', nude: ex && part === 'other' && !!(nud || sexual(words)), denoise: o.strong ? FIX.strong : part === 'hand' ? FIX.hand : FIX.denoise, prompt: what + says + ' ' + (/^his/.test(part) ? 'Raw photo, natural skin' : skin(age).replace(/^r/, 'R')) + ', crisp focus, 85mm lens, no text.' };
   }
   // «show me»: he asked her to show something. A close request is a close-up of that place; otherwise she takes the pose that shows it best (lifts the skirt, pulls the sweater aside) instead of undressing
-  const CLOSE = /close-?up|closer|macro|zoom|extreme|detail of|крупн|ближче|впритул/i;
-  const SHOW_REQ = /покаж|показа|дай (?:мені )?(?:подивит|глянут)|дозволь подивит|ближче|крупн|впритул|zoom|show me|show (?:it|that|them|us)|let me see|can i see|closer|close-?up|покажи|покажите|дайте посмотреть|хочу побачити|хочу бачити|поверн(?:и|іться)сь|розверн(?:и|іться)сь|повернис|покрутис|обернис|спиною|зі спини|зі? спини|ззаду|збоку|у профіль|в профіль|зверху|знизу|нагнис|нахилис|нахил(?:и|ись) |повернись|turn around|turn (?:to|your)|bend over|lean (?:over|forward)|from behind|from (?:the )?(?:side|above|below)|твоя спина|покажи спину/iu;
+  const CLOSE = /close-?up|closer|macro|zoom|extreme|detail of|крупн|ближче|впритул|клоу?[сз]-?\s?ап/i;
+  const SHOW_REQ = /клоу?[сз]-?\s?ап|(?:зроб\p{L}*|роб\p{L}*|скин\p{L}*|надішл\p{L}*|пришл\p{L}*|дай)\s(?:\p{L}+\s){0,2}(?:фото|фотк|знім|селфі)|с?фотк\p{L}+|сфотограф|take (?:a |another )?(?:photo|picture|selfie)|покаж|показа|дай (?:мені )?(?:подивит|глянут)|дозволь подивит|ближче|крупн|впритул|zoom|show me|show (?:it|that|them|us)|let me see|can i see|closer|close-?up|покажи|покажите|дайте посмотреть|хочу побачити|хочу бачити|поверн(?:и|іться)сь|розверн(?:и|іться)сь|повернис|покрутис|обернис|спиною|зі спини|зі? спини|ззаду|збоку|у профіль|в профіль|зверху|знизу|нагнис|нахилис|нахил(?:и|ись) |повернись|turn around|turn (?:to|your)|bend over|lean (?:over|forward)|from behind|from (?:the )?(?:side|above|below)|твоя спина|покажи спину/iu;
   // camera words in his or her description: the framing is spelled out so the picture model obeys it
   const CAMERA = [
     [/from behind|rear view|back view|seen from the back|from the back/i, 'Seen from behind: the camera is behind her, her back and the curve of her hips face the lens; her face is turned away or shown in profile over her shoulder.'],
@@ -566,6 +599,9 @@ const Pictures = (function () {
     [/full[- ]body|head to toe|whole body/i, 'A full-body shot, from head to feet.'],
     [/waist[- ]up|half[- ]body|bust shot|upper body/i, 'A waist-up shot.']
   ];
+  // a close-up keeps only the side: «her back and the curve of her hips face the lens» beside «the frame filled with her ear» gave a collage of both (owner, 0.22.0)
+  const SIDE = [[/from behind|rear view|back view|from the back/i, 'from behind it'], [/from above|high angle|top-?down|overhead/i, 'from above, at a high angle'], [/from below|low angle/i, 'from below, at a low angle'], [/side view|from the side|in profile/i, 'from the side']];
+  const closeCamera = t => { const s = SIDE.find(x => x[0].test(t)); return (s ? ` The camera looks at it ${s[1]}.` : '') + ' One single photograph, one continuous frame from edge to edge.'; };
   const camera = t => CAMERA.filter(x => x[0].test(t)).slice(0, 2).map(x => ' ' + x[1]).join('');
   function showDraft(c, desc, wear, explicit) {
     desc = String(desc || '').replace(/\s+/g, ' ').trim().slice(0, 300);
@@ -575,8 +611,15 @@ const Pictures = (function () {
     const genital = /\b(vulva|vagina|vaginal|labia|pussy|clitoris|genitals?|crotch)\b/i.test(desc), faceWord = /\b(face|mouth|tongue|teeth|eyes?|smile|cheeks?|nose)\b|\blips\b/i.test(desc);
     const noFace = genital ? ' This is an anatomical close-up of her vulva between her thighs, NOT her mouth and NOT her face: no face, no mouth, no lips of the mouth anywhere in the frame.' : !faceWord ? ' No face and no mouth in the frame.' : '';
     const close = CLOSE.test(desc), wantNude = !!explicit && (sexual(desc) || SHEER.test(desc));
+    // a close-up of something that is not her clothes: without the list of clothes and the words about her body, or the model adds the whole of her beside it
+    const now = dressText(wear || (c && c.appearance)), age = Math.max(18, Math.floor(Number(c && c.age) || 18));
+    if (close && !genital && !wantNude && !nudity(now) && !classes(desc).length && !/\b(clothes|outfit|collar|sleeves?|buttons?|neckline|chest|hips?|waist|legs?|thighs?|back)\b/i.test(desc)) {
+      if (!checkText(now).ok || isMinor(now) || (!explicit && SHEER.test(now))) return { ok: false, why: 'blocked' };
+      const s = SIDE.find(x => x[0].test(desc)), subj = desc.replace(/^(?:an? )?(?:extreme )?close-?up (?:photo |shot )?(?:of )?/i, '').replace(/[.\s]+$/, '');
+      return { ok: true, nude: false, male: false, solo: true, prompt: `One extreme close-up macro photograph of one thing: ${subj}. It fills the whole frame from edge to edge, cut off by the edges of the photo, with nothing beside it and only a soft blur behind it.${s ? ` The camera looks at it ${s[1]}.` : ''} It belongs to the adult woman (${age} years old) in the reference image: the same colours, hair and skin.${noFace}${/\bher (?:\w+ )?(?:face|mouth|eyes?|lips|smile|nose)\b/i.test(subj) ? ' The same face.' : ''} Candid realistic ${skin(age)}, sharp detail, no text, no watermark.` };
+    }
     const d = photoDraft(c, { aspect: close ? '1:1' : '2:3', wear, explicit: !!explicit, nude: wantNude, close,
-      pose: close ? `An extreme close-up photo, the camera very close, the frame filled with exactly this: ${desc}. Nothing else is in the frame.${noFace}${camera(desc)}`
+      pose: close ? `An extreme close-up photo, the camera very close, the frame filled with exactly this: ${desc}. Nothing else is in the frame.${noFace}${closeCamera(desc)}`
         : `She takes the pose that shows this best: ${desc}. She keeps her clothes on and shows by lifting, pulling aside or opening them, unless the description says she takes them off.${camera(desc)}`,
       setting: 'the same place as in the chat' });
     return d;
@@ -689,6 +732,6 @@ const Pictures = (function () {
   // does this provider keep her face when she changes clothes (takes a reference picture)?
   const takesRef = st => st.picProvider === 'openrouter' || st.picProvider === 'comfy' || (st.picProvider === 'kobold' && (KPIC.presets[st.picPreset || 'kontext'] || {}).ref !== false);
 
-  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, traitLine, fixDraft, FIX, photoDraft, selfieDraft, showDraft, showAsk, parseShow, SHOW_REQ, SERIES_REQ, seriesCount, seriesAsk, parseSeries, seriesDraft, camera, RES, resScale, scaled, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, POSE_V, ARMS, outfitKey, newestLook, oldPose, nearestLook, provider, takesRef, explicitOk, nudity, trAsk, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, roomClothesAsk, parseRoomClothes, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
+  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, traitLine, fixDraft, FIX, comfySpots, samWorkflow, parseBoxes, improveSpots, photoDraft, selfieDraft, showDraft, showAsk, parseShow, SHOW_REQ, SERIES_REQ, seriesCount, seriesAsk, parseSeries, seriesDraft, camera, RES, resScale, scaled, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, POSE_V, ARMS, outfitKey, newestLook, oldPose, nearestLook, provider, takesRef, explicitOk, nudity, trAsk, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, roomClothesAsk, parseRoomClothes, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Pictures;

@@ -1227,3 +1227,20 @@ test('0.22.0: a spot is redrawn from its own cut, with the same safety rules as 
   const d = { kind: 'qwen', unet: 'u', clip: 'c', vae: 'v', lora: 'l', v2511: true, refMethod: { name: 'm', value: 'x' } }, a = P.comfyWorkflow(d, { prompt: 'p', start: 's.png', denoise: 0.5 }), n = P.comfyWorkflow(d, { prompt: 'p', image: 'r.png', denoise: 0.5 });
   assert(a.lat.class_type === 'VAEEncode' && a.start.inputs.image === 's.png' && a.ks.inputs.denoise === 0.5 && !a.posm && !a.pos.inputs.image1); assert(n.lat.class_type === 'EmptySD3LatentImage' && n.ks.inputs.denoise === 1 && n.posm);
 });
+// ---- 0.23.0: improve, a close-up that stays one photo, asking for pictures in plain words ----
+test('0.23.0: the spots of «Improve»: her face and the hands in front, not the people behind', () => {
+  // real answers of SAM 3.1 for a photo in a bar: her hands and face, then a hand and a face in the background
+  const b = (x, y, width, height) => ({ x, y, width, height, score: 0.9 }), raw = list => ({ text: [JSON.stringify([list], null, 4)] });
+  const hands = P.parseBoxes(raw([b(129.5, 447, 135.75, 69.5), b(657.5, 439, 34.5, 36)])), faces = P.parseBoxes(raw([b(378.75, 99.8, 105.5, 143.5), b(656, 336.5, 49, 66.25)])), s = P.improveSpots({ hands, faces }, 832, 1248);
+  assert.deepStrictEqual(s.map(x => x.part), ['hand', 'face']); assert(Math.abs(s[0].x - 197.4 / 832) < 0.01 && Math.abs(s[1].y - 171.5 / 1248) < 0.01 && s[1].share > 0.2 && s[1].share < 0.26);
+  assert.strictEqual(P.improveSpots({ faces: [b(100, 100, 600, 800)], hands: [] }, 1024, 1024).length, 0); assert.strictEqual(P.improveSpots({ faces: [], hands: [b(5, 5, 60, 60)] }, 832, 1248).length, 1); assert.deepStrictEqual(P.parseBoxes(undefined), []);
+  const g = P.samWorkflow('sam3.1.safetensors', 'a.png'); assert(g.out_hands && g.out_faces && g.t_hands.inputs.text === 'hand:6');
+});
+test('0.23.0: close-ups, skin and plain words', () => {
+  const d = P.showDraft(jin, 'close-up of her ear, from behind', 'a grey dress', false).prompt; assert(!/curve of her hips/.test(d) && /from behind it/.test(d) && /One extreme close-up macro photograph/.test(d) && !/grey dress/.test(d)); assert(/grey dress/.test(P.showDraft(jin, "close-up of the collar of her dress", "a grey dress", false).prompt)); assert(!P.showDraft(jin, "close-up of her ear", "a sheer dress", false).ok);
+  assert(/curve of her hips/.test(P.showDraft(jin, 'standing by the window, from behind', 'a grey dress', false).prompt));
+  for (const p of [P.photoDraft(jin, { aspect: '2:3', wear: 'a grey dress', hour: 12 }).prompt, P.fixDraft(jin, 'hand', { wear: 'a grey dress' }).prompt, d]) assert(!/pores|unretouched|real skin/.test(p) && /skin/.test(p));
+  assert(/adult man/.test(P.fixDraft(jin, 'hishand', {}).prompt) && /adult woman/.test(P.fixDraft(jin, 'hand', {}).prompt));
+  for (const t of ['зробити фото її котячих вушок близько', 'клоусап вушок котячих', 'клоузап', 'сфоткай себе', 'скинь мені селфі', 'take a photo of you']) assert(P.SHOW_REQ.test(t), t);
+  for (const t of ['Привіт, як справи?', 'Вчора дивився старі фото', 'Я роблю каву']) assert(!P.SHOW_REQ.test(t), t);
+});

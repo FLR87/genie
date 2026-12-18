@@ -1,5 +1,11 @@
 # HISTORY — Genie (newest first)
 
+## 0.23.0 — Improve, close-ups and series by buttons
+- «✨ Improve» in the viewer: SAM 3.1 in ComfyUI finds her face and hands (2–7 s), each is redrawn large and put back, one undo for all. `improveSpots` leaves out people in the background (by size next to her face) and anything that is large already. Without the weights it says which file is missing. A prompt word returns one object unless it says how many (`hand:6`).
+- 📷 sheet: «Close-up» (what to show, seen from) and «Series» (what happens, 3–6 shots), so nothing has to be guessed from the chat. The chat also understands «зроби фото…», «клоусап», «сфоткай».
+- A close-up «from behind» was a collage of her ears, back and tail: the prompt listed all her clothes, her body and «her back and the curve of her hips face the lens». A close-up of something that is not her clothes is now its own short prompt: one thing, the side, her colours (checked on the owner's PC: ears from three sides, one photo each).
+- Skin words of 0.22.0 («real skin», «pores», «unretouched») aged her close up and gave hairy arms: `skin(age)` instead. Hands are drawn as a young woman's and changed less (denoise 0.42); «His hand» is a separate choice in a pair photo.
+
 ## 0.22.0 — fix a spot
 - In the full-screen viewer of a stored picture: «Fix a spot» → tap → her face / hand / something else → Redraw. The spot goes to ComfyUI at 1024 px and comes back with a soft round edge; the picture grows up to 2x so the detail survives; «As it was» swaps the last fix.
 - What the tests on the owner's PC showed (Qwen Image Edit 2511 Q4, 8 steps): the blurred cut given as a **reference** is copied with its blur, at any denoise. As the **start** of the drawing (img2img, denoise 0.5) without a reference it gets real joints, nails and pores and stays in place; a face also gets her portrait as the reference. The model sees 1.5x more than the circle that is replaced. Known limit: coarse knitwear around a hand can show a patch.

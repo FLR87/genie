@@ -111,7 +111,7 @@
     row.classList.toggle('typing', !Core.textOf(m)); row.innerHTML = fmt(Core.textOf(m));
     const log = $('log'); if (log.scrollHeight - log.scrollTop - log.clientHeight < 120) log.scrollTop = log.scrollHeight;
   }
-  function note(t, bad, act) { notes = [{ t, bad, act }]; renderLog(true); }
+  function note(t, bad, act) { notes = t ? [{ t, bad, act }] : []; renderLog(true); }
   function renderHead() {
     const c = lookCard();
     $('hface').innerHTML = face(c) ? `<img class="face" src="${face(c)}" alt="" style="width:44px;height:44px">` : esc((c.name || '?')[0]);

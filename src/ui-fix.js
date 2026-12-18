@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const U = window.GenieUI, { $, esc } = U, PS = () => U.pics, F = Pictures.FIX, box = $('zoom'), im = box.querySelector('img'), bar = $('fixbar'), ring = $('fixring');
-  const KINDS = ['photo', 'selfie', 'look'], NAMES = { face: '🙂 Her face', his: '🧔 His face', hand: '✋ Hand', other: '✨ Something else' };
+  const KINDS = ['photo', 'selfie', 'look'], NAMES = { face: '🙂 Her face', his: '🧔 His face', hand: '✋ Her hand', hishand: '🤚 His hand', other: '✨ Something else' };
   let pid = '', on = false, at = null, part = '', k = 1, strong = false, words = '', msg = '';
   const busy = new Map();   // picture id → its state in words: one fix of a picture at a time
   const pic = () => pid && PS().get(pid), cardOf = p => U.cards().find(c => c.id === p.card) || U.card();
@@ -15,9 +15,9 @@
     const p = pic(), can = p && KINDS.includes(p.kind) && U.st.picProvider === 'comfy'; ring.hidden = !(on && at); box.classList.toggle('fix', !!(can && on && !busy.has(p.id))); bar.hidden = !can; if (!can) return;
     if (busy.has(p.id)) { on = false; ring.hidden = true; bar.innerHTML = `<p class="hint">🔧 ${esc(busy.get(p.id))}</p>`; return; }
     const back = p.prev ? '<button data-fx="undo">↩ As it was</button>' : '', line = msg ? `<p class="hint">${esc(msg)}</p>` : '';
-    if (!on) bar.innerHTML = `${line}<div class="btns"><button data-fx="on">🔧 Fix a spot</button>${back}</div>`;
+    if (!on) bar.innerHTML = `${line}<div class="btns"><button class="pri" data-fx="auto">✨ Improve</button><button data-fx="on">🔧 Fix a spot</button>${back}</div>`;
     else if (!at) bar.innerHTML = `${line}<p class="hint">Tap the spot that came out wrong.</p><div class="btns"><button data-fx="off">Cancel</button></div>`;
-    else bar.innerHTML = `${line}<div class="btns">${Object.keys(NAMES).filter(x => x !== 'his' || p.pair).map(x => `<button data-part="${x}" class="${part === x ? 'pri' : ''}">${NAMES[x]}</button>`).join('')}</div>
+    else bar.innerHTML = `${line}<div class="btns">${Object.keys(NAMES).filter(x => !/^his/.test(x) || p.pair).map(x => `<button data-part="${x}" class="${part === x ? 'pri' : ''}">${NAMES[x]}</button>`).join('')}</div>
       ${part ? `<input id="fx-w" maxlength="300" placeholder="${part === 'other' ? 'What is it? For example: a bare foot on the floor' : 'In your own words, if you like'}" value="${esc(words)}">` : '<p class="hint">What is in the circle?</p>'}
       <div class="btns"><button data-fx="less" aria-label="Smaller circle">−</button><button data-fx="more" aria-label="Larger circle">+</button>${part ? `<button data-fx="strong" class="${strong ? 'pri' : ''}">Stronger</button><button class="pri" data-fx="go">Redraw</button>` : ''}<button data-fx="off">Cancel</button></div>`;
     place();
@@ -45,6 +45,7 @@
     if (a === 'strong') strong = !strong;
     if (a === 'undo') return undo(pic());
     if (a === 'go') return go(pic());
+    if (a === 'auto') { const why = PS().check(); if (why) msg = why; else return improve(pic()); }
     paint();
   });
 
@@ -72,11 +73,39 @@
     }
     g.putImageData(old, q.x, q.y); return cv.toDataURL('image/jpeg', 0.93);
   }
+  // one spot of `src` redrawn and put back; `tell` shows where it is
+  async function redraw(p, c, src, d, spot, share) {
+    const i = await image(src), q = square(i.width, i.height, spot, share), [cv, g] = canvas(F.side, F.side); g.drawImage(i, q.x, q.y, q.s, q.s, 0, 0, F.side, F.side);
+    const ref = d.ref ? await portrait(c) : null, r = await PS().draw(d.prompt, ref ? [ref] : null, undefined, { aspect: '1:1', nude: d.nude, start: cv.toDataURL('image/png'), denoise: d.denoise });
+    return merge(src, r.src, spot, share);
+  }
+  const tellOf = p => t => { busy.set(p.id, t); if (pid === p.id) paint(); };
+  function finish(p, err, good) { busy.delete(p.id); if (pid === p.id) { msg = err || good; on = false; at = null; paint(); } else if (err) U.note('The picture was not changed: ' + err); }
+  // «Improve»: her face and hands found by SAM3, each redrawn large, one after another in one place of the queue; «As it was» takes all of it back
+  async function improve(p) {
+    if (!p || busy.has(p.id)) return; const c = cardOf(p), ex = Pictures.explicitOk(U.st), tell = tellOf(p); let err = '', good = '';
+    tell(PS().busy() ? 'In the queue…' : 'Looking for her face and hands…');
+    await PS().run(async j => {
+      try {
+        if (j.cancelled) return; tell('Looking for her face and hands…');
+        const src = p.src, i = await image(src), found = await Pictures.comfySpots(U.st.comfyUrl, src, id => { j.comfyId = id; }); if (j.cancelled) return;
+        if (!found) throw new Error('ComfyUI needs one more file for this: sam3.1_multiplex_fp16.safetensors in models/checkpoints. «Fix a spot» works without it.');
+        const spots = Pictures.improveSpots(found, i.width, i.height); if (!spots.length) { good = 'No small face or hands here. «Fix a spot» redraws anything you tap.'; return; }
+        let out = src, n = 0;
+        for (const s of spots) {
+          const d = Pictures.fixDraft(c, s.part, { nude: p.nude, explicit: ex }); if (!d.ok) throw new Error(d.why);
+          tell(`Redrawing ${++n} of ${spots.length}: ${s.part === 'face' ? 'her face' : 'a hand'}…`); out = await redraw(p, c, out, d, s, s.share); if (j.cancelled) return;
+        }
+        p.prev = src; await store(p, out); good = 'Done. Not better? Take it back.';
+      } catch (e) { if (!j.cancelled) err = e.message; }
+    }, 'Improve');
+    finish(p, err, good || 'Stopped.');
+  }
   async function go(p) {
     if (!p || !at || !part || busy.has(p.id)) return;
     const c = cardOf(p), ex = Pictures.explicitOk(U.st), spot = at, share = size(), what = part, text = words.trim(), hard = strong, opt = w => ({ words: w, wear: p.wear || '', nude: p.nude, explicit: ex, userLooks: U.st.userLooks, strong: hard });
     if (text && !Core.checkText(text).ok) { msg = 'That text is not allowed.'; return paint(); }
-    const tell = t => { busy.set(p.id, t); if (pid === p.id) paint(); };
+    const tell = tellOf(p);
     tell(PS().busy() ? 'In the queue…' : 'Redrawing the spot: about a minute…');
     let err = '';
     try {
@@ -84,12 +113,10 @@
       await PS().run(async j => {
         try {
           if (j.cancelled) return; tell('Redrawing the spot: about a minute…');
-          const src = p.src, i = await image(src), q = square(i.width, i.height, spot, share), [cv, g] = canvas(F.side, F.side); g.drawImage(i, q.x, q.y, q.s, q.s, 0, 0, F.side, F.side);
-          const ref = d.ref ? await portrait(c) : null, r = await PS().draw(d.prompt, ref ? [ref] : null, undefined, { aspect: '1:1', nude: d.nude, start: cv.toDataURL('image/png'), denoise: d.denoise });
-          if (j.cancelled) return; const out = await merge(src, r.src, spot, share); p.prev = src; await store(p, out);
+          const src = p.src, out = await redraw(p, c, src, d, spot, share); if (j.cancelled) return; p.prev = src; await store(p, out);
         } catch (e) { err = e.message; }
       }, 'Fix: ' + NAMES[what]);
     } catch (e) { err = e.message; }
-    busy.delete(p.id); if (pid === p.id) { msg = err || 'Done. Not better? Take it back, or try again.'; on = false; at = null; paint(); } else if (err) U.note('The spot was not fixed: ' + err);
+    finish(p, err, 'Done. Not better? Take it back, or try again.');
   }
 })();
