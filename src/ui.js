@@ -51,6 +51,7 @@
   const saveCards = () => { ls.setItem('genie.cards', JSON.stringify(cards)); ls.setItem('genie.active', active); ls.setItem('genie.rooms', JSON.stringify(rooms)); };
   const saveSettings = () => ls.setItem('genie.settings', JSON.stringify(st));
   if (cards.map(migrateJin).some(Boolean)) saveCards();   // 0.12.0: the new default sentences, only where the old default text is untouched
+  if (cards.filter(migrateMiaText).length) saveCards();   // 0.23.8: her quiet side, the same rule
   const ms = () => st.memory;
   const saveMem = () => ls.setItem('genie.mem.' + cid(), JSON.stringify(mem));
   const loadMem = () => { mem = Object.assign(Memory.newMemory(), jget('genie.mem.' + cid(), {})); };

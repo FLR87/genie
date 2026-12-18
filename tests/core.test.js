@@ -1347,3 +1347,11 @@ test('0.23.7: bitter words about himself are never passed over; a turn to her en
   const u = C.newMsg('user', 'мене можна викинути'); u.calm = true; let sent = ''; const llm = { complete: async m => { sent = m[m.length - 1].content; return { text: 'Чую.', cost: 0 }; } };
   return C.generate({ llm, card: jin, st: st({ mode: 'companion' }), msgs: [u] }).then(() => { assert(/his own worth/.test(sent)); assert(S.heart(['я виснажений']) && !S.heart(['я виснажений', 'обіймаю тебе']) && S.heart(['обіймаю тебе', 'я виснажений'])); });
 });
+// ---- 0.23.8: Mia has another face for a bad evening ----
+test('0.23.8: a saved Mia gets the new text once, his own edits stay', () => {
+  const { miaCharacter, migrateMiaText, MIA_OLD_NEW } = require('../src/character-mia.js'), n = miaCharacter(), back = t => MIA_OLD_NEW.reduce((x, [o, w]) => x.replace(w, () => o), t);
+  const old = Object.assign(miaCharacter(), { backstory: back(n.backstory), directive: back(n.directive), example: n.example.split('\n#Example 6')[0] }); assert(old.backstory !== n.backstory && old.directive !== n.directive);
+  assert(migrateMiaText(old)); for (const k of ['backstory', 'directive', 'example']) assert.strictEqual(old[k], n[k], k); assert(!migrateMiaText(old) && !migrateMiaText(miaCharacter()));
+  const own = Object.assign(miaCharacter(), { backstory: 'mine', directive: 'mine too', example: 'x' }); assert(!migrateMiaText(own) && own.backstory === 'mine' && own.example === 'x'); assert(!migrateMiaText(mkRuta()));
+  assert(/another woman/.test(n.backstory) && /the bite is gone/.test(n.directive) && n.sliders.playfulness === 9);
+});

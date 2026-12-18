@@ -1,5 +1,9 @@
 # HISTORY — Genie (newest first)
 
+## 0.23.8 — Mia's other face
+- Owner: she has one emotion even when he is low. Her card now says what she is like then (the sharp tongue goes away, quiet, slow, nothing about herself, the jokes wait for his first one), with an example; the paragraph about her letters is shorter. Sliders, tail, humour and whims are as before.
+- `migrateMiaText`: a saved Mia gets the new sentences only where the old default text is untouched; pictures are not touched. Tone not tried on a live model.
+
 ## 0.23.7 — focus: what he means, what is closed, what was told
 - Owner: she loses focus. She took a figure of speech literally, went back to a subject he had closed, offered a story he had heard, and answered a bitter line about himself with a quip.
 - `Shape.closed`: his own closing words are quoted in the tail for his next 20 messages, and her unfinished threads wait. `Shape.told`: admit it, do not retell, no story debt for six messages. `Shape.SENSE`: always in the tail of a normal reply.
