@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.23.5';
+const BUILD = '0.23.6';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -275,7 +275,7 @@ const CLOSE_LINE = 'You two are in an intimate moment right now. Stay in it: no 
 const PLACES = 'Places and bodies: before you write, settle from the last lines where each of you is (who lies, sits, kneels or stands, on what, facing whom, what is already off) and go on exactly from there. To be somewhere else you must move there in words. Nobody is in two places, reaches across the room, or lies on a ceiling.';
 const HER_FORMS = ' You are a woman: always feminine forms about yourself (сама, рада, зробила), never masculine ones.';
 function impulseLine(c, st, msgs) {
-  if (closeScene(st, msgs)) return '';
+  if (closeScene(st, msgs) || heartOf(st, msgs)) return '';
   const b = boldOf(c); if (b < 7 || !st || (st.mode !== 'companion' && st.mode !== 'roleplay')) return '';
   const users = (msgs || []).filter(m => m.role === 'user' && !m.pending); if (!users.length) return '';
   const sens = Number(((c && c.sliders) || {}).sensuality ?? 5), p = 0.25 + Math.min(3, b - 7) / 3 * 0.10;
@@ -291,7 +291,7 @@ function impulseLine(c, st, msgs) {
 // 0.17.0: her own day: one line of the card's `whims` per calendar day (the same all day, a new one tomorrow). Cards without whims: nothing.
 function whimLine(c, st, msgs, now) {
   const list = String((c && c.whims) || '').split('\n').map(x => x.trim()).filter(Boolean); if (!list.length || !st || st.mode === 'story' || closeScene(st, msgs)) return '';
-  const lu = lastOf(msgs || [], 'user'); if (lu && lu.calm) return '';
+  const lu = lastOf(msgs || [], 'user'); if ((lu && lu.calm) || heartOf(st, msgs)) return '';
   const d = now ? new Date(now) : new Date(), day = Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5);
   const k = list.length, round = Math.floor(day / k), order = list.map((x, i) => [hash32(c.id + round + ':' + i), x]).sort((a, b) => a[0] - b[0]);   // every whim once before any repeats
   return `On your mind today: ${order[day % k][1]}. It is yours, not his: bring it up yourself once when it fits, then let it go; never when he talks about something that matters to him.`;
@@ -308,6 +308,8 @@ function lengthLine(st, msgs) {
 // he wants long messages: the setting «Detailed», or «auto» and he said so in the chat
 const askedLength = msgs => ReplyShape.wants((msgs || []).filter(m => m.role === 'user' && !m.who && !m.pic).map(textOf));
 const wantsLong = (st, msgs) => st.length === 'detailed' || ((st.length || 'auto') === 'auto' && (st.asked != null ? st.asked : askedLength(msgs)) === 'long');
+// he is opening up about something hard (Shape.heart): her impulses, whims, unfinished threads and story debts wait
+const heartOf = (st, msgs) => (st && st.mode === 'story' ? false : st && st.heart != null ? st.heart : ReplyShape.heart((msgs || []).filter(m => m.role === 'user' && !m.who && !m.pic && !m.pending).map(textOf)));
 function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
   const d = now ? new Date(now) : new Date();
   const lines = [memText || '', wear ? `Right now you are wearing exactly: ${String(wear).slice(0, 400)}. Nothing else; stay consistent with it until you change clothes.` : '', wardrobe || '', mood || '', impulse || '', closeScene(st, msgs) ? CLOSE_LINE : '', whimLine(c, st, msgs, now), MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, lengthLine(st, msgs),
@@ -322,14 +324,16 @@ function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
   const lu = lastOf(msgs || [], 'user');
   if (st.mode !== 'story' && !(lu && lu.calm) && questionStreak(msgs || [])) lines.push('Your last replies all ended with a question: end this one with a statement: your last real point, and no soothing line after it.');
   if (st.mode !== 'story' && lu && !lu.calm) {
-    const close = closeScene(st, msgs);
+    const close = closeScene(st, msgs), heart = !close && heartOf(st, msgs);
     const said = (msgs || []).filter(m => !m.pending), last = said[said.length - 1];
     // in a room the line before hers counts too (`who` on a user line = another character), so two do not answer in one mould
     const hers = said.filter(m => (m.role === 'assistant' || m.who) && !m.pic).slice(-8), him = said.filter(m => m.role === 'user' && !m.who).slice(-1)[0];
     lines.push(...ReplyShape.stuck(hers.map(m => (m.role === 'assistant' ? textOf(m) : textOf(m).replace(/^[^:\n]{1,40}: /, ''))), him ? textOf(him) : '', [c.name, st.userName]));
-    if (!close) lines.push(...ReplyShape.habits(said.filter(m => m.role === 'assistant' && !m.pic && !m.who).slice(-6).map(m => stripInner(textOf(m)))));
-    const wheel = ReplyShape.wheel(said.filter(m => m.role === 'user' && !m.who).map(textOf)); if (wheel) lines.push(wheel);
+    if (!close) lines.push(...ReplyShape.habits(said.filter(m => m.role === 'assistant' && !m.pic && !m.who).slice(-6).map(m => stripInner(textOf(m))), heart));
+    if (heart) lines.push(ReplyShape.HEART);
+    const wheel = ReplyShape.wheel(said.filter(m => m.role === 'user' && !m.who).map(textOf)); if (wheel && !heart) lines.push(wheel);
     if (close) lines.push(PLACES); else if (last && last.role === 'assistant') lines.push(ReplyShape.GOON);
+    else if (heart) lines.push(ReplyShape.lineHeart);
     else if (wantsLong(st, msgs)) lines.push(ReplyShape.lineLong);
     else lines.push(ReplyShape.line(said.filter(m => m.role === 'assistant' || m.who).slice(-2).map(m => (m.role === 'assistant' ? textOf(m) : textOf(m).replace(/^[^:\n]{1,40}: /, ''))), hash32('shape:' + c.id + (lu.id || textOf(lu)))));
   }
@@ -652,7 +656,7 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   if (lastUser && (mode === 'send') && !checkText(textOf(lastUser)).ok) return { text: blockedLine(), cost: 0, blocked: true };
   const mood = moodOf(hist);   // from the whole chat, not from the trimmed window
   const impulse = lastUser && mode !== 'open' ? impulseLine(card, st, hist) : '';   // from the whole chat, not from the trimmed window
-  st = Object.assign({}, st, { asked: askedLength(hist) });   // what he said about the length holds after old messages leave the window
+  st = Object.assign({}, st, { asked: askedLength(hist), heart: heartOf(st, hist) });   // what he said about the length holds after old messages leave the window
   if (prep) hist = prep.history;
   const messages = buildMessages(card, st, hist, { now, wear, wardrobe, mood, impulse, memText: prep && prep.memText, contextChars: prep && prep.contextChars, minHistory: prep && prep.minHistory, userLine: mode === 'open' ? OPEN_LINE : undefined, roomTail: room && room.tail });
   const lu = lastOf(hist, 'user'), shapeOpt = { keepStart: mode === 'goon', keepEnd: ReplyShape.keepEnd(lu && { calm: lu.calm, text: textOf(lu) }) };
@@ -709,7 +713,7 @@ function importData(raw) {
   return { cards, chat, skipped };
 }
 
-const Core = { wantsLong, whimLine, greetingOf, FIRST_LINE, closeScene, CLOSE_LINE, cleanUkrainian, impulseLine, hash32, isBold, rulesText, BOLD_LINE, SPANISH_OK, IMPULSES, BANTER, banterText, questionStreak, clothesChange, wardrobeLine, userLang, russianLeak, englishLeak, PLACES, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, stripInner, parseInner, innerOf, setInner, moodState, moodLine, MOOD_HOURS, MOOD_REPLIES, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
+const Core = { heartOf, wantsLong, whimLine, greetingOf, FIRST_LINE, closeScene, CLOSE_LINE, cleanUkrainian, impulseLine, hash32, isBold, rulesText, BOLD_LINE, SPANISH_OK, IMPULSES, BANTER, banterText, questionStreak, clothesChange, wardrobeLine, userLang, russianLeak, englishLeak, PLACES, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, stripInner, parseInner, innerOf, setInner, moodState, moodLine, MOOD_HOURS, MOOD_REPLIES, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
   checkText, blockedLine, validateCharacter, defaultSettings, fill, temperamentText, opening, tailText, buildMessages, textOf, overusedPhrases, repeatsOpening,
   parseReply, trimCut, unthink, readError, sseParser, openRouterLLM, localLLM, localModels, localOf, noThink, fixUrl, listOpenRouterModels, stubLLM, makeLLM,
   newMsg, lastOf, editMsg, swipe, deleteMsg, generate, spendDay, addSpend, canSpend, spendByKind, exportData, importData };

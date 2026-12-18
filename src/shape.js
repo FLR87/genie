@@ -95,14 +95,16 @@ const Shape = (function () {
   const EITHER = /[\p{L}]{2,}(?:\s+(?:чи|або|или|or)\s+|,\s+(?:чи|або|или|or)\s+(?:бо|щоб|хочеш|просто|потому|because|just)\s+)[^.!?\n]{2,}\?|(?:обидва|обидві) варіант|(?:смішне|серйозне|серйозно) чи (?:серйозн|смішн)/iu;
   // «це не сором, це просто вечір», «не тому, що …, а тому, що …»
   const NOT_BUT = /(?:^|[^\p{L}])(?:не|not)\s[^.!?*"\n]{2,70}?(?:,|\s[—–-])\s*(?:а|це|it's|but)\s(?=\p{L})/giu;
+  // the same across a full stop or with «через»: «це вже не про чай. Це про дім», «не через тебе — через дощ»
+  const NOT_ABOUT = /(?:^|[^\p{L}])не (про|через|для|до) [^.!?\n"*]{2,60}(?:[.,]|\s[—–-])\s*(?:це\s+)?\1(?!\p{L})/giu;
   // «я розповім перша», «зараз розкажу»: said, and then the reply ends
   const PROMISE = /(?:^|[^\p{L}])(?:я\s+(?:тобі\s+|вам\s+)?(?:зараз\s+|потім\s+)?(?:розповім|розкажу)|(?:розповім|розкажу)\s+(?:тобі|вам|про|чому|як)|(?:розповідаю|розказую|розповім|розкажу|рассказываю|расскажу)\s+(?:я\s+)?(?:перша|тобі|щось|одн\p{L}+|перв\p{L}+|тебе)|(?:зараз|тоді|тож|а я|сейчас)\s+(?:я\s+)?(?:розповім|розкажу|расскажу)|я\s+(?:почну\s+)?перша|I(?:'ll| will) (?:tell you|go first)|let me tell you)(?!\p{L})/iu;
   // lines: her own last replies, oldest first
-  function habits(lines) {
+  function habits(lines, quiet) {
     const out = [], last = lines[lines.length - 1] || '';
     if (lines.slice(-4).some(l => EITHER.test(l))) out.push('You gave him a choice between two answers lately («this or that?»). None in this reply: guess for yourself, say your guess, and go on from it.');
-    if (PROMISE.test(last) || lines.slice(-6).filter(l => PROMISE.test(l)).length >= 2) out.push('You promised lately to tell something and did not. If it is still untold and his message is not about something more important, tell it now: one concrete small story from your life with a beginning and an end. Never announce a story and stop, and ask nothing in exchange for it.');
-    if (lines.slice(-3).reduce((n, l) => n + (l.match(NOT_BUT) || []).length, 0) >= 2) out.push('Worn-out pattern: «not X, but Y», «it is not X, it is Y». Do not use it in this reply; say Y and nothing else.');
+    if (!quiet && (PROMISE.test(last) || lines.slice(-6).filter(l => PROMISE.test(l)).length >= 2)) out.push('You promised lately to tell something and did not; it is you who tells it, not he. If it is still untold and his message is not about something more important, tell it now: one concrete small story from your life with a beginning and an end. Never announce a story and stop, and ask nothing in exchange for it.');
+    if (lines.slice(-3).reduce((n, l) => n + (l.match(NOT_BUT) || []).length + (l.match(NOT_ABOUT) || []).length, 0) >= 2) out.push('Worn-out pattern: «not X, but Y», «it is not X, it is Y». Do not use it in this reply; say Y and nothing else.');
     return out;
   }
   // how long she may be when the length is «auto»: counted from his message, because the model calls every talk «a scene» and writes five paragraphs to five words
@@ -161,7 +163,22 @@ const Shape = (function () {
     const out = String(text || '').split(/\n{2,}/).map(p => p.replace(/"([^"]+)"|\*([^*]+)\*/g, (m, q, a) => { const r = clean(q || a), c = m[0]; return r ? c + r + c : ''; }).replace(/[ \t]{2,}/g, ' ').trim()).filter(Boolean).join('\n\n');
     return hit && out.length >= String(text).length * 0.35 ? out : text;   // never leaves a stub
   }
+  // 0.23.6: he talks about his own hard things (not an illness or a crisis: that is the calm mark): one clear phrase, or two lighter ones close together.
+  // It holds for his next six messages, so a short «тримаюсь» does not open the door to her letters and card tricks again
+  const HEAVY = /(?:^|[^\p{L}])(?:не пам.?ятаю,? коли (?:в?\s?останн|я)|(?:стані|режимі) виживан|вижива(?:ю|ємо)(?!\p{L})|виснажен|трагеді|скрутн|самотн|депресі|вигорі(?:в|ла|ння)|не витримую|(?:більше|вже) не можу|люди гинуть|звільнили|втратив|мені (?:важко|боляче|страшно|самотньо|сумно|тяжко)|вислухай|послухай (?:мене|мовчки)|(?:до|про) (?:моєї теми|моє)(?!\p{L})|дай (?:сказати|договорити)|exhausted|lonely|burn(?:ed|t) out|hear me out|lost my job|i can't take)/iu;
+  const LOAD = /(?:^|[^\p{L}])(дружин|шлюб|розлучен|втомлен|втомив|фінанс|грош|борг|війн|мобіліз|обстріл|сварк|посвар|робот\p{L}* нема|без роботи|хвор|tired|debt|divorce|war(?!\p{L}))/giu;
+  const LIGHT = /(?:^|[^\p{L}])(?:давай (?:про інше|про щось інше|веселіше|пожартуємо)|змін(?:имо|и) тему|проїхали|досить про (?:це|сумне)|розсміши|розвесели|change the subject|cheer me up)(?!\p{L})/iu;
+  const HOLD = 6;
+  function heart(his) {
+    for (let i = his.length - 1; i >= Math.max(0, his.length - 1 - HOLD); i--) {
+      if (LIGHT.test(his[i]) || FIGHT.test(his[i])) return false; if (HEAVY.test(his[i])) return true;
+      const near = his.slice(Math.max(0, i - 1), i + 1).join(' \n ').toLowerCase(), kinds = new Set([...near.matchAll(LOAD)].map(m => m[1])); if (kinds.size >= 2) return true;
+    }
+    return false;
+  }
+  const HEART = 'He is telling you about his real life and wants to be heard. Stay with it: answer the exact thing he has just said, by its own words. Bring in nothing of yours: no new subject, no letters, cards, bets or stories, no joke to get away from it, no «enough, tell me something else». No verdict, no lesson, no advice he did not ask for, and do not send him to say it to somebody else; if he says he has tried, believe him. Say plainly what you feel or think about it; a quiet «I hear you» with one true detail beats a clever line. At most one question, only about what he said, and not in every reply. If he himself jokes or turns to something light, go with him gladly.';
+  const lineHeart = 'Shape of this reply: simple and unhurried, speech first; at most one small quiet action, and no busy hands with glasses, cards or cloths.';
   const GOON = 'You go on with your last reply: one short new step, in another rhythm than before (not gesture, speech, gesture, speech), then stop.';
-  return { GOON, scuffle, unrepeat, habits, wheel, room, wants, lineLong, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
+  return { GOON, heart, HEART, lineHeart, scuffle, unrepeat, habits, wheel, room, wants, lineLong, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Shape;

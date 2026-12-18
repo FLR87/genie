@@ -1312,3 +1312,21 @@ test('0.23.5: a story promised again and again is owed', () => {
   assert(/You promised/.test(h('Я розповім тобі про козу.', 'Ні, спершу чай.', 'Потім розкажу про козу.', 'Ходімо.'))); assert(!/You promised/.test(h('Ходімо.', 'Розкажи про козу.')));
   assert(/pressed for words/.test(S.stuck(['Розкажи мені щось.', 'Гарно.', 'Одна спроба.'], 'F', []).join(' ')));
 });
+// ---- 0.23.6: when he opens up she stays with it (the examples are invented) ----
+test('0.23.6: he talks about hard things: heard, held for a while, dropped when he lightens up', () => {
+  const S = require('../src/shape.js');
+  for (const t of ['я геть виснажений', 'так самотньо останнім часом', 'послухай мене', 'фінансів нема, ще й борги', 'втомлений, бо війна', 'вернись до моєї теми', "I'm burned out"]) { assert(S.heart([t]), t); assert(S.heart([t, 'ага', 'тримаюсь']), t); assert(!S.heart([t, 'проїхали, давай про інше']), t); assert(!S.heart([t, ...Array(8).fill('ага')]), t); }
+  for (const t of ['привіт', 'дружина спекла пиріг', 'граю у гру на виживання', 'втомився, піду спати', 'давай вип’ємо']) assert(!S.heart([t]), t);
+});
+test('0.23.6: then her whims, impulses, threads and story debts wait', async () => {
+  const U = t => C.newMsg('user', t), A = t => C.newMsg('assistant', t), s = st({ mode: 'companion', length: 'auto' }), mia = Object.assign({}, jin, { whims: 'a letter at the market' });
+  const hard = [U('я геть виснажений'), A('"Я розповім тобі про козу."'), U('так')], easy = [U('привіт'), A('"Я розповім тобі про козу."'), U('так')], tail = m => C.tailText(mia, s, m, Date.now(), '', '', '', '');
+  assert(/wants to be heard/.test(tail(hard)) && /simple and unhurried/.test(tail(hard)) && !/On your mind today|You promised|skeleton/.test(tail(hard)));
+  assert(!/wants to be heard/.test(tail(easy)) && /On your mind today/.test(tail(easy)) && /You promised/.test(tail(easy)));
+  const M = require('../src/memory.js'), mem = M.newMemory(); mem.bond = { stage: 1, note: 'ok', threads: ['she owes him a goat story'] };
+  const p = m => JSON.stringify(M.prepare({ card: mia, st: s, mem, hist: m, ms: M.memDefaults() })); assert(!/goat story/.test(p(hard)) && /goat story/.test(p(easy)));
+  let sent = ''; const llm = { complete: async m => { sent = m[m.length - 1].content; return { text: 'Чую.', cost: 0 }; } }; await C.generate({ llm, card: mia, st: s, msgs: hard, prep: { history: hard.slice(-1) } }); assert(/wants to be heard/.test(sent));
+});
+test('0.23.6: «not about X. It is about Y» counts as the worn-out pattern', () => {
+  const S = require('../src/shape.js'); assert(/Worn-out pattern/.test(S.habits(['Це вже не про чай. Це про дім.', 'Не через тебе — через дощ.']).join(' '))); assert(!/Worn-out pattern/.test(S.habits(['Не про чай мова.', 'Ходімо до моря.']).join(' ')));
+});

@@ -80,12 +80,12 @@ function parseExtract(text) {
   if (o) { try { const j = JSON.parse(o[0]); if (j && typeof j === 'object' && !Array.isArray(j)) return { facts: Array.isArray(j.facts) ? j.facts.filter(x => typeof x === 'string').slice(0, 5) : [], bond: j.bond && typeof j.bond === 'object' ? j.bond : null }; } catch (e) { /* try the array */ } }
   return { facts: parseFacts(t), bond: null };
 }
-function bondLine(mem, f) {
+function bondLine(mem, f, quiet) {
   const b = mem && mem.bond; if (!b) return '';
   f = f || (x => x);
   const out = [`# Between you and him\nHow close you are: ${BOND_STAGES[b.stage] || BOND_STAGES[0]}. Act exactly that close, no closer and no more distant; it changes slowly, only through what happens between you. Never mention the stage or call it a level.`];
   if (b.note) out.push(`How you see the two of you now: ${f(b.note)}`);
-  if (b.threads && b.threads.length) out.push('Unfinished between you (bring up at most ONE, only when it truly fits, never every message; once it is settled, let it go):\n' + b.threads.map(x => '- ' + f(x)).join('\n'));
+  if (!quiet && b.threads && b.threads.length) out.push('Unfinished between you (bring up at most ONE, only when it truly fits, never every message; once it is settled, let it go):\n' + b.threads.map(x => '- ' + f(x)).join('\n'));
   return out.join('\n');
 }
 function addFact(mem, text, pinned) {
@@ -200,7 +200,8 @@ function prepare({ card, st, mem, hist, ms, now, rememberNote, modelContext, ext
   if (facts.length) parts.push('# Facts you know\n' + facts.map(x => '- ' + f(x.text)).join('\n'));
   const jr = triggeredJournals(mem, recentText, e.journalsMax);
   if (jr.length) parts.push('# Journal\n' + jr.map(j => f(j.text)).join('\n'));
-  const bl = bondLine(mem, f); if (bl) parts.push(bl);
+  const bl = bondLine(mem, f, _Core.heartOf(st, hist));   // while he opens up, her unfinished threads wait
+   if (bl) parts.push(bl);
   if (extra) parts.push(extra);   // the book she is reading with him (books.js), counted in the budget
   const winStartT = win.length ? win[0].t : Infinity;
   const q = lastText + '\n' + hist.slice(-4, -1).map(_Core.textOf).join('\n');

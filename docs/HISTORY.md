@@ -1,5 +1,11 @@
 # HISTORY — Genie (newest first)
 
+## 0.23.6 — she listens when he opens up
+- Owner: in a serious talk she kept jumping to her own subjects. They came from the tail (a whim of the day, an impulse, «unfinished between you», a promised story); only illness or a crisis switched them off.
+- `Shape.heart`: one clear phrase or two lighter ones close together = he is opening up; holds for his next six messages, ends at once on «давай про інше», a joke order or a scuffle. `Core.heartOf` (whole chat, not the trimmed window) then switches those off, also the threads in `Memory.prepare`, and adds `HEART` + `lineHeart`.
+- `NOT_ABOUT`: «не про X. Це про Y», «не через X — через Y» count as the worn-out pattern. The story debt line says it is her turn to tell, not his.
+- The crisis line and the calm mark are unchanged. Checked by tests and by replaying the log; not on a live model.
+
 ## 0.23.5 — a cat fight is a game, no speech twice
 - Owner's log: longer messages work (0.23.4), but «побийтеся» got a lecture twice, the second time with the same sentences; a story was promised again and again and never told; both bargained for his stories.
 - `Shape.scuffle` (his last two messages, ended by «стоп») puts `fightLine` in the room tail: a comic game of two adult friends, each writes only her own moves, nobody is hurt. The hard bans are unchanged.
