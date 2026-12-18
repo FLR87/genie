@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.23.0';
+const BUILD = '0.23.1';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -299,9 +299,15 @@ function whimLine(c, st, msgs, now) {
 // her first words in an empty chat
 const greetingOf = (c, st) => { const g = (c && c.greeting) || {}; return (st && st.replyLang === 'en' ? g.en : g.uk) || g.uk || g.en || ''; };
 const FIRST_LINE = '(The chat begins. You speak first.)';
+// 0.23.1: «auto» is a number of words counted from his message (Shape.room); story mode, a close scene and distress keep the old line
+function lengthLine(st, msgs) {
+  const L = LENGTHS[st.length] || LENGTHS.auto, said = (msgs || []).filter(m => !m.pending && !m.pic), lu = lastOf(said, 'user'), her = lastOf(said, 'assistant');
+  if (L !== LENGTHS.auto || st.mode === 'story' || !lu || lu.calm || closeScene(st, msgs)) return L.line;
+  return ReplyShape.room(said.filter(m => m.role === 'user' && !m.who).map(textOf), { scene: st.mode === 'roleplay', owed: !!her && ReplyShape.PROMISE.test(stripInner(textOf(her))) }) || L.line;
+}
 function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
   const d = now ? new Date(now) : new Date();
-  const lines = [memText || '', wear ? `Right now you are wearing exactly: ${String(wear).slice(0, 400)}. Nothing else; stay consistent with it until you change clothes.` : '', wardrobe || '', mood || '', impulse || '', closeScene(st, msgs) ? CLOSE_LINE : '', whimLine(c, st, msgs, now), MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, (LENGTHS[st.length] || LENGTHS.auto).line,
+  const lines = [memText || '', wear ? `Right now you are wearing exactly: ${String(wear).slice(0, 400)}. Nothing else; stay consistent with it until you change clothes.` : '', wardrobe || '', mood || '', impulse || '', closeScene(st, msgs) ? CLOSE_LINE : '', whimLine(c, st, msgs, now), MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, lengthLine(st, msgs),
     st.adult ? 'Adult content (18+): ON. Explicit content between adults is allowed in Companion, Roleplay and Story when the moment calls for it. The hard limits still hold.'
       : 'Adult content (18+): OFF. Keep it tender; let intimacy fade to black. Nothing explicit.',
     (st.showPics || 'auto') !== 'off' && SERIES_WORDS.test(textOf((msgs || []).filter(m => m.role === 'user').slice(-1)[0] || {})) ? 'He asked for a series of pictures: the app draws the frames from your reply. Write ONE flowing passage of what she does and says (3 to 5 sentences). Do not number, label or list the frames, and never write "first shot", "frame 1" and so on.' : '',
@@ -318,6 +324,7 @@ function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
     // in a room the line before hers counts too (`who` on a user line = another character), so two do not answer in one mould
     const hers = said.filter(m => (m.role === 'assistant' || m.who) && !m.pic).slice(-8), him = said.filter(m => m.role === 'user' && !m.who).slice(-1)[0];
     lines.push(...ReplyShape.stuck(hers.map(m => (m.role === 'assistant' ? textOf(m) : textOf(m).replace(/^[^:\n]{1,40}: /, ''))), him ? textOf(him) : '', [c.name, st.userName]));
+    if (!close) lines.push(...ReplyShape.habits(said.filter(m => m.role === 'assistant' && !m.pic && !m.who).slice(-4).map(m => stripInner(textOf(m)))));
     if (close) lines.push(PLACES); else if (last && last.role === 'assistant') lines.push(ReplyShape.GOON);
     else lines.push(ReplyShape.line(said.filter(m => m.role === 'assistant' || m.who).slice(-2).map(m => (m.role === 'assistant' ? textOf(m) : textOf(m).replace(/^[^:\n]{1,40}: /, ''))), hash32('shape:' + c.id + (lu.id || textOf(lu)))));
   }

@@ -1244,3 +1244,18 @@ test('0.23.0: close-ups, skin and plain words', () => {
   for (const t of ['зробити фото її котячих вушок близько', 'клоусап вушок котячих', 'клоузап', 'сфоткай себе', 'скинь мені селфі', 'take a photo of you']) assert(P.SHOW_REQ.test(t), t);
   for (const t of ['Привіт, як справи?', 'Вчора дивився старі фото', 'Я роблю каву']) assert(!P.SHOW_REQ.test(t), t);
 });
+// ---- 0.23.1: short answers to short messages, no questionnaires, promises kept (the examples are invented) ----
+test('0.23.1: the length comes from his message, and «too many words» is remembered', () => {
+  const S = require('../src/shape.js'), max = (his, o) => Number(/at most (\d+) words in all/.exec(S.room(his, o))[1]);
+  assert(max(['Привіт']) <= 70 && max(['Привіт', 'Так багато слів', 'ага']) < max(['ага'])); assert(/too many words/.test(S.room(['пиши коротше', 'ок', 'ясно'])) && !/too many words/.test(S.room(['пиши коротше', 'розказуй детальніше', 'ок'])));
+  assert(!/too many words/.test(S.room(['коротше, я пішов спати']))); assert(max(['розкажи про море']) >= 150 && max(['ага'], { owed: true }) >= 150 && max(['ага'], { scene: true }) > max(['ага'])); assert(max([Array(60).fill('слово').join(' ')]) >= 150);
+  const U = t => ({ id: 'u' + t, role: 'user', versions: [t], v: 0 }), tail = (o, m) => C.tailText(jin, st(o), m, Date.now(), '', '', '', '');
+  assert(/at most 70 words/.test(tail({ mode: 'companion', length: 'auto' }, [U('ага')]))); for (const o of [{ mode: 'story', length: 'auto' }, { mode: 'companion', length: 'detailed' }]) assert(!/words in all/.test(tail(o, [U('ага')])));
+});
+test('0.23.1: «this or that?», an untold story and «not X, but Y» are pointed out', () => {
+  const S = require('../src/shape.js'), h = (...l) => S.habits(l).join(' ');
+  for (const t of ['Ти втомився чи зголоднів?', 'Чай або кава?', 'Ти прийшов, бо дощ, чи бо хотів побачити мене?', 'Are you tired or hungry?']) assert(/choice between/.test(h(t)), t);
+  for (const t of ['Скажи, чи ти їв?', 'Не знаю, чи йти.', 'Ти їв?', 'Ходімо.']) assert(!/choice between/.test(h(t)), t);
+  for (const t of ['Гаразд, я перша.', 'Зараз розкажу. Тільки не смійся.', 'Let me tell you something.']) { assert(/promised/.test(h(t)), t); assert(!/promised/.test(h(t, 'Ну от і все.'))); }
+  assert(!/promised/.test(h('Розкажи мені.'))); assert(/Worn-out pattern/.test(h('Це не сум, це просто дощ.', 'Не тому, що нудно, а тому, що тихо.')) && !/Worn-out pattern/.test(h('Не хочу.', 'Це не сум, це дощ.')));
+});

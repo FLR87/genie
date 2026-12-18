@@ -1,6 +1,6 @@
 # STATUS — Genie
 
-Build: **0.23.0** (Mia, the fourth built-in character; rooms are at stages A1 and A2 of `docs/GROUP.md`). The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
+Build: **0.23.1** (Mia, the fourth built-in character; rooms are at stages A1 and A2 of `docs/GROUP.md`). The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
 
 ## What exists (short map)
 - **Chat** (`src/core.js`, `src/ui.js`): four built-in characters (Jin, Marisol, Ruta, Mia) and the owner's own, in slots,, modes Talk / Companion / Roleplay / Story, 18+ switch (off by default), providers OpenRouter / local (KoboldCpp, LM Studio, Ollama) / test stub, streaming, spend counter and limit, export / import (no keys), PWA.
@@ -13,6 +13,7 @@ Build: **0.23.0** (Mia, the fourth built-in character; rooms are at stages A1 an
 - **Her will** (`docs/WILL.md` Part A): own opinions and boundaries in `RULES`, slider Willfulness, hidden `[inner:]` mood and private thought per message version, fading in code, tail only, 💭 under the reply (setting «Her thoughts»).
 - **Humour** (`BANTER` in `src/core.js`): how she jokes, with examples, in the cached opening; off when Playfulness is 0-3; after two replies ending in a question the tail asks for one without it.
 - **Relationship** (`docs/WILL.md` Part B): `mem.bond` (stage, note, ≤5 threads) updated in the same call as facts, one step per update, shown in the tail and on the 🧠 screen.
+- **Reply length** (`Shape.room`, 0.23.1): «auto» is a word limit counted from his message; «too many words» is remembered for the whole chat. `Shape.habits` points out «this or that?» questions, a story promised and not told, and «not X, but Y».
 - **Reply shape** (`src/shape.js`): stock openings (a look, a blink) and endings («я тут, я поряд») are cut in code, also from the history she sees; the tail asks for another shape each time.
 - **On screen in a room**: a portrait tap or the switch in the wardrobe picks whose bubble, clothes and pictures are shown; hooks after a reply carry their own character.
 - **Log** (`src/chatlog.js`): the open chat as a text file or to the clipboard, from the 👥 page.

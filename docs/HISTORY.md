@@ -1,5 +1,11 @@
 # HISTORY — Genie (newest first)
 
+## 0.23.1 — fewer words, no questionnaire
+From the owner's first long talk with Mia: jokes do not repeat, but he wrote 5 words and got 130–240, every second reply ended in «this or that?», and she promised a story twice without telling it.
+- Length «auto» said «long when a scene is unfolding», and the model took every talk for a scene. `lengthLine` now gives a number of words from his message (up to 12 words → 70; a request for a story → 180), less after «too many words» until he asks for more. Not in Story, close scenes, distress, or with Short / Detailed chosen.
+- `Shape.habits` in the tail, for every character: no either-or question after one in her last four replies; a promised story is told in the next reply; no «not X, but Y» after two in three replies.
+- Checked on that chat offline (the notes appear where they should); not yet on a live model.
+
 ## 0.23.0 — Improve, close-ups and series by buttons
 - «✨ Improve» in the viewer: SAM 3.1 in ComfyUI finds her face and hands (2–7 s), each is redrawn large and put back, one undo for all. `improveSpots` leaves out people in the background (by size next to her face) and anything that is large already. Without the weights it says which file is missing. A prompt word returns one object unless it says how many (`hand:6`).
 - 📷 sheet: «Close-up» (what to show, seen from) and «Series» (what happens, 3–6 shots), so nothing has to be guessed from the chat. The chat also understands «зроби фото…», «клоусап», «сфоткай».

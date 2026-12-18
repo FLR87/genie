@@ -88,7 +88,34 @@ const Shape = (function () {
     if (worn.length) out.push('Worn out in this talk, in almost every reply: ' + worn.join(', ') + '. Leave them alone now and bring something new.');
     return out;
   }
+  // ---- 0.23.1: habits of the model, the same for every character (found in the owner's first long talk with Mia) ----
+  // «здивувався чи зрадів?», «чи бо не міг заснути, чи бо …?»: a questionnaire. Not «скажи, чи ти …?» (a plain yes / no)
+  const EITHER = /[\p{L}]{2,}(?:\s+(?:чи|або|или|or)\s+|,\s+(?:чи|або|или|or)\s+(?:бо|щоб|хочеш|просто|потому|because|just)\s+)[^.!?\n]{2,}\?|(?:обидва|обидві) варіант|(?:смішне|серйозне|серйозно) чи (?:серйозн|смішн)/iu;
+  // «це не сором, це просто вечір», «не тому, що …, а тому, що …»
+  const NOT_BUT = /(?:^|[^\p{L}])(?:не|not)\s[^.!?*"\n]{2,70}?(?:,|\s[—–-])\s*(?:а|це|it's|but)\s(?=\p{L})/giu;
+  // «я розповім перша», «зараз розкажу»: said, and then the reply ends
+  const PROMISE = /(?:^|[^\p{L}])(?:(?:розповідаю|розказую|розповім|розкажу|рассказываю|расскажу)\s+(?:я\s+)?(?:перша|тобі|щось|одн\p{L}+|перв\p{L}+|тебе)|(?:зараз|тоді|тож|а я|сейчас)\s+(?:я\s+)?(?:розповім|розкажу|расскажу)|я\s+(?:почну\s+)?перша|I(?:'ll| will) (?:tell you|go first)|let me tell you)(?!\p{L})/iu;
+  // lines: her own last replies, oldest first
+  function habits(lines) {
+    const out = [], last = lines[lines.length - 1] || '';
+    if (lines.slice(-4).some(l => EITHER.test(l))) out.push('You gave him a choice between two answers lately («this or that?»). None in this reply: guess for yourself, say your guess, and go on from it.');
+    if (PROMISE.test(last)) out.push('In your last reply you promised to tell him something and did not. Unless his message is about something more important, tell it now: one concrete small story from your life with a beginning and an end. Never announce a story and stop.');
+    if (lines.slice(-3).reduce((n, l) => n + (l.match(NOT_BUT) || []).length, 0) >= 2) out.push('Worn-out pattern: «not X, but Y», «it is not X, it is Y». Do not use it in this reply; say Y and nothing else.');
+    return out;
+  }
+  // how long she may be when the length is «auto»: counted from his message, because the model calls every talk «a scene» and writes five paragraphs to five words
+  const TOO_LONG = /(?:так|дуже|занадто|стільки|за)?\s*(?:багато|много)\s+(?:слів|букв|тексту|слов|текста)|(?:пиши|відповідай|кажи|говори|можна|давай|будь|отвечай)\s+(?:\p{L}+\s+)?(?:коротше|короче|стисліше)|менше (?:слів|тексту)|too many words|too long|(?:be|write|keep it) (?:brief|short\p{L}*)/iu;
+  const LONGER = /(?:пиши|відповідай|розказуй|розповідай|кажи|давай|хочу|можна)\s+(?:\p{L}+\s+)?(?:довше|довші|детальніше|докладніше|більше)|write (?:longer|more)|more detail/iu;
+  const ASKS = /(?:^|[^\p{L}])(?:розкажи|розповідай|розповіси|розкажеш|розкаж\p{L}*|поясни|опиши|обіцял\p{L}*|історі\p{L}*|казк\p{L}*|детальн\p{L}*|расскажи|объясни|опиши|tell me|explain|describe|story)(?!\p{L})/iu;
+  const count = t => (String(t || '').match(/[\p{L}\p{N}’']+/gu) || []).length;
+  // his: his messages, oldest first; o.scene: roleplay; o.owed: she has a story to tell. '' = the usual «adapt» line
+  function room(his, o) {
+    const last = his[his.length - 1]; if (!last) return ''; o = o || {};
+    let brief = false; for (const t of his) { if (LONGER.test(t)) brief = false; else if (TOO_LONG.test(t)) brief = true; }
+    const n = count(last), big = ASKS.test(last) || o.owed, max = big ? (brief ? 110 : 180) : n <= 12 ? (brief ? 50 : 70) : n <= 40 ? (brief ? 70 : 110) : (brief ? 110 : 180), cap = o.scene ? Math.round(max * 1.6) : max;
+    return `Length: at most ${cap} words in all.` + (!big && n <= 12 ? ` He wrote ${n === 1 ? 'one word' : n + ' words'}; answer in kind: ${o.scene ? 'one beat of the scene' : 'one to three sentences and at most one action'}, one thought, then stop.` : ' Stop when the thought is said.') + (brief ? ' He has told you that you use too many words: remember it.' : '');
+  }
   const GOON = 'You go on with your last reply: one short new step, in another rhythm than before (not gesture, speech, gesture, speech), then stop.';
-  return { GOON, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
+  return { GOON, habits, room, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Shape;
