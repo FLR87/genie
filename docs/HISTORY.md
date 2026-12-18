@@ -1,5 +1,10 @@
 # HISTORY — Genie (newest first)
 
+## 0.23.3 — the installer knows about «Improve»
+- The SpaceDream ComfyUI installer (v4, repo `flr87.github.io`, `tools/` and `stable/`) asks about SAM 3.1 and puts it in `models/checkpoints`; run again, it adds only what is missing. The «Improve» message without SAM points there.
+- The prompt-size test failed now and then (the shape line's length varies by ~30 characters at the limit): a little more slack.
+- Checked: PowerShell syntax and the new part against fake files on Linux; not run on Windows.
+
 ## 0.23.2 — the wheel is hers when he gives it
 - Owner: «рулюй сама, вгадуй, придумай щось» got «I cannot, I need to know». `Shape.wheel` hears such phrases (they hold for his next three messages, a bare «не знаю» / «пофіг» for one) and the tail says: decide and do it now, guess out loud, ask nothing back. A «ні» / «стоп» ends it. The word limit is the larger one then.
 - The rule about his real life forbade inventing; it read as a ban on guessing. Now: guess aloud, never state it as fact.

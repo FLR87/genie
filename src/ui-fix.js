@@ -89,7 +89,7 @@
       try {
         if (j.cancelled) return; tell('Looking for her face and hands…');
         const src = p.src, i = await image(src), found = await Pictures.comfySpots(U.st.comfyUrl, src, id => { j.comfyId = id; }); if (j.cancelled) return;
-        if (!found) throw new Error('ComfyUI needs one more file for this: sam3.1_multiplex_fp16.safetensors in models/checkpoints. «Fix a spot» works without it.');
+        if (!found) throw new Error('ComfyUI needs one more file for this: sam3.1_multiplex_fp16.safetensors. Run the installer again (Settings → Picture settings → Get the installer), it adds only what is missing; or put the file in models/checkpoints yourself. «Fix a spot» works without it.');
         const spots = Pictures.improveSpots(found, i.width, i.height); if (!spots.length) { good = 'No small face or hands here. «Fix a spot» redraws anything you tap.'; return; }
         let out = src, n = 0;
         for (const s of spots) {
