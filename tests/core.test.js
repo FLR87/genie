@@ -1266,3 +1266,31 @@ test('0.23.2: «you decide» gives her the wheel: no questions back, a guess is 
   assert(S.wheel(['рулюй сама', 'ага', 'гарно']) && !S.wheel(['рулюй сама', 'ні, стоп', 'ага']) && !S.wheel(['рулюй сама', 'ага', 'ага', 'ага', 'ага']) && !S.wheel(['не знаю', 'ага']));
   const U = t => ({ id: 'u' + t, role: 'user', versions: [t], v: 0 }), m = C.tailText(jin, st({ mode: 'companion', length: 'auto' }), [U('рулюй сама')], Date.now(), '', '', '', ''); assert(/given you the wheel/.test(m) && /at most 180 words/.test(m));
 });
+// ---- 0.23.4: «write longer» is heard, also in a room; actions in the first person; nothing done twice (the examples are invented) ----
+test('0.23.4: he asks for longer messages and gets them until he says «shorter»', () => {
+  const S = require('../src/shape.js');
+  for (const t of ['що написати, щоб ваші повідомлення були довшими за ці?', 'пишіть довше', 'хочу довші відповіді', 'write longer', 'пиши трохи довше']) assert.strictEqual(S.wants([t, 'F']), 'long', t);
+  for (const t of ['не пиши довше', 'чому повідомлення стали довшими?', 'зима довша за літо', 'хочу більше кави', 'дай довшу ковдру']) assert.notStrictEqual(S.wants([t]), 'long', t);
+  for (const t of ['пишіть коротше', 'задовгі повідомлення', 'ваші повідомлення задовгі', 'хочу коротші відповіді']) assert.strictEqual(S.wants(['пишіть довше', t]), 'brief', t);
+  assert(/LONGER/.test(S.room(['пишіть довше', 'F'])) && !/at most/.test(S.room(['пишіть довше', 'F'])));
+  const U = t => ({ id: 'u' + t, role: 'user', versions: [t], v: 0 }), m = [U('пишіть довше'), U('F')], auto = st({ mode: 'companion', length: 'auto' });
+  assert(C.wantsLong(auto, m) && !C.wantsLong(st({ length: 'short' }), m) && C.wantsLong(st({ length: 'detailed' }), []) && !C.wantsLong(auto, [U('F')]));
+  const tl = C.tailText(jin, auto, m, Date.now(), '', '', '', ''); assert(/120 to 260 words/.test(tl) && /several paragraphs/.test(tl) && !/skeleton/.test(tl));
+});
+test('0.23.4: a room does not cap long messages, and her own actions are in the first person', async () => {
+  const R = require('../src/rooms.js'), mar = mkMar(), ruta = mkRuta(), cards = [mar, ruta], room = R.newRoom('M & R', [mar.id, ruta.id]);
+  for (const k of ['', 'join', 'talk']) { const a = R.forGenerate(room, mar.id, cards, 'Max', null, k, false, true).tail, b = R.forGenerate(room, mar.id, cards, 'Max', null, k).tail; assert(!/1 to [34] sentences/.test(a) && /Length line/.test(a), k); assert(/1 to 4 sentences/.test(b) && !/Length line/.test(b), k); }
+  const g = R.forGenerate(room, mar.id, cards, 'Max'); assert(/first person/.test(g.tail) && /stays done/.test(g.tail));
+  assert(g.selfName('*Марісоль зітхає.* "Ну."') && !g.selfName('*Зітхаю.* "Я Марісоль."') && !g.selfName('*Киваю Руті.*'));
+  const third = Object.assign({}, mar, { example: '*Marisol smiles.* "Hi."' }); assert(!R.forGenerate(room, mar.id, [third, ruta], 'Max').selfName('*Марісоль зітхає.*'));
+  let asked = ''; const llm = { complete: async m => (/fix the language/.test(m[0].content) ? (asked = m[0].content, { text: '*Зітхаю й ставлю чайник.* "Ну добре."', cost: 0 }) : { text: '*Марісоль зітхає й ставить чайник.* "Ну добре."', cost: 0 }) };
+  const r = await C.generate({ llm, card: mar, st: st({ replyLang: 'uk' }), msgs: [C.newMsg('user', 'Привіт')], room: g }); assert(/first person/.test(asked) && /Зітхаю/.test(r.text));
+});
+test('0.23.4: a thing named in four of the last six lines is worn out', () => {
+  const S = require('../src/shape.js'), w = S.stuck(['Гарна музика.', 'Ходімо танцювати.', 'Ось третя чашка.', 'Я дістала чашку.', 'Лекція про море.', 'Ставлю чашку.', 'Тримай чашку.'], 'F', []).join(' ');
+  assert(/Worn out/.test(w) && /чашк/.test(w)); assert(!/Worn out/.test(S.stuck(['Гарна музика.', 'Ходімо.', 'Ось чашка.', 'Тримай чашку.', 'Море.', 'Вітер.', 'Сонце.'], 'F', []).join(' ')));
+});
+test('0.23.4: «write longer» holds after his message has left the window', async () => {
+  let sent = ''; const llm = { complete: async m => { sent = m[m.length - 1].content; return { text: 'Добре.', cost: 0 }; } }, last = C.newMsg('user', 'ага');
+  await C.generate({ llm, card: jin, st: st({ mode: 'companion', length: 'auto' }), msgs: [C.newMsg('user', 'пишіть довше'), C.newMsg('assistant', 'Гаразд.'), last], prep: { history: [last] } }); assert(/LONGER/.test(sent));
+});

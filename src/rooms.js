@@ -107,11 +107,11 @@ const Rooms = (function () {
     return Array.from({ length: TALK }, (x, k) => ids[(i + 1 + k) % ids.length]);
   }
   // one more line of her tail for this kind of turn
-  function hint(kind, names, u, last) {
-    const n = names.join(' and ');
-    if (kind === 'join') return `${n} has just answered him. Add something of your own in 1 to 3 sentences: react to her or to him, take another side if you see it so. Do not repeat or sum up what she said.`;
+  function hint(kind, names, u, last, long) {
+    const n = names.join(' and '), size = s => (long ? 'as long as the Length line says' : s);
+    if (kind === 'join') return `${n} has just answered him. Add something of your own, ${size('1 to 3 sentences')}: react to her or to him, take another side if you see it so. Do not repeat or sum up what she said.`;
     if (kind === 'third') return `Only one short line now, thrown at ${n}.`;
-    if (kind === 'talk') return `${u} only listens now. Speak to ${n}, not to him: answer her last words, argue when you disagree, and move it on with something new. 1 to 4 sentences. Ask him for nothing.` + (last ? ' Bring it to a point here, so that he can step in if he likes.' : '');
+    if (kind === 'talk') return `${u} only listens now. Speak to ${n}, not to him: answer her last words, argue when you disagree, and move it on with something new, ${size('1 to 4 sentences')}. Ask him for nothing.` + (last ? ' Bring it to a point here, so that he can step in if he likes.' : '');
     return '';
   }
   // what she did to the other one's clothes: [off Ruta: …] / [on Ruta: …]; her own name in it = a plain tag, his name = nothing
@@ -125,18 +125,23 @@ const Rooms = (function () {
     return { text: out, list };
   }
 
+  // a card whose own example tells her actions by name («*Anna smiles*») keeps that manner
+  const inActions = (t, re) => (String(t || '').match(/\*[^*]+\*/g) || []).some(a => re.test(a));
+  const thirdPerson = c => !!c && inActions(c.example, nameRx(c.name));
   // the tail lines for her: who is here, what the others wear, the rule not to write for anyone else
-  function tail(room, meId, cards, userName, wearOf) {
+  function tail(room, meId, cards, userName, wearOf, long) {
     const me = cards.find(c => c.id === meId), others = membersOf(room, cards).filter(c => c.id !== meId), u = userName || 'him';
     const names = others.map(c => c.name);
     const who = `You are in a room with ${u} and ${names.join(' and ')}${room.place ? ' (' + room.place + ')' : ''}. Their lines come to you as «Name: …».`;
     const wear = others.map(c => { const w = wearOf && wearOf(c.id); return w ? `${c.name} wears: ${String(w).slice(0, 200)}.` : ''; }).filter(Boolean).join(' ');
-    const rule = `Write only as ${me.name}. Never write lines, actions or thoughts for ${names.concat(u).join(' or ')}. You may speak to ${names.join(' or ')}, not only to ${u}, and you may disagree with her. Several people talk here: usually 1 to 4 sentences, one point, then leave it to the others.`;
+    const rule = `Write only as ${me.name}. Never write lines, actions or thoughts for ${names.concat(u).join(' or ')}. You may speak to ${names.join(' or ')}, not only to ${u}, and you may disagree with her. Several people talk here: ${long ? 'keep to the Length line, then leave it to the others' : 'usually 1 to 4 sentences, one point, then leave it to the others'}.`;
     const you = `${u} is always «you» (ти, тебе, тобі), in the *actions* too: never write about him by name or as «he».`;
     const touch = `Your plain clothes tags are for your own clothes. When you take a piece off ${names.join(' or ')} or put one on her, end with [off ${names[0]}: that piece, as listed] or [on ${names[0]}: the piece, in English].`;
     const theirs = names.join(' and '), v = voice(me);
     const self = `Stay ${me.name}, unlike ${theirs}. ${v ? 'Your manner: ' + v + ' ' : ''}Never take over the words, foreign words, jokes, gestures or rhythm of ${theirs}, even if your own earlier lines did. Do not describe what ${theirs} does, feels or how ${names.length > 1 ? 'they react' : 'she reacts'}: leave it to her.`;
-    return [who, wear, rule, you, self, touch].filter(Boolean).join('\n');
+    const own = thirdPerson(me) ? '' : 'Your own *actions* are in the first person («ставлю», «сідаю»), never with your name, even if your earlier lines did.';
+    const done = `What is already done here stays done, whoever did it: a cup on the table, a chair moved, an invitation to sit. Do not do it, offer it or say it again; ${u} has heard it. The place is the one the earlier lines settled; do not move it or claim it as yours if it is hers.`;
+    return [who, wear, rule, you, own, done, self, touch].filter(Boolean).join('\n');
   }
 
   // stop sequences (the API takes at most 4) and the cut for a reply that starts writing for another
@@ -150,10 +155,10 @@ const Rooms = (function () {
     return m ? t.slice(0, m.index).trimEnd() : t;
   }
   // everything the generator needs for her turn
-  function forGenerate(room, meId, cards, userName, wearOf, kind, last) {
-    const names = others(room, meId, cards, userName), h = hint(kind, membersOf(room, cards).filter(c => c.id !== meId).map(c => c.name), userName || 'He', last);
+  function forGenerate(room, meId, cards, userName, wearOf, kind, last, long) {
+    const me = cards.find(c => c.id === meId), names = others(room, meId, cards, userName), h = hint(kind, membersOf(room, cards).filter(c => c.id !== meId).map(c => c.name), userName || 'He', last, long);
     const him = String(userName || '').trim().length > 2 ? nameRx(userName) : null;   // «дивлюся на Ефелара» in an action: he is «you» there
-    return { about: t => !!him && (String(t || '').match(/\*[^*]+\*/g) || []).some(a => him.test(a)), acts: t => acts(t, room, meId, cards), tail: tail(room, meId, cards, userName, wearOf) + (h ? '\n' + h : ''), stop: stopFor(room, meId, cards, userName), guard: t => cutOthers(t, names), names };
+    return { about: t => !!him && inActions(t, him), selfName: t => !!me && !thirdPerson(me) && inActions(t, nameRx(me.name)), acts: t => acts(t, room, meId, cards), tail: tail(room, meId, cards, userName, wearOf, long) + (h ? '\n' + h : ''), stop: stopFor(room, meId, cards, userName), guard: t => cutOthers(t, names), names };
   }
 
   return { SPEND, MAX_MEMBERS, MAX_IN_ROW, isRoom, voice, newRoom, cleanRoom, roomOf, membersOf, whoOf, view, named, addressesAll, speakers, joins, talkOrder, TALK, acts, awake, silent, tail, stopFor, cutOthers, forGenerate };

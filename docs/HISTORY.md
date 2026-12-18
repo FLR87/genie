@@ -1,5 +1,11 @@
 # HISTORY — Genie (newest first)
 
+## 0.23.4 — «write longer» works, also in a room
+- Owner's log of a room: he asked for longer messages and got two sentences. The room tail said «1 to 4 sentences» whatever the length setting was, and `Shape.room` only knew «shorter». Now `Shape.wants` hears «longer» / «shorter» and the last one holds for the whole chat (also after old messages leave the window); `Core.wantsLong` (that or «Detailed») lifts the cap in `Rooms.tail` and `hint`.
+- In a room her *actions* are in the first person; a reply with her own name in an action goes through `cleanUkrainian` once (not for a card whose example is written by name).
+- Both kept pouring the same cup and inviting him to sit: the tail says what is done stays done and the place is settled by earlier lines; a word in 4 of the last 6 replies counts as worn out (was 5 of 8 only).
+- Checked by tests and by replaying the log through the rules; not on a live model. The photo queue scenario in `tests/ui.chat.js` had a race on a slow machine: fixed.
+
 ## 0.23.3 — the installer knows about «Improve»
 - The SpaceDream ComfyUI installer (v4, repo `flr87.github.io`, `tools/` and `stable/`) asks about SAM 3.1 and puts it in `models/checkpoints`; run again, it adds only what is missing. The «Improve» message without SAM points there.
 - The prompt-size test failed now and then (the shape line's length varies by ~30 characters at the limit): a little more slack.

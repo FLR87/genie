@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.23.3';
+const BUILD = '0.23.4';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -303,8 +303,11 @@ const FIRST_LINE = '(The chat begins. You speak first.)';
 function lengthLine(st, msgs) {
   const L = LENGTHS[st.length] || LENGTHS.auto, said = (msgs || []).filter(m => !m.pending && !m.pic), lu = lastOf(said, 'user'), her = lastOf(said, 'assistant');
   if (L !== LENGTHS.auto || st.mode === 'story' || !lu || lu.calm || closeScene(st, msgs)) return L.line;
-  return ReplyShape.room(said.filter(m => m.role === 'user' && !m.who).map(textOf), { scene: st.mode === 'roleplay', owed: !!her && ReplyShape.PROMISE.test(stripInner(textOf(her))) }) || L.line;
+  return ReplyShape.room(said.filter(m => m.role === 'user' && !m.who).map(textOf), { asked: st.asked, scene: st.mode === 'roleplay', owed: !!her && ReplyShape.PROMISE.test(stripInner(textOf(her))) }) || L.line;
 }
+// he wants long messages: the setting «Detailed», or «auto» and he said so in the chat
+const askedLength = msgs => ReplyShape.wants((msgs || []).filter(m => m.role === 'user' && !m.who && !m.pic).map(textOf));
+const wantsLong = (st, msgs) => st.length === 'detailed' || ((st.length || 'auto') === 'auto' && (st.asked != null ? st.asked : askedLength(msgs)) === 'long');
 function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
   const d = now ? new Date(now) : new Date();
   const lines = [memText || '', wear ? `Right now you are wearing exactly: ${String(wear).slice(0, 400)}. Nothing else; stay consistent with it until you change clothes.` : '', wardrobe || '', mood || '', impulse || '', closeScene(st, msgs) ? CLOSE_LINE : '', whimLine(c, st, msgs, now), MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, lengthLine(st, msgs),
@@ -327,6 +330,7 @@ function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
     if (!close) lines.push(...ReplyShape.habits(said.filter(m => m.role === 'assistant' && !m.pic && !m.who).slice(-4).map(m => stripInner(textOf(m)))));
     const wheel = ReplyShape.wheel(said.filter(m => m.role === 'user' && !m.who).map(textOf)); if (wheel) lines.push(wheel);
     if (close) lines.push(PLACES); else if (last && last.role === 'assistant') lines.push(ReplyShape.GOON);
+    else if (wantsLong(st, msgs)) lines.push(ReplyShape.lineLong);
     else lines.push(ReplyShape.line(said.filter(m => m.role === 'assistant' || m.who).slice(-2).map(m => (m.role === 'assistant' ? textOf(m) : textOf(m).replace(/^[^:\n]{1,40}: /, ''))), hash32('shape:' + c.id + (lu.id || textOf(lu)))));
   }
   return fill(lines.filter(Boolean).join('\n'), c, st.userName);
@@ -632,8 +636,8 @@ const russianLeak = t => RU_LEAK.test(String(t || ''));
 // an English phrase (two words or more, one of them a common one) inside a Ukrainian reply: «bite me»
 const EN_WORD = /^(?:the|you|your|my|me|it|is|are|and|not|this|that|with|what|for|of|to|just|so|we|he|she|him|her|don't|i'm|it's|let's)$/i;
 const englishLeak = t => (String(t || '').match(/[A-Za-z][A-Za-z'’]*(?:[ ,]+[A-Za-z][A-Za-z'’]*)+/g) || []).some(p => p.split(/[ ,]+/).some(w => EN_WORD.test(w.replace('’', "'"))));
-async function cleanUkrainian(llm, text, signal, bold, him) {
-  const r = await llm.complete([{ role: 'system', content: 'You fix the language of a chat reply. Rewrite the text in pure, natural literary Ukrainian: replace every Russian word or form with the Ukrainian one (ти, як, що, дуже, зараз, якщо, тільки, вже, також, коли, тут, удвох, хочеш, можеш…), and every English phrase with a natural Ukrainian one.' + (him ? ` The *actions* are told to ${him}: where they speak about him by name or as «він, його, йому, нього», say «ти, твій, тобі, тебе». Leave the "quotes" as they are in this respect: there she may speak about him to another woman.` : '') + ' Keep the meaning, the style, the *actions in asterisks*, the "quotes", the line breaks and the length. Do not add or remove anything.' + (bold ? ' Leave short Spanish exclamations (ay, mi amor, dios mio) exactly as they are.' : '') + ' Answer with the rewritten text only.' },
+async function cleanUkrainian(llm, text, signal, bold, him, me) {
+  const r = await llm.complete([{ role: 'system', content: 'You fix the language of a chat reply. Rewrite the text in pure, natural literary Ukrainian: replace every Russian word or form with the Ukrainian one (ти, як, що, дуже, зараз, якщо, тільки, вже, також, коли, тут, удвох, хочеш, можеш…), and every English phrase with a natural Ukrainian one.' + (him ? ` The *actions* are told to ${him}: where they speak about him by name or as «він, його, йому, нього», say «ти, твій, тобі, тебе». Leave the "quotes" as they are in this respect: there she may speak about him to another woman.` : '') + (me ? ` ${me} writes this about herself: in the *actions* turn «${me} does» into the first person («зітхаю», «ставлю», «моя»), without her name.` : '') + ' Keep the meaning, the style, the *actions in asterisks*, the "quotes", the line breaks and the length. Do not add or remove anything.' + (bold ? ' Leave short Spanish exclamations (ay, mi amor, dios mio) exactly as they are.' : '') + ' Answer with the rewritten text only.' },
     { role: 'user', content: text }], { maxTokens: Math.min(1500, Math.ceil(text.length / 2) + 200), temperature: 0.2, signal });
   const t = String(r.text || '').trim();
   return t && t.length > text.length * 0.5 && t.length < text.length * 2 && !russianLeak(t) && checkText(t).ok ? { text: t, cost: r.cost || 0 } : { text: '', cost: r.cost || 0 };
@@ -648,6 +652,7 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   if (lastUser && (mode === 'send') && !checkText(textOf(lastUser)).ok) return { text: blockedLine(), cost: 0, blocked: true };
   const mood = moodOf(hist);   // from the whole chat, not from the trimmed window
   const impulse = lastUser && mode !== 'open' ? impulseLine(card, st, hist) : '';   // from the whole chat, not from the trimmed window
+  st = Object.assign({}, st, { asked: askedLength(hist) });   // what he said about the length holds after old messages leave the window
   if (prep) hist = prep.history;
   const messages = buildMessages(card, st, hist, { now, wear, wardrobe, mood, impulse, memText: prep && prep.memText, contextChars: prep && prep.contextChars, minHistory: prep && prep.minHistory, userLine: mode === 'open' ? OPEN_LINE : undefined, roomTail: room && room.tail });
   const lu = lastOf(hist, 'user'), shapeOpt = { keepStart: mode === 'goon', keepEnd: ReplyShape.keepEnd(lu && { calm: lu.calm, text: textOf(lu) }) };
@@ -664,8 +669,8 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   if (!checkText(text).ok) return { text: blockedLine(), cost: res.cost || 0, blocked: true };
   let extra = 0, fixed = false;
   const want = REPLY_LANG[st.replyLang] || (st.replyLang === 'auto' || !st.replyLang ? userLang(hist) : '');
-  if (want === 'Ukrainian' && !res.aborted && !cut && !signal?.aborted && (russianLeak(text) || englishLeak(text) || (room && room.about && room.about(text)))) {
-    try { const f = await cleanUkrainian(llm, text, signal, isBold(card), room && room.about && room.about(text) ? st.userName : ''); extra = f.cost; if (f.text) { text = f.text; fixed = true; } } catch (e) { /* keep the original */ }
+  if (want === 'Ukrainian' && !res.aborted && !cut && !signal?.aborted && (russianLeak(text) || englishLeak(text) || (room && room.about && room.about(text)) || (room && room.selfName && room.selfName(text)))) {
+    try { const f = await cleanUkrainian(llm, text, signal, isBold(card), room && room.about && room.about(text) ? st.userName : '', room && room.selfName && room.selfName(text) ? card.name : ''); extra = f.cost; if (f.text) { text = f.text; fixed = true; } } catch (e) { /* keep the original */ }
   }
   return { text, fixed, inner: pw.inner, wear: pw.wear, selfie: pw.selfie, show: pw.show, off: pw.off, on: pw.on, toOthers, cost: (res.cost || 0) + extra, cut, aborted: !!res.aborted, repeated: repeatsOpening(text, hist) };
 }
@@ -703,7 +708,7 @@ function importData(raw) {
   return { cards, chat, skipped };
 }
 
-const Core = { whimLine, greetingOf, FIRST_LINE, closeScene, CLOSE_LINE, cleanUkrainian, impulseLine, hash32, isBold, rulesText, BOLD_LINE, SPANISH_OK, IMPULSES, BANTER, banterText, questionStreak, clothesChange, wardrobeLine, userLang, russianLeak, englishLeak, PLACES, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, stripInner, parseInner, innerOf, setInner, moodState, moodLine, MOOD_HOURS, MOOD_REPLIES, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
+const Core = { wantsLong, whimLine, greetingOf, FIRST_LINE, closeScene, CLOSE_LINE, cleanUkrainian, impulseLine, hash32, isBold, rulesText, BOLD_LINE, SPANISH_OK, IMPULSES, BANTER, banterText, questionStreak, clothesChange, wardrobeLine, userLang, russianLeak, englishLeak, PLACES, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, stripInner, parseInner, innerOf, setInner, moodState, moodLine, MOOD_HOURS, MOOD_REPLIES, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
   checkText, blockedLine, validateCharacter, defaultSettings, fill, temperamentText, opening, tailText, buildMessages, textOf, overusedPhrases, repeatsOpening,
   parseReply, trimCut, unthink, readError, sseParser, openRouterLLM, localLLM, localModels, localOf, noThink, fixUrl, listOpenRouterModels, stubLLM, makeLLM,
   newMsg, lastOf, editMsg, swipe, deleteMsg, generate, spendDay, addSpend, canSpend, spendByKind, exportData, importData };

@@ -72,6 +72,8 @@ const Shape = (function () {
     const s = list[Math.abs(seed) % list.length]; return s[1] + ' (skeleton: ' + s[2] + ')';
   }
   const line = (replies, seed) => `Shape of this reply: ${next(replies, seed)}. Never open with eyes, a look, a blink or a pause; never close by assuring him you are near or listening: just stop.`;
+  // the same when he wants long messages: the short skeletons do not fit there
+  const lineLong = 'Shape of this reply: several paragraphs, speech and actions mixed in another order than in the last replies. Never open with eyes, a look, a blink or a pause; never close by assuring him you are near or listening: just stop.';
   // what the talk is stuck on: demands for his words, and things named in almost every reply (lines: the last replies of everybody but him)
   const DEMAND = /(?:^|[^\p{L}])(?:скажи|кажи|одне речення|речення від тебе|твоя черга|тепер ти|своїми словами|твоє слово|не мовчи|чекаю (?:від тебе|на тебе|твого|твоєї)|чекають від тебе|your turn|say it|say something|one sentence|your own words)(?!\p{L})/iu;
   // «if you …, I will …» and threats to bite or leave: funny once
@@ -83,8 +85,8 @@ const Shape = (function () {
     if (lines.slice(-5).filter(l => DEMAND.test(l)).length >= 2) out.push('Lately he is being pressed for words again and again («say it», «one sentence», «your turn»). Drop that completely: a short message from him is a full answer. Carry the talk or the scene yourself.');
     if (lines.slice(-6).filter(l => THREAT.test(l)).length >= 3) out.push('Too many ultimatums and threats lately («if you…, I will…», «I will bite you», «I will stop»). None now: want something, do it, or enjoy it.');
     const last = lines.slice(-8), seen = new Map();
-    if (last.length >= 6) for (const l of last) for (const [s, w] of new Map((l.toLowerCase().match(/\p{L}{5,}/gu) || []).filter(w => w.length < 20).map(w => [stem(w), w]))) { if (COMMON.has(s.slice(0, 4)) || skip.has(s.slice(0, 4))) continue; const e = seen.get(s) || { n: 0 }; e.n++; e.w = w; seen.set(s, e); }
-    const worn = [...seen.values()].filter(e => e.n >= 5).sort((a, b) => b.n - a.n).slice(0, 5).map(e => '«' + e.w + '»');
+    if (last.length >= 6) for (const l of last) for (const [s, w] of new Map((l.toLowerCase().match(/\p{L}{5,}/gu) || []).filter(w => w.length < 20).map(w => [stem(w), w]))) { if (COMMON.has(s.slice(0, 4)) || skip.has(s.slice(0, 4))) continue; const e = seen.get(s) || { n: 0, late: 0 }; e.n++; if (last.indexOf(l) >= last.length - 6) e.late++; e.w = w; seen.set(s, e); }
+    const worn = [...seen.values()].filter(e => e.n >= 5 || e.late >= 4).sort((a, b) => b.n - a.n).slice(0, 5).map(e => '«' + e.w + '»');
     if (worn.length) out.push('Worn out in this talk, in almost every reply: ' + worn.join(', ') + '. Leave them alone now and bring something new.');
     return out;
   }
@@ -104,8 +106,16 @@ const Shape = (function () {
     return out;
   }
   // how long she may be when the length is «auto»: counted from his message, because the model calls every talk «a scene» and writes five paragraphs to five words
-  const TOO_LONG = /(?:так|дуже|занадто|стільки|за)?\s*(?:багато|много)\s+(?:слів|букв|тексту|слов|текста)|(?:пиши|відповідай|кажи|говори|можна|давай|будь|отвечай)\s+(?:\p{L}+\s+)?(?:коротше|короче|стисліше)|менше (?:слів|тексту)|too many words|too long|(?:be|write|keep it) (?:brief|short\p{L}*)/iu;
+  const TOO_LONG = /(?:так|дуже|занадто|стільки|за)?\s*(?:багато|много)\s+(?:слів|букв|тексту|слов|текста)|(?:пиши|відповідай|кажи|говори|можна|давай|будь|отвечай)\s+(?:\p{L}+\s+)?(?:коротше|короче|стисліше)|менше (?:слів|тексту)|(?:пишіть|відповідайте)\s+(?:\p{L}+\s+)?(?:коротше|короче)|(?:задовг|(?:занадто|надто|дуже) довг)\p{L}*\s+(?:повідомл|відповід|репл|текст)\p{L}*|(?:повідомл|відповід|репл)\p{L}*[^.!?\n]{0,30}(?:коротш|задовг)\p{L}*|коротш\p{L}+\s+(?:повідомл|відповід|репл)|too many words|too long|(?:be|write|keep it) (?:brief|short\p{L}*)/iu;
   const LONGER = /(?:пиши|відповідай|розказуй|розповідай|кажи|давай|хочу|можна)\s+(?:\p{L}+\s+)?(?:довше|довші|детальніше|докладніше|більше)|write (?:longer|more)|more detail/iu;
+  // «щоб ваші повідомлення були довшими», «пиши довше»: he wants longer messages from now on, until he says «shorter»
+  const LONG = /(?:пиши|пишіть|відповідай|відповідайте|говори|говоріть|балакай\p{L}*)\s+(?:\p{L}+\s+)?(?:довше|довші|більше (?:тексту|слів))|(?:повідомлен|відповід|репл|смс)\p{L}*[^.!?\n]{0,30}(?:довш(?:і|ими|их)|довше)(?!\p{L})|довш(?:і|ими|их)\s+(?:повідомлен|відповід|репл|смс)|write (?:longer|more)|longer (?:messages|replies|answers)/iu;
+  const NO_LONG = /(?:^|[^\p{L}])(?:не (?:пиши|пишіть|треба|хочу|люблю)|стали|стало|don't)(?!\p{L})/iu;
+  // 'long' | 'brief' | '': what he last said about the length of her messages (his: oldest first)
+  function wants(his) {
+    let w = ''; for (const t of his || []) { if (LONG.test(t) && !NO_LONG.test(t)) w = 'long'; else if (TOO_LONG.test(t)) w = 'brief'; else if (LONGER.test(t) && w === 'brief') w = ''; }
+    return w;
+  }
   const ASKS = /(?:^|[^\p{L}])(?:розкажи|розповідай|розповіси|розкажеш|розкаж\p{L}*|поясни|опиши|обіцял\p{L}*|історі\p{L}*|казк\p{L}*|детальн\p{L}*|расскажи|объясни|опиши|tell me|explain|describe|story)(?!\p{L})/iu;
   // «рулюй сама», «вгадай», «придумай щось», «пофіг»: he gives her the wheel. A clear phrase holds for his next messages too, a shrug («не знаю», «пофіг») only for this one
   const WHEEL = /(?:^|[^\p{L}])(?:(?:рулюй|рули|керуй|веди|вирішуй|вирішиш|обирай|вибирай|думай|придумуй|придумай|вгадуй|вгадай|решай|выбирай|придумай|угадай)\s+(?:\p{L}+\s+)?(?:сама|самій|щось|що-небудь|шось|что-нибудь)|(?:сама|давай сама|тоді сама)\s+(?:\p{L}+\s+)?(?:рулюй|рули|керуй|веди|вирішуй|вирішиш|обирай|вибирай|думай|придумуй|придумай|вгадуй|вгадай|решай|выбирай|угадай)|рулюй|вгадуй|на твій (?:розсуд|вибір|смак)|як (?:сама )?(?:хочеш|знаєш|скажеш)|здивуй мене|бери кермо|you (?:decide|choose|lead|drive)|up to you|surprise me|your (?:call|choice)|just guess)(?!\p{L})/iu;
@@ -121,11 +131,12 @@ const Shape = (function () {
   // his: his messages, oldest first; o.scene: roleplay; o.owed: she has a story to tell. '' = the usual «adapt» line
   function room(his, o) {
     const last = his[his.length - 1]; if (!last) return ''; o = o || {};
-    let brief = false; for (const t of his) { if (LONGER.test(t)) brief = false; else if (TOO_LONG.test(t)) brief = true; }
+    const w = o.asked != null ? o.asked : wants(his), brief = w === 'brief';
+    if (w === 'long') return `Length: he asked for LONGER messages. ${o.scene ? '150 to 350' : '120 to 260'} words, two to four paragraphs, even when his own message is short. Fill them with something that happens, with details and with a small story or opinion of your own, not with the same thing said twice.`;
     const n = count(last), big = ASKS.test(last) || o.owed || drives(his), max = big ? (brief ? 110 : 180) : n <= 12 ? (brief ? 50 : 70) : n <= 40 ? (brief ? 70 : 110) : (brief ? 110 : 180), cap = o.scene ? Math.round(max * 1.6) : max;
     return `Length: at most ${cap} words in all.` + (!big && n <= 12 ? ` He wrote ${n === 1 ? 'one word' : n + ' words'}; answer in kind: ${o.scene ? 'one beat of the scene' : 'one to three sentences and at most one action'}, one thought, then stop.` : ' Stop when the thought is said.') + (brief ? ' He has told you that you use too many words: remember it.' : '');
   }
   const GOON = 'You go on with your last reply: one short new step, in another rhythm than before (not gesture, speech, gesture, speech), then stop.';
-  return { GOON, habits, wheel, room, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
+  return { GOON, habits, wheel, room, wants, lineLong, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Shape;
