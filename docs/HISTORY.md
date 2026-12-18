@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.21.3 — her clothes let go of the reference
+- The line about ears and a tail (0.21.1) said «exactly as in the reference» and stood before the clothes, so the model could keep the clothes of the reference as well (owner: a look kept the waistcoat and the shorts). It now comes after the clothes and does not point at the reference. Prompts of characters without such traits are unchanged.
+
 ## 0.21.2 — the picture viewer zooms
 - `src/ui-zoom.js`: a picture over the whole screen can be enlarged: click or tap (2.5× at that spot, again = back), wheel, two fingers, drag to move; ✕, Esc or the dark edge close it. Before, it only opened fitted and any tap closed it.
 - It also opens from the wardrobe (an outfit, a garment), her look card and the face variants, where a tap on the picture did nothing.
