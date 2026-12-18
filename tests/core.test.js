@@ -251,7 +251,7 @@ test('prepare: prompt never above budget at every level; opening identical whate
     const prep = M.prepare({ card: jin, st: stt, mem: mem1, hist, ms, now: 1e12 + 9e7 });
     const msgs = C.buildMessages(jin, stt, prep.history, { memText: prep.memText, contextChars: prep.contextChars, minHistory: prep.minHistory });
     const total = msgs.reduce((a, m) => a + m.content.length, 0);
-    assert(total <= M.budgetChars(ms, stt, 0) * 1.05 + 5100, level + ' ' + total);   // the «shape of this reply» line differs from run to run by about 30 characters
+    assert(total <= M.budgetChars(ms, stt, 0) * 1.05 + 5400, level + ' ' + total);   // the «shape of this reply» line differs from run to run by about 30 characters; +300 in 0.23.7 for Shape.SENSE
     if (!base) base = msgs[0].content; assert.strictEqual(msgs[0].content, base);
   }
 });
@@ -1329,4 +1329,21 @@ test('0.23.6: then her whims, impulses, threads and story debts wait', async () 
 });
 test('0.23.6: «not about X. It is about Y» counts as the worn-out pattern', () => {
   const S = require('../src/shape.js'); assert(/Worn-out pattern/.test(S.habits(['Це вже не про чай. Це про дім.', 'Не через тебе — через дощ.']).join(' '))); assert(!/Worn-out pattern/.test(S.habits(['Не про чай мова.', 'Ходімо до моря.']).join(' ')));
+});
+// ---- 0.23.7: closed subjects, told stories, bitter words, the sense of his line (the examples are invented) ----
+test('0.23.7: a closed subject stays closed, a told story is not told again', () => {
+  const S = require('../src/shape.js'), M = require('../src/memory.js'), U = t => C.newMsg('user', t), A = t => C.newMsg('assistant', t), s = st({ mode: 'companion', length: 'auto' });
+  for (const t of ['досить про гараж', 'годі вже про це', 'не хочу говорити про гараж', 'не питай', 'закрили тему', 'stop asking about the garage']) { assert(/closed a subject/.test(S.closed([t, 'ага'])), t); assert(!S.closed([t, ...Array(22).fill('ага')]), t); }
+  for (const t of ['привіт', 'розкажи про гараж', 'мені досить кави', 'не хочу кави']) assert(!S.closed([t]), t);
+  for (const t of ['ти вже казала', 'Ти казала вже про козу', 'you already told me']) assert(/already heard/.test(S.told([t])), t); assert(!S.told(['ти казала, що прийдеш']));
+  const m = [U('досить про гараж'), A('"Розкажу, як я загубила козу."'), U('ти вже розповідала')], tl = C.tailText(jin, s, m, Date.now(), '', '', '', ''); assert(/closed a subject/.test(tl) && /already heard/.test(tl) && !/You promised/.test(tl) && /First settle what/.test(tl));
+  const mem = M.newMemory(); mem.bond = { stage: 1, note: 'ok', threads: ['the garage question'] }; assert(!/garage question/.test(JSON.stringify(M.prepare({ card: jin, st: s, mem, hist: m, ms: M.memDefaults() }))));
+});
+test('0.23.7: bitter words about himself are never passed over; a turn to her ends the heavy talk', () => {
+  const S = require('../src/shape.js'), M = require('../src/memory.js');
+  for (const t of ['*сміюся* мене можна викинути', 'я нікому не потрібен', 'я тут зайвий', "I'm a burden"]) { assert(M.unwell(t) && S.worth([t, 'ага']), t); assert(!S.worth([t, 'ага', 'ага'])); }
+  for (const t of ['цей стіл можна викинути', 'зайвий квиток', 'мені не потрібен чай']) assert(!M.unwell(t) && !S.worth([t]), t);
+  assert(M.crisis('без мене всім буде краще') && M.crisis('не хочу жити') && !M.crisis('без мене не починайте'));
+  const u = C.newMsg('user', 'мене можна викинути'); u.calm = true; let sent = ''; const llm = { complete: async m => { sent = m[m.length - 1].content; return { text: 'Чую.', cost: 0 }; } };
+  return C.generate({ llm, card: jin, st: st({ mode: 'companion' }), msgs: [u] }).then(() => { assert(/his own worth/.test(sent)); assert(S.heart(['я виснажений']) && !S.heart(['я виснажений', 'обіймаю тебе']) && S.heart(['обіймаю тебе', 'я виснажений'])); });
 });

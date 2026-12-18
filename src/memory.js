@@ -128,11 +128,11 @@ function detectRemember(text) {
   const t = m[1].trim().replace(/^(?:що|что|that)\s+/i, '').trim();
   return t.length >= 3 ? t.slice(0, MEM_LIMITS.factText) : null;
 }
-const CRISIS = /(kill myself|want to die|wanna die|end my life|suicid|hurt myself|harm myself|self[- ]harm|don'?t want to (?:live|be alive)|better off dead|покінчити з собою|хочу померти|не хочу жити|вбити себе|самогубств|нашкодити собі|завдати собі шкоди|покончить с собой|хочу умереть|не хочу жить|убить себя|самоубийств|навредить себе)/i;
+const CRISIS = /(kill myself|want to die|wanna die|end my life|suicid|hurt myself|harm myself|self[- ]harm|don'?t want to (?:live|be alive)|better off dead|покінчити з собою|хочу померти|не хочу жити|без мене (?:\p{L}+ )?(?:буде|було б|стане) (?:\p{L}+ )?(?:краще|легше)|вбити себе|самогубств|нашкодити собі|завдати собі шкоди|покончить с собой|хочу умереть|не хочу жить|убить себя|самоубийств|навредить себе)/iu;
 const crisis = text => CRISIS.test(String(text || ''));
 // he says he is clearly unwell (ill, in pain, feeling awful): her quarrel or coolness is dropped at once
 const UNWELL = /\b(?:i(?:'m| am| feel) (?:really |very |so )?(?:sick|ill|unwell|awful|terrible)|i have (?:a )?(?:fever|migraine|flu|high temperature)|i(?:'m| am) in (?:a lot of )?pain)\b|мені (?:дуже |так )?(?:погано|зле|кепсько)|я (?:дуже )?(?:хворий|хвора|захворів|захворіла)|у мене (?:температура|мігрень|грип|болить)|мне (?:очень |так )?(?:плохо|худо)|я (?:очень )?(?:болен|больна|заболел|заболела)|у меня (?:температура|мигрень|грипп|болит)/iu;
-const unwell = text => UNWELL.test(String(text || ''));
+const unwell = text => UNWELL.test(String(text || '')) || _Core.ReplyShape.WORTH.test(String(text || ''));
 const LIFELINE = 'Lifeline Ukraine: 7333 (free, 24/7)';
 // once per day: store = { getItem, setItem }
 function crisisLine(store, text, d) {
@@ -200,7 +200,7 @@ function prepare({ card, st, mem, hist, ms, now, rememberNote, modelContext, ext
   if (facts.length) parts.push('# Facts you know\n' + facts.map(x => '- ' + f(x.text)).join('\n'));
   const jr = triggeredJournals(mem, recentText, e.journalsMax);
   if (jr.length) parts.push('# Journal\n' + jr.map(j => f(j.text)).join('\n'));
-  const bl = bondLine(mem, f, _Core.heartOf(st, hist));   // while he opens up, her unfinished threads wait
+  const bl = bondLine(mem, f, _Core.heartOf(st, hist) || !!_Core.ReplyShape.closed(hist.filter(m => m.role === 'user' && !m.who).map(_Core.textOf)));   // while he opens up, or has closed a subject, her unfinished threads wait
    if (bl) parts.push(bl);
   if (extra) parts.push(extra);   // the book she is reading with him (books.js), counted in the budget
   const winStartT = win.length ? win[0].t : Infinity;

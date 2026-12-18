@@ -1,5 +1,12 @@
 # HISTORY — Genie (newest first)
 
+## 0.23.7 — focus: what he means, what is closed, what was told
+- Owner: she loses focus. She took a figure of speech literally, went back to a subject he had closed, offered a story he had heard, and answered a bitter line about himself with a quip.
+- `Shape.closed`: his own closing words are quoted in the tail for his next 20 messages, and her unfinished threads wait. `Shape.told`: admit it, do not retell, no story debt for six messages. `Shape.SENSE`: always in the tail of a normal reply.
+- `Shape.WORTH` sets the calm mark (through `Memory.unwell`) and `worth` tells her to stop and answer it. The crisis pattern also knows «без мене буде краще / легше» (stricter, nothing removed).
+- `Shape.heart` ends when he turns to her (a hug, a kiss, her tail).
+- The fixed part of the prompt grew by ~300 characters; the budget test allows for it. Checked by tests and by replaying the log; not on a live model.
+
 ## 0.23.6 — she listens when he opens up
 - Owner: in a serious talk she kept jumping to her own subjects. They came from the tail (a whim of the day, an impulse, «unfinished between you», a promised story); only illness or a crisis switched them off.
 - `Shape.heart`: one clear phrase or two lighter ones close together = he is opening up; holds for his next six messages, ends at once on «давай про інше», a joke order or a scuffle. `Core.heartOf` (whole chat, not the trimmed window) then switches those off, also the threads in `Memory.prepare`, and adds `HEART` + `lineHeart`.

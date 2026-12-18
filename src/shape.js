@@ -168,17 +168,34 @@ const Shape = (function () {
   const HEAVY = /(?:^|[^\p{L}])(?:не пам.?ятаю,? коли (?:в?\s?останн|я)|(?:стані|режимі) виживан|вижива(?:ю|ємо)(?!\p{L})|виснажен|трагеді|скрутн|самотн|депресі|вигорі(?:в|ла|ння)|не витримую|(?:більше|вже) не можу|люди гинуть|звільнили|втратив|мені (?:важко|боляче|страшно|самотньо|сумно|тяжко)|вислухай|послухай (?:мене|мовчки)|(?:до|про) (?:моєї теми|моє)(?!\p{L})|дай (?:сказати|договорити)|exhausted|lonely|burn(?:ed|t) out|hear me out|lost my job|i can't take)/iu;
   const LOAD = /(?:^|[^\p{L}])(дружин|шлюб|розлучен|втомлен|втомив|фінанс|грош|борг|війн|мобіліз|обстріл|сварк|посвар|робот\p{L}* нема|без роботи|хвор|tired|debt|divorce|war(?!\p{L}))/giu;
   const LIGHT = /(?:^|[^\p{L}])(?:давай (?:про інше|про щось інше|веселіше|пожартуємо)|змін(?:имо|и) тему|проїхали|досить про (?:це|сумне)|розсміши|розвесели|change the subject|cheer me up)(?!\p{L})/iu;
+  const TURN = /(?:^|[^\p{L}])(?:хв[оі]ст|вушк|обійма|обійня|цілую|поцілу|погла[дж]|гладжу|торкаю|потрога|kiss|hug)/iu;   // he turns to her: the heavy talk is over until he comes back to it
   const HOLD = 6;
   function heart(his) {
     for (let i = his.length - 1; i >= Math.max(0, his.length - 1 - HOLD); i--) {
       if (LIGHT.test(his[i]) || FIGHT.test(his[i])) return false; if (HEAVY.test(his[i])) return true;
+      if (TURN.test(his[i])) return false;
       const near = his.slice(Math.max(0, i - 1), i + 1).join(' \n ').toLowerCase(), kinds = new Set([...near.matchAll(LOAD)].map(m => m[1])); if (kinds.size >= 2) return true;
     }
     return false;
   }
   const HEART = 'He is telling you about his real life and wants to be heard. Stay with it: answer the exact thing he has just said, by its own words. Bring in nothing of yours: no new subject, no letters, cards, bets or stories, no joke to get away from it, no «enough, tell me something else». No verdict, no lesson, no advice he did not ask for, and do not send him to say it to somebody else; if he says he has tried, believe him. Say plainly what you feel or think about it; a quiet «I hear you» with one true detail beats a clever line. At most one question, only about what he said, and not in every reply. If he himself jokes or turns to something light, go with him gladly.';
   const lineHeart = 'Shape of this reply: simple and unhurried, speech first; at most one small quiet action, and no busy hands with glasses, cards or cloths.';
+  // 0.23.7: «досить про це», «не хочу про роботу»: the subject is closed, for his next 20 messages, in his own words; until he asks for it himself
+  const CLOSED = /(?:^|[^\p{L}])(?:(?:досить|годі|хватит|вистачить)\s+(?:вже\s+)?(?:про|о|об)\s|не (?:хочу|будемо|треба|варто)\s+(?:\p{L}+\s+)?про\s|не (?:питай|згадуй|нагадуй|починай)(?!\p{L})|закри(?:ли|ймо|ємо|й) (?:цю )?тему|(?:stop|enough|quit) (?:talking |asking )?about|don't (?:ask|mention|bring up)|drop it)/iu;
+  function closed(his) {
+    const c = his.slice(-21).filter(t => CLOSED.test(t)).slice(-2).map(t => '«' + t.replace(/\*[^*]*\*/g, ' ').replace(/[«»\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) + '»');
+    return c.length ? `He closed a subject: ${c.join(' and ')}. It stays closed: do not name it, hint at it, or say that you are not naming it; no advice about it either. Only he may open it again. Go on with what you two are doing now.` : '';
+  }
+  // «ти вже казала»: the story is not a surprise any more
+  const TOLD = /(?:^|[^\p{L}])(?:(?:ти )?(?:вже|уже) (?:це )?(?:казала|розповідала|говорила|розказувала)|ти (?:це )?(?:казала|розповідала|говорила|розказувала) (?:вже|уже)|you(?:'ve| have)? already (?:told|said)|you told me)/iu;
+  const told = his => (TOLD.test(his[his.length - 1] || '') ? 'He has already heard this story from you. Admit it in a few words and leave it: do not tell it again and do not promise it. Do something else with him now.' : '');
+  const toldLately = his => his.slice(-6).some(t => TOLD.test(t));
+  // «мене можна викинути», «я нікому не потрібен»: said lightly or not, it is never passed over with a joke
+  const WORTH = /(?:^|[^\p{L}])(?:мене (?:можна |треба |краще |варто )(?:викинути|списати|здати на смітник)|я (?:нікому не потрібен|нікому не потрібна|зайвий|зайва|нікчема|ніщо|тягар|непотріб)|я (?:тут|всюди|скрізь|їм|усім|всім) (?:зайвий|зайва|не потрібен|не потрібна)|(?:я )?нікому (?:я )?не потріб(?:ен|на)|i(?:'m| am) (?:worthless|useless|a burden)|nobody needs me)(?!\p{L})/iu;
+  const worth = his => (his.slice(-2).some(t => WORTH.test(t)) ? 'He has said something bitter about his own worth. Do not joke about it, play on the words or pass it by. Stop what you are doing, tell him simply and warmly that you heard it and that it is not so to you, and ask gently whether he meant it. No trips, chores or new subjects in this reply.' : '');
+  // what weak models miss: the sense of his line, and where the two of them are
+  const SENSE = 'First settle what his last message means after the lines above it and answer the meaning, not one word picked out of it: a «heap of things» that tires him is troubles, not rubbish; typos are typos. His «no» to advice is final. Place, clothes and things in hands stay as the last lines left them.';
   const GOON = 'You go on with your last reply: one short new step, in another rhythm than before (not gesture, speech, gesture, speech), then stop.';
-  return { GOON, heart, HEART, lineHeart, scuffle, unrepeat, habits, wheel, room, wants, lineLong, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
+  return { GOON, closed, told, toldLately, worth, WORTH, SENSE, heart, HEART, lineHeart, scuffle, unrepeat, habits, wheel, room, wants, lineLong, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Shape;
