@@ -196,9 +196,15 @@ const Shape = (function () {
   // 0.23.10: «your turn, I have told mine»: stories traded like cards, and she has told nothing (lines: her own last replies)
   const TRADE = /(?:^|[^\p{L}])(?:твоя черга|тепер ти|(?:розкажи|розкажеш|розказуй|розказуєш|розповідай|розповісти|розкажи мені) (?:мені )?(?:про )?сво[єюї]|я сво[єю]\p{L}* (?:вже|уже)|сво[єю] (?:\p{L}+ )?(?:вже|уже) (?:сказала|розповіла)|спершу ти|your turn|tell me yours)(?!\p{L})/iu;
   const trade = lines => (lines.slice(-10).filter(l => TRADE.test(l)).length >= 2 ? 'You keep asking him for «his story» in exchange for yours and say that you have told yours. Nobody owes a story here. Drop it for good: no turns, no trade, no «now you». Enjoy what is happening now.' : '');
+  // 0.24.0: «пс-пс, мяу?»: he plays the fool with her; a weak model defends her dignity for five replies and then shows him the door
+  const SILLY = /(?:^|[^\p{L}])(?:м['’ʼ]?я+у+|мяв|няв|няв?кни|мур-мур|мурр+|(?:по)?мур(?:чи|кни|кай)|(?:кіс|киць|киц)(?:-| )(?:кіс|киць|киц)|кис-кис|пс-пс\p{L}*|гав|кукуріку|му-му|хрю|meow|purr|woof)(?![\p{L}])/iu;
+  const silly = his => (SILLY.test(his[his.length - 1] || '') ? 'He is playing the fool with you, kindly. Play along in this very reply: do the small silly thing he asks for, in your own deadpan way. No refusal, no speech about dignity, no offence, no sending him away.' : '');
+  // she showed him the door (lines: her own last replies): a joke that went too far, not the end of the evening
+  const DOOR = /(?:^|[^\p{L}])(?:(?:йди|іди|забирайся|вимітайся|провалюй|геть|марш|котись|вали)\s+(?:\p{L}+\s+)?(?:звідси|додому|геть|з (?:мого )?бару|на вулицю|за двері)|забирайся|вимітайся|геть звідси|виганяю тебе|(?:викидаю|виставляю|випихаю|виштовхую|випроваджую) тебе|зачинен\p{L}* для тебе|для тебе (?:\p{L}+ )?зачинен\p{L}*|перед (?:твоїм|самим) носом|get out|out you go|throw you out)(?!\p{L})/iu;
+  const door = lines => (lines.slice(-3).some(l => DOOR.test(l)) ? 'You showed him the door lately. It was a joke that went too far, and he is welcome here. If he is still outside, open it yourself in this reply, gruffly or sheepishly in your own manner, and let him in. Never send him away again for teasing or fooling around; keep the place where you two are.' : '');
   // what weak models miss: the sense of his line, and where the two of them are
   const SENSE = 'First settle what his last message means after the lines above it and answer the meaning, not one word picked out of it: a «heap of things» that tires him is troubles, not rubbish; typos are typos. His «no» to advice is final. Place, clothes and things in hands stay as the last lines left them.';
   const GOON = 'You go on with your last reply: one short new step, in another rhythm than before (not gesture, speech, gesture, speech), then stop.';
-  return { GOON, trade, closed, told, toldLately, worth, WORTH, SENSE, heart, HEART, lineHeart, scuffle, unrepeat, habits, wheel, room, wants, lineLong, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
+  return { GOON, silly, door, trade, closed, told, toldLately, worth, WORTH, SENSE, heart, HEART, lineHeart, scuffle, unrepeat, habits, wheel, room, wants, lineLong, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Shape;

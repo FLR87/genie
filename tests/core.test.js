@@ -140,11 +140,12 @@ test('stub: streams and aborts', async () => {
   const ac = new AbortController(); ac.abort();
   assert((await stub.complete([{ role: 'user', content: 'hi' }], { onToken() {}, signal: ac.signal })).aborted);
 });
-test('generate: 18+ scene model only with adult on; streaming off respected', async () => {
+test('generate: 18+ scene model only in an intimate scene with adult on; streaming off respected', async () => {
   const models = []; const llm = { complete: async (m, o) => { models.push(o.model); return { text: 'Hello', cost: 0.01 }; } };
   await C.generate({ llm, card: jin, st: st({ provider: 'openrouter', sceneModel: 'scene/m' }), msgs: conv('hi') });
-  await C.generate({ llm, card: jin, st: st({ provider: 'openrouter', sceneModel: 'scene/m', adult: true }), msgs: conv('hi') });
-  assert.deepStrictEqual(models, [undefined, 'scene/m']);
+  const hot = conv('Цілую твою шию', '*Цілую тебе в губи і торкаюся стегна.*', 'Хочу тебе, роздягайся'), run = (o, msgs) => C.generate({ llm, card: jin, st: st(Object.assign({ provider: 'openrouter', mode: 'companion', sceneModel: 'scene/m', adult: true }, o)), msgs });
+  await run({}, conv('hi')); await run({}, hot); await run({ adult: false }, hot); await run({ sceneModel: '' }, hot); await run({ provider: 'local' }, hot); await run({}, hot.concat(conv('a', 'b')[1], C.newMsg('user', 'Ні, стоп')));
+  assert.deepStrictEqual(models, [undefined, undefined, 'scene/m', undefined, undefined, undefined, undefined]);
 });
 test('generate: regen drops her last reply from the prompt; goon asks to continue', async () => {
   let seen; const llm = { complete: async m => { seen = m; return { text: 'New', cost: 0 }; } };
@@ -1367,4 +1368,45 @@ test('0.23.10: «your turn, I have told mine» is dropped, and Ukrainian «те�
   let n = 0; const run = async t => { n = 0; await C.generate({ llm: { complete: async () => { n++; return { text: t, cost: 0 }; } }, card: jin, st: st({ mode: 'companion', replyLang: 'uk' }), msgs: [C.newMsg('user', 'привіт')] }); return n; };
   assert.strictEqual(await run('"Я тебе чекала тут, уже й чай готовий."'), 1); assert.strictEqual(await run('"Доброе утро, любий."'), 2); assert.strictEqual(await run('"Сегодня тепло."'), 2);
   assert(/grumbles once at most/.test(require('../src/character-mia.js').miaCharacter().directive));
+});
+// ---- 0.24.0: the new default model, Mia lets him in, room memory (GROUP.md, A3; all examples are invented) ----
+test('0.24.0: an old default model moves to the new one, his own choice stays', () => {
+  assert.strictEqual(C.CFG.defaultModel, 'deepseek/deepseek-v4.1-flash-1017');
+  const a = { model: 'deepseek/deepseek-v4-flash', sceneModel: 'x' }, b = { model: 'z-ai/glm-5.3' }; assert(C.migrateModel(a) && a.model === C.CFG.defaultModel && a.sceneModel === 'x' && !C.migrateModel(a) && !C.migrateModel(b) && b.model === 'z-ai/glm-5.3');
+});
+test('0.24.0: a silly request is played, and the door opens again', () => {
+  const S = require('../src/shape.js'), { miaCharacter, migrateMiaText } = require('../src/character-mia.js'), mia = miaCharacter();
+  for (const t of ['пс-пс-пс, мяу?', 'Ну мяу!', 'скажи няв', 'кіс-кіс', 'помурчи']) assert(S.silly([t]), t); for (const t of ['Там високий мур', 'мені сумно', 'добрий вечір']) assert(!S.silly([t]), t);
+  for (const t of ['"Все. Геть звідси."', '"Йди додому."', '*Виштовхую тебе за двері.*', '"Бар для тебе зачинений."', 'Get out!']) assert(S.door(['a', t]), t); for (const t of ['"Зачинено. Заходь."', '"Ходи сюди."', '"Я йду додому пізно."']) assert(!S.door([t]), t);
+  assert(!S.door(['"Геть звідси!"', 'a', 'b', 'c']));
+  const tail = (...x) => C.tailText(mia, st({ mode: 'companion', replyLang: 'uk' }), conv(...x), 0); assert(/playing the fool/.test(tail('мяу?')) && /he is welcome here/.test(tail('мяу?', '"Геть звідси!"', 'Ти чого?')) && !/he is welcome here/.test(tail('Привіт')));
+  assert(/never throws him out/i.test(mia.directive) && mia.directive.length <= 1000); const old = Object.assign(miaCharacter(), { directive: mia.directive.replace('She never throws him out.', '').replace('His laughter is her win. ', 'His laughter is her win, not an insult.') });
+  assert(migrateMiaText(old) && old.directive === mia.directive);
+});
+const roomKit = () => {
+  const R = require('../src/rooms.js'), cards = [Object.assign(jinCharacter(), { id: 'a', name: 'Anna' }), Object.assign(jinCharacter(), { id: 'b', name: 'Vira' })], room = R.newRoom('Evening', ['a', 'b']);
+  const msgs = []; for (let i = 0; i < 30; i++) msgs.push(i % 3 ? Object.assign(C.newMsg('assistant', 'репліка ' + i), { who: i % 3 === 1 ? 'a' : 'b' }) : C.newMsg('user', 'слово ' + i)); msgs.forEach((m, i) => { m.t = 1000 + i; });
+  return { R, cards, room, msgs, s: st({ provider: 'openrouter', userName: 'Max' }) };
+};
+test('A3: one call files facts for each member and how they get along; a broken answer is not asked again', async () => {
+  const { R, cards, room, msgs, s } = roomKit(), rmem = M.newRoomMemory(), asked = [];
+  const llm = { complete: async m => { asked.push(m); return { cost: 0.01, text: /Return ONLY a JSON/.test(m[0].content) ? '```json\n{"facts":{"a":["Max обіцяв їм кіно"],"Vira":["Anna програла їй у карти"]},"between":{"stage":"close friends","note":"Vira дражнить Anna."}}\n```' : 'Вони грали в карти.' }; } };
+  const go = () => M.maintainRoom({ llm, room, members: cards, st: s, rmem, hist: msgs, ms: M.memDefaults(), whoOf: m => R.whoOf(m, room) }), x = await go();
+  assert.strictEqual(asked.length, 2); assert(/Anna: репліка 1\nVira: репліка 2/.test(asked[0][1].content) && /Max: слово 0/.test(asked[0][1].content));
+  assert.deepStrictEqual(x.facts, { a: ['Max обіцяв їм кіно'], b: ['Anna програла їй у карти'] }); assert.strictEqual(rmem.between.stage, 3); assert.strictEqual(rmem.summaries.length, 1); assert(x.changed && x.cost > 0.019);
+  await go(); assert.strictEqual(asked.length, 2);
+  M.applyBetween(rmem, { stage: 'cold' }); assert.strictEqual(rmem.between.stage, 2); assert(!M.applyBetween(rmem, { stage: 'nonsense' })); assert(!M.parseRoom('no json', cards).ok);
+  const bad = M.newRoomMemory(); let n = 0; const dumb = { complete: async () => { n++; return { text: '…', cost: 0 }; } }, run = () => M.maintainRoom({ llm: dumb, room, members: cards, st: s, rmem: bad, hist: msgs.slice(0, 20), ms: M.memDefaults(), whoOf: m => R.whoOf(m, room) }); await run(); await run(); assert.strictEqual(n, 1);
+  assert.deepStrictEqual(await M.maintainRoom({ llm, room, members: cards, st: st(), rmem, hist: msgs, ms: M.memDefaults(), whoOf: () => 'a' }), { cost: 0, changed: false, facts: {} });
+});
+test('A3: a secret told to one alone is absent from every prompt of the other; the room is known to both, also alone', async () => {
+  const { R, cards, room, msgs, s } = roomKit(), [anna, vira] = cards, ma = M.newMemory(), mv = M.newMemory(), rmem = M.newRoomMemory();
+  M.addFact(mv, 'Max боїться SECRETWORD', true); mv.summaries.push({ id: 9, level: 1, text: 'Уночі він розповів їй про SECRETWORD.', from: 1, to: 2, n: 2 }); mv.sumT = 5e15;
+  for (const m of [ma, mv]) M.addRoomFact(m, 'Вони втрьох пекли піцу', room); rmem.summaries.push({ id: 1, level: 1, text: 'Вечір із піцою ROOMSUM.', from: 1, to: 2, n: 2 }); rmem.between = { stage: 2, note: 'Сваряться через сир.' };
+  const seen = [], llm = { complete: async m => { seen.push(JSON.stringify(m)); return { text: '"Так."', cost: 0 }; } };
+  const say = async (c, mem, inRoom) => { const o = cards.find(x => x !== c), ctx = { name: room.name, others: [o.name], mem: rmem }, h = inRoom ? R.view(msgs, room, c.id, cards, 'Max') : conv('привіт'); const prep = M.prepare({ card: c, st: s, mem, hist: h, ms: M.memDefaults(), room: inRoom ? ctx : undefined, rooms: inRoom ? undefined : [ctx] }); await C.generate({ llm, card: c, st: s, msgs: h, prep, room: inRoom ? R.forGenerate(room, c.id, cards, 'Max') : undefined }); return seen[seen.length - 1]; };
+  for (const inRoom of [true, false]) { const p = await say(anna, ma, inRoom); assert(!p.includes('SECRETWORD')); assert(p.includes('піцу') && p.includes('ROOMSUM') && p.includes('Сваряться') && p.includes('Between you and Vira')); }
+  const v = await say(vira, mv, true); assert(v.includes('SECRETWORD') && /stays between you two/.test(v) && v.includes('from the room «Evening»') && v.includes('слово 0'));   // her own sumT never hides the room's talk
+  assert(!/stays between you two/.test(await say(vira, mv, false)));
+  const old = M.recall(R.view(msgs, room, 'a', cards, 'Max'), 'репліка 2', { k: 1, maxChars: 900 })[0].text; assert(/(?:^|\n)Vira: /.test(old) && !/Him: Vira/.test(old));
 });

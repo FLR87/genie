@@ -9,7 +9,7 @@ const ChatLog = (function () {
     const all = (o.msgs || []).filter(m => !m.pending), list = o.last ? all.slice(-o.last) : all, st = o.st || {};
     const model = st.provider === 'openrouter' ? st.model : st.provider === 'local' ? (st.localModel || 'auto') : '';
     const head = [`Genie ${_C.BUILD} · ${o.title || ''}`,
-      `AI: ${st.provider || ''}${model ? ' · ' + model : ''}${st.adult && st.sceneModel && st.provider === 'openrouter' ? ' · 18+ model: ' + st.sceneModel : ''}`,
+      `AI: ${st.provider || ''}${model ? ' · ' + model : ''}${st.adult && st.sceneModel && st.provider === 'openrouter' ? ' · 18+ scenes: ' + st.sceneModel : ''}`,
       `Mode: ${st.mode} · length: ${st.length || 'auto'} · 18+: ${st.adult ? 'on' : 'off'} · language: ${st.replyLang || 'auto'}${o.spend ? ' · room: ' + o.spend : ''}`,
       `Messages: ${list.length} of ${all.length} · saved ${at(o.now || Date.now())}`];
     const body = list.map(m => {

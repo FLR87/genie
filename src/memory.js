@@ -167,7 +167,7 @@ function recall(hist, queryText, opt = {}) {
     if (used.has(i) || used.has(i - 1) || used.has(i + 1)) continue;
     const lo = Math.max(0, i - 1), hi = Math.min(hist.length - 1, i + 1);
     used.add(i);
-    out.push({ i, score: s, t: hist[i].t, text: hist.slice(lo, hi + 1).map(m => (m.role === 'user' ? 'Him' : 'You') + ': ' + _Core.textOf(m)).join('\n').slice(0, maxChars) });
+    out.push({ i, score: s, t: hist[i].t, text: hist.slice(lo, hi + 1).map(m => (m.who && m.role === 'user' ? '' : m.role === 'user' ? 'Him: ' : 'You: ') + _Core.textOf(m)).join('\n').slice(0, maxChars) });
   }
   return out;
 }
@@ -184,20 +184,27 @@ function firstUnsummarized(hist, mem) { const i = hist.findIndex(m => m.t > mem.
 
 // Everything generate() needs: the verbatim window, the memory text for the tail, the size left for the window.
 // hist: the whole history, the last entry is his new message (send) or her last reply (regen / goon / open).
-function prepare({ card, st, mem, hist, ms, now, rememberNote, modelContext, extra }) {
+// room (optional): { name, others: [names], mem: the room's own memory }; hist is then her view of the room. rooms (optional, a solo chat): the same for every room she is in.
+function prepare({ card, st, mem, hist, ms, now, rememberNote, modelContext, extra, room, rooms }) {
   now = now || Date.now(); const e = memEff(ms), budget = budgetChars(ms, st, modelContext);
-  const len = hist.length, start = Math.max(0, Math.min(len - e.recent, firstUnsummarized(hist, mem)));
+  const len = hist.length, start = Math.max(0, Math.min(len - e.recent, firstUnsummarized(hist, room ? room.mem : mem)));
   const win = hist.slice(start);
   const lastUser = _Core.lastOf(hist, 'user'), lastText = lastUser ? _Core.textOf(lastUser) : '';
   const recentText = hist.slice(-4).map(_Core.textOf).join('\n');
   const f = t => _Core.fill(t, card, st.userName);
   const parts = [];
   const sums = sortedSummaries(mem);
-  let cap = Math.floor(budget * 0.3), used = 0, sl = [];
+  if (room) {   // the evenings of the room first; what she knows from her own chat with him takes less space here
+    const rs = roomSums(room.mem, Math.floor(budget * 0.2)); if (rs.length) parts.push('# What happened earlier in this room (oldest first)\n' + rs.map(t => '- ' + t).join('\n'));
+    const b = betweenLine(room); if (b) parts.push(b);
+  }
+  let cap = Math.floor(budget * (room ? 0.12 : 0.3)), used = 0, sl = [];
   for (const s of sums.slice().reverse()) { if (used + s.text.length > cap) continue; sl.unshift(s); used += s.text.length + 4; }
-  if (sl.length) parts.push('# What happened earlier (oldest first)\n' + sl.map(s => '- ' + f(s.text)).join('\n'));
+  if (sl.length) parts.push((room ? '# What happened between you and him alone (oldest first)\n' : '# What happened earlier (oldest first)\n') + sl.map(s => '- ' + f(s.text)).join('\n'));
   const facts = selectFacts(mem, recentText, Math.floor(budget * e.factsShare));
-  if (facts.length) parts.push('# Facts you know\n' + facts.map(x => '- ' + f(x.text)).join('\n'));
+  if (facts.length) parts.push('# Facts you know\n' + facts.map(x => '- ' + (x.room ? `(from the room «${x.room}») ` : '') + f(x.text)).join('\n'));
+  if (room && (sl.length || facts.length)) parts.push(`${room.others.join(' and ')} can hear everything here. What he told you when you were alone stays between you two: do not bring it up before others unless he does.`);
+  if (!room) for (const r of (rooms || []).slice(0, 3)) { const t = roomSums(r.mem, Math.floor(budget * 0.06)), b = betweenLine(r); if (t.length || b) parts.push(`# Time together with him and ${r.others.join(' and ')} (the room «${r.name}»)\n` + t.map(x => '- ' + x).concat(b ? [b] : []).join('\n')); }
   const jr = triggeredJournals(mem, recentText, e.journalsMax);
   if (jr.length) parts.push('# Journal\n' + jr.map(j => f(j.text)).join('\n'));
   const bl = bondLine(mem, f, _Core.heartOf(st, hist) || !!_Core.ReplyShape.closed(hist.filter(m => m.role === 'user' && !m.who).map(_Core.textOf)));   // while he opens up, or has closed a subject, her unfinished threads wait
@@ -216,16 +223,67 @@ function prepare({ card, st, mem, hist, ms, now, rememberNote, modelContext, ext
   return { history: win, memText, contextChars: Math.max(4000, budget - open - memText.length), minHistory: Math.min(e.recent, 6), memChars: memText.length };
 }
 
+// ---------- rooms (docs/GROUP.md, A3): a room has its own memory { summaries, sumT, factT, between, nextId }; facts go to each member, marked with the room ----------
+const newRoomMemory = () => ({ summaries: [], sumT: 0, factT: 0, nextId: 1, between: null });
+const BETWEEN = ['cold', 'wary', 'friendly', 'close friends'];
+// the newest summaries that fit, oldest first
+function roomSums(rm, cap) {
+  let used = 0; const out = [];
+  for (const s of sortedSummaries(rm || newRoomMemory()).reverse()) { if (used + s.text.length > cap) continue; out.unshift(s.text); used += s.text.length + 4; }
+  return out;
+}
+function betweenLine(room) {
+  const b = room.mem && room.mem.between; if (!b) return '';
+  return `Between you and ${room.others.join(' and ')}: ${BETWEEN[b.stage] || BETWEEN[2]}.${b.note ? ' ' + b.note : ''} It changes slowly, only through what happens; never name it as a level.`;
+}
+// one step per update, like the bond with him; the first stage is taken as given
+function applyBetween(rm, b) {
+  if (!b || typeof b !== 'object') return false;
+  const before = JSON.stringify(rm.between), t = String(b.stage ?? '').toLowerCase().trim(), i = typeof b.stage === 'number' ? Math.round(b.stage) : BETWEEN.findIndex(x => t && (t === x || t.includes(x)));
+  const note = typeof b.note === 'string' ? b.note.replace(/\s+/g, ' ').trim().slice(0, 300) : '', had = rm.between;
+  if (!had && i < 0 && !note) return false;
+  const now = had ? Object.assign({}, had) : { stage: 2, note: '' };
+  if (i >= 0 && i < BETWEEN.length) now.stage = had ? had.stage + Math.max(-1, Math.min(1, i - had.stage)) : i;
+  if (note && _Core.checkText(note).ok) now.note = note;
+  rm.between = now; return JSON.stringify(now) !== before;
+}
+// one call for the whole room: { facts: { <card id or name>: [..] }, between: {..} } → { facts: { <card id>: [..] }, between }
+function parseRoom(text, members) {
+  const out = { facts: {}, between: null, ok: false }, m = String(text || '').match(/\{[\s\S]*\}/); if (!m) return out;
+  let j; try { j = JSON.parse(m[0]); } catch (e) { return out; } if (!j || typeof j !== 'object') return out;
+  const src = j.facts && typeof j.facts === 'object' && !Array.isArray(j.facts) ? j.facts : j; out.ok = true;
+  for (const c of members) { const k = Object.keys(src).find(x => x === c.id) || Object.keys(src).find(x => x.toLowerCase() === String(c.name).toLowerCase() && members.filter(y => y.name === c.name).length === 1), l = k && src[k]; out.facts[c.id] = Array.isArray(l) ? l.filter(x => typeof x === 'string').slice(0, 4) : []; }
+  if (j.between && typeof j.between === 'object') out.between = j.between;
+  return out;
+}
+// a room fact in her memory; one she knew already keeps its old mark
+function addRoomFact(mem, text, room, pinned) { const n = mem.facts.length, f = addFact(mem, text, pinned); if (f && !mem.facts.slice(0, n).includes(f)) { f.room = room.name; f.rid = room.id; } return f; }
+// hist: the room's messages; members: its cards. Changes only rmem; the facts are returned for the caller to file, because her memory may be in use by then.
+async function maintainRoom({ llm, room, members, st, rmem, hist, ms, whoOf }) {
+  const e = memEff(ms), none = { cost: 0, changed: false, facts: {} }; if (!e.background || st.provider === 'stub') return none;
+  hist = hist.filter(m => !m.pending && !m.pic);
+  const who = st.userName || 'him', names = members.map(c => c.name).join(' and '), card = { name: names }, nameOf = m => (members.find(c => c.id === whoOf(m)) || { name: 'Someone' }).name;
+  const r = await summarize({ llm, card, st, mem: rmem, hist, e, nameOf, pov: `neutrally, in the third person, always by name: who said, did, promised or wore what` });
+  const fresh = hist.filter(m => m.t > (rmem.factT || 0)); let cost = r.cost, changed = r.changed, facts = {};
+  if (fresh.length >= e.factEvery * 2) {   // counted in messages, not only his: «Let them talk» is remembered too
+    const part = fresh.slice(-40), b = rmem.between;
+    const q = await llm.complete([{ role: 'system', content: `${who}, ${names} talk in one room. From this talk extract what each of the women would remember for weeks: about ${who}, about the others, about what they did together, promised or quarrelled over. Up to 3 short sentences for each, with names, only what was really said or done here in her presence. Also describe how ${names} get along with each other.\nReturn ONLY a JSON object: {"facts": {${members.map(c => `"${c.id}": [what ${c.name} remembers]`).join(', ')}}, "between": {"stage": one of ${BETWEEN.map(x => `"${x}"`).join(' | ')}, "note": 1-2 sentences about the two of them, by name}}. Friendly teasing is not a quarrel. Only an event changes the stage, one step at most; if nothing happened, keep it. Use [] when there is nothing new. Write facts and the note in the language of the talk; the stage stays in English.${b ? `\nRecorded now: stage "${BETWEEN[b.stage]}"; note: ${b.note || '(none)'}.` : ''}` },
+      { role: 'user', content: part.map(m => `${m.role === 'user' ? who : nameOf(m)}: ${_Core.textOf(m)}`).join('\n') }], { maxTokens: 600, temperature: 0.2, model: e.bgModel || undefined });
+    cost += q.cost || 0; rmem.factT = part[part.length - 1].t; changed = true;   // a broken answer is not asked for again and again
+    const x = parseRoom(q.text, members); facts = x.facts; applyBetween(rmem, x.between);
+  }
+  return { cost, changed, facts };
+}
+
 // ---------- background work: cascaded summaries and facts. Safe to call often. ----------
-async function maintain({ llm, card, st, mem, hist, ms }) {
-  const e = memEff(ms); let cost = 0, changed = false;
-  if (!e.background || st.provider === 'stub') return { cost, changed };
+async function summarize({ llm, card, st, mem, hist, e, nameOf, pov }) {
+  let cost = 0, changed = false;
   const opt = (n, t) => ({ maxTokens: n, temperature: t, model: e.bgModel || undefined });
-  const who = st.userName || 'him', tr = list => list.map(m => `${m.role === 'user' ? who : card.name}: ${_Core.textOf(m)}`).join('\n');
+  const who = st.userName || 'him', tr = list => list.map(m => `${m.role === 'user' ? who : nameOf ? nameOf(m) : card.name}: ${_Core.textOf(m)}`).join('\n');
   const unsum = hist.filter(m => m.t > mem.sumT);
   if (unsum.length > e.sumTrigger) {
     const chunk = unsum.slice(0, e.sumChunk);
-    const r = await llm.complete([{ role: 'system', content: `Summarize this part of the conversation between ${who} and ${card.name} in 3-6 sentences, from ${card.name}'s point of view, third person. Keep names, promises, feelings, decisions and important events. Write in the language of the conversation. No meta commentary.` }, { role: 'user', content: tr(chunk) }], opt(300, 0.3));
+    const r = await llm.complete([{ role: 'system', content: `Summarize this part of the conversation between ${who} and ${card.name} in 3-6 sentences, ${pov || `from ${card.name}'s point of view, third person`}. Keep names, promises, feelings, decisions and important events. Write in the language of the conversation. No meta commentary.` }, { role: 'user', content: tr(chunk) }], opt(300, 0.3));
     cost += r.cost || 0;
     const text = String(r.text || '').trim();
     if (text && _Core.checkText(text).ok) { mem.summaries.push({ id: nid(mem), level: 1, text, from: chunk[0].t, to: chunk[chunk.length - 1].t, n: chunk.length }); mem.sumT = chunk[chunk.length - 1].t; changed = true; }
@@ -242,6 +300,13 @@ async function maintain({ llm, card, st, mem, hist, ms }) {
     mem.summaries.push({ id: nid(mem), level: level + 1, text, from: group[0].from, to: group[group.length - 1].to, n: group.reduce((a, s) => a + (s.n || 0), 0) });
     changed = true;
   }
+  return { cost, changed };
+}
+async function maintain({ llm, card, st, mem, hist, ms }) {
+  const e = memEff(ms); if (!e.background || st.provider === 'stub') return { cost: 0, changed: false };
+  let { cost, changed } = await summarize({ llm, card, st, mem, hist, e });
+  const opt = (n, t) => ({ maxTokens: n, temperature: t, model: e.bgModel || undefined });
+  const who = st.userName || 'him', tr = list => list.map(m => `${m.role === 'user' ? who : card.name}: ${_Core.textOf(m)}`).join('\n');
   if (mem.userSinceFacts >= e.factEvery) {
     mem.userSinceFacts = 0;
     const b = mem.bond, first = !b, ctx = first ? '\nNo relationship is recorded yet: choose the first stage from these saved summaries and facts, and the talk below.\n' + sortedSummaries(mem).slice(-4).map(x => '- ' + x.text).join('\n') + '\n' + mem.facts.slice(-15).map(x => '- ' + x.text).join('\n')
@@ -272,5 +337,5 @@ function search(hist, query, max) {
 }
 
 const Memory = { estimate, search, MEM_LEVELS, MEM_LIMITS, LIFELINE, memDefaults, memEff, budgetChars, newMemory, stem, stems, similarity, parseFacts, parseExtract, applyBond, bondLine, BOND_STAGES, BOND_THREADS, addFact, addJournal, triggeredJournals, selectFacts,
-  sortedSummaries, detectRemember, crisis, unwell, crisisLine, recall, gapLine, prepare, maintain };
+  sortedSummaries, detectRemember, crisis, unwell, crisisLine, recall, gapLine, prepare, maintain, newRoomMemory, BETWEEN, applyBetween, parseRoom, addRoomFact, maintainRoom };
 if (typeof module !== 'undefined' && module.exports) module.exports = Memory;

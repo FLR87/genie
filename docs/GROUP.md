@@ -125,15 +125,17 @@ Score each 0–2: people count, faces, clothes on the right person, hands and li
 
 | # | What | Ready when |
 |---|---|---|
-| A1 | Card-id refactor, room data, `who`, each one's view of the history, guards. Saver setting only | Two characters answer in one chat, neither writes for the other; solo tests pass untouched |
-| A2 | Who speaks, Balanced / Lively, faces above the input, «Let them talk», spend per room | Call counts match the table in a test with mocks |
-| A3 | Room memory, `between`, privacy of solo chats | Test: a secret told to Ruta alone is absent from every Marisol prompt |
+| A1 ✅ 0.19.0 | Card-id refactor, room data, `who`, each one's view of the history, guards. Saver setting only | Two characters answer in one chat, neither writes for the other; solo tests pass untouched |
+| A2 ✅ 0.20.0 | Who speaks, Balanced / Lively, faces above the input, «Let them talk», spend per room | Call counts match the table in a test with mocks |
+| A3 ✅ 0.24.0 | Room memory, `between`, privacy of solo chats | Test: a secret told to Ruta alone is absent from every Marisol prompt |
 | B0 | `tools/lab.html`: runs the six scenes on Engine 1 and Engine 2, shows a grid, he scores by tapping, exports a table | He has picked the engine per preset by looking at the pictures |
 | B1 | Player's avatar and outfits; `pictures-group.js`: plan, references, presets duo and trio-loose | Scenes 1, 4, 5 reach 3 of 4 |
 | B2 | Trio-close, people count, silent retries, face repair | Scenes 2, 3 reach 3 of 4 |
 | B3 | Close-ups with `who`, crop-and-redraw, series in a room, 18+ LoRA column | Scene 6 reaches 3 of 4; explicit pictures proven to make no cloud request (test) |
 
-Order: A1, A2, B0, B1, A3, B2, B3. B0 comes early on purpose: if an engine cannot hold three people, that must be known before the code around it is written.
+Left: B0, B1, B2, B3. Already there for one person and to be reused: finding faces with SAM 3.1 and redrawing them (`improveSpots`, for B2), «Fix a spot», close-ups and series by buttons (for B3).
+
+Original order: A1, A2, B0, B1, A3, B2, B3. B0 comes early on purpose: if an engine cannot hold three people, that must be known before the code around it is written.
 
 ## Not now
 More than three people in a picture, training a LoRA per character (the fallback if faces still drift after B2), video, voices.

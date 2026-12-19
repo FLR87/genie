@@ -1,5 +1,14 @@
 # HISTORY — Genie (newest first)
 
+## 0.24.0 — rooms remember; a new default model; Mia does not throw him out
+- **Room memory (GROUP A3).** Before this nothing said in a room was kept after it left the window. Now `Memory.maintainRoom` makes neutral summaries of the room and, every 16 new messages (hers count too, so «Let them talk» is remembered), one call returns facts for each member and how they get along (`between`, one step per update). Old rooms catch up by themselves from their last messages.
+- Privacy: each prompt holds only her own memory and the room's. She is told that what she heard alone stays between the two of them. Test: a secret told to one is absent from every prompt of the other.
+- `remember …` in a room goes to all members.
+- Two faults found on the way: «Forget» in a room could wipe the memory of the character on screen; recall in a room signed the other one's lines as his («Him: Ruta: …»). Her solo `sumT` also cut the room's window short.
+- Default model `deepseek/deepseek-v4.1-flash-1017`; saved settings with the old default move once (`genie.model41`), a model he chose stays. The 18+ model is used only during an intimate scene (was: in every chat with 18+ on).
+- Owner: Mia refused a «мяу» and showed him the door. `Shape.silly` and `Shape.door`, and one sentence in her card (saved cards too).
+- Checked by tests with mocks; not on a live model.
+
 ## 0.23.10 — Improve is for the face only; Mia may meow
 - Owner: he saw no improvement in the hands of 0.23.9. Measured on the same renders: detail 3.8 before, 2.8 after the gentle redraw (5.8 for the wrinkled one). Good hands only lose, so «Improve» leaves them alone; a broken one goes through «Fix a spot». A face that is already large gains next to nothing as well (3.74 → 3.79).
 - Mia refused a harmless silly request again and again and took his laugh for an insult: the card now lets her grumble once and play along (`MIA_OLD_NEW`, saved cards too).

@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.23.10';
+const BUILD = '0.24.0';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -9,7 +9,7 @@ const CFG = {
   longTokens: 3000,
   shortTokens: 400,
   dailyLimit: 0.5,
-  defaultModel: 'deepseek/deepseek-v4-flash',
+  defaultModel: 'deepseek/deepseek-v4.1-flash-1017',
 };
 const LIMITS = { name: 40, userName: 40, looks: 600, appearance: 600, backstory: 4000, keyMemories: 1500, directive: 1000, example: 1500, user: 1000, whims: 1500 };
 const GOON_LINE = '(He stays silent and keeps listening. Continue.)';
@@ -335,7 +335,7 @@ function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
     if (!close) lines.push(...ReplyShape.habits(said.filter(m => m.role === 'assistant' && !m.pic && !m.who).slice(-6).map(m => stripInner(textOf(m))), heart || ReplyShape.toldLately(said.filter(m => m.role === 'user' && !m.who).map(textOf))));
     if (heart) lines.push(ReplyShape.HEART);
     const hisAll = st.his || said.filter(m => m.role === 'user' && !m.who).map(textOf);
-    lines.push(...[ReplyShape.closed(hisAll), ReplyShape.told(hisAll), ReplyShape.trade(said.filter(m => m.role === 'assistant' && !m.pic).map(m => stripInner(textOf(m)))), ReplyShape.SENSE].filter(Boolean));
+    lines.push(...[ReplyShape.closed(hisAll), ReplyShape.told(hisAll), heart ? '' : ReplyShape.silly(hisAll), heart ? '' : ReplyShape.door(said.filter(m => m.role === 'assistant' && !m.pic).map(m => stripInner(textOf(m)))), ReplyShape.trade(said.filter(m => m.role === 'assistant' && !m.pic).map(m => stripInner(textOf(m)))), ReplyShape.SENSE].filter(Boolean));
     const wheel = ReplyShape.wheel(said.filter(m => m.role === 'user' && !m.who).map(textOf)); if (wheel && !heart) lines.push(wheel);
     if (close) lines.push(PLACES); else if (last && last.role === 'assistant') lines.push(ReplyShape.GOON);
     else if (heart) lines.push(ReplyShape.lineHeart);
@@ -602,6 +602,9 @@ function stubLLM(name = 'Jin') {
     },
   };
 }
+// 0.24.0, once (flag in ui.js): whoever still has an old default gets the new one; a model he chose himself stays
+const OLD_DEFAULTS = ['deepseek/deepseek-v4-flash', 'deepseek/deepseek-v4-flash-0731'];
+function migrateModel(st) { if (!st || !OLD_DEFAULTS.includes(st.model)) return false; st.model = CFG.defaultModel; return true; }
 function makeLLM(st, keys) {
   if (st.provider === 'openrouter') return openRouterLLM({ key: keys.key, model: st.model });
   if (st.provider === 'local') return localLLM(Object.assign(localOf(st), { token: keys.token }));
@@ -660,13 +663,14 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   const lastUser = lastOf(hist, 'user');
   if (lastUser && (mode === 'send') && !checkText(textOf(lastUser)).ok) return { text: blockedLine(), cost: 0, blocked: true };
   const mood = moodOf(hist);   // from the whole chat, not from the trimmed window
+  const sceneModel = st.adult && st.sceneModel && st.provider === 'openrouter' && closeScene(st, hist) ? st.sceneModel : undefined;   // only while an intimate scene is going on, judged by the whole chat
   const impulse = lastUser && mode !== 'open' ? impulseLine(card, st, hist) : '';   // from the whole chat, not from the trimmed window
   st = Object.assign({}, st, { asked: askedLength(hist), heart: heartOf(st, hist), his: hist.filter(m => m.role === 'user' && !m.who && !m.pic).map(textOf) });   // what he said about the length holds after old messages leave the window
   if (prep) hist = prep.history;
   const messages = buildMessages(card, st, hist, { now, wear, wardrobe, mood, impulse, memText: prep && prep.memText, contextChars: prep && prep.contextChars, minHistory: prep && prep.minHistory, userLine: mode === 'open' ? OPEN_LINE : undefined, roomTail: room && room.tail });
   const lu = lastOf(hist, 'user'), shapeOpt = { keepStart: mode === 'goon', keepEnd: ReplyShape.keepEnd(lu && { calm: lu.calm, text: textOf(lu) }) };
   const shaped = t => (st.mode === 'story' ? t : ReplyShape.trim(t, shapeOpt));
-  const opt = { stop: room && room.stop, maxTokens: (LENGTHS[st.length] || LENGTHS.auto).tokens + (st.mode === 'story' ? 0 : INNER_ROOM), onToken: st.stream === false || !onToken ? null : (d, full) => onToken(d, ReplyShape.trim(full, { keepStart: shapeOpt.keepStart || st.mode === 'story', keepEnd: true })), signal, model: st.adult && st.sceneModel && st.provider === 'openrouter' ? st.sceneModel : undefined };
+  const opt = { stop: room && room.stop, maxTokens: (LENGTHS[st.length] || LENGTHS.auto).tokens + (st.mode === 'story' ? 0 : INNER_ROOM), onToken: st.stream === false || !onToken ? null : (d, full) => onToken(d, ReplyShape.trim(full, { keepStart: shapeOpt.keepStart || st.mode === 'story', keepEnd: true })), signal, model: sceneModel };
   const res = await llm.complete(messages, opt);
   const acts = room && room.acts ? room.acts(res.text) : { text: res.text, list: [] };   // [off Ruta: …]: what she did to the other one's clothes
   const fine = v => checkText(v).ok && !MINOR_EN.test(v) && !MINOR_CYR.test(v), toOthers = acts.list.map(a => ({ id: a.id, off: a.off.filter(fine), on: a.on.filter(fine) })).filter(a => a.off.length || a.on.length);
@@ -718,7 +722,7 @@ function importData(raw) {
   return { cards, chat, skipped };
 }
 
-const Core = { ReplyShape, heartOf, wantsLong, whimLine, greetingOf, FIRST_LINE, closeScene, CLOSE_LINE, cleanUkrainian, impulseLine, hash32, isBold, rulesText, BOLD_LINE, SPANISH_OK, IMPULSES, BANTER, banterText, questionStreak, clothesChange, wardrobeLine, userLang, russianLeak, englishLeak, PLACES, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, stripInner, parseInner, innerOf, setInner, moodState, moodLine, MOOD_HOURS, MOOD_REPLIES, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
+const Core = { migrateModel, ReplyShape, heartOf, wantsLong, whimLine, greetingOf, FIRST_LINE, closeScene, CLOSE_LINE, cleanUkrainian, impulseLine, hash32, isBold, rulesText, BOLD_LINE, SPANISH_OK, IMPULSES, BANTER, banterText, questionStreak, clothesChange, wardrobeLine, userLang, russianLeak, englishLeak, PLACES, parseKindroidText, blankCard, duplicateCard, SEXUAL_EN, SEXUAL_CYR, OPENROUTER, parseWear, parseTags, stripInner, parseInner, innerOf, setInner, moodState, moodLine, MOOD_HOURS, MOOD_REPLIES, canSpendPic, BUILD, CFG, LIMITS, MODES, LENGTHS, REPLY_LANG, LOCAL, SPEND_KINDS, GOON_LINE, MINOR_EN, MINOR_CYR, HARD,
   checkText, blockedLine, validateCharacter, defaultSettings, fill, temperamentText, opening, tailText, buildMessages, textOf, overusedPhrases, repeatsOpening,
   parseReply, trimCut, unthink, readError, sseParser, openRouterLLM, localLLM, localModels, localOf, noThink, fixUrl, listOpenRouterModels, stubLLM, makeLLM,
   newMsg, lastOf, editMsg, swipe, deleteMsg, generate, spendDay, addSpend, canSpend, spendByKind, exportData, importData };

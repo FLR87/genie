@@ -38,6 +38,7 @@
   if (st.drawAhead) { st.outfitPics = 'auto'; delete st.drawAhead; }   // 0.7: the old checkbox became ask / auto / off
   st.memory = Object.assign(Memory.memDefaults(), st.memory);
   if (!st.memory._v) { st.memory._v = 1; if (st.memory.recall === 0) st.memory.recall = null; if (st.memory.recent === 0) st.memory.recent = null; }   // 0.2.0 saved 0 for «by level»
+  if (!ls.getItem('genie.model41')) { ls.setItem('genie.model41', '1'); if (Core.migrateModel(st)) ls.setItem('genie.settings', JSON.stringify(st)); }
   let mem = Memory.newMemory(), crisisNote = '', shown = 120, openThought = '';
   let msgs = [], models = [], localList = [], busy = null, notes = [], adultAsk = false;
   const room = () => Rooms.roomOf(rooms, active);
@@ -55,6 +56,11 @@
   const ms = () => st.memory;
   const saveMem = () => ls.setItem('genie.mem.' + cid(), JSON.stringify(mem));
   const loadMem = () => { mem = Object.assign(Memory.newMemory(), jget('genie.mem.' + cid(), {})); };
+  // a room has its own memory next to its members' (docs/GROUP.md, A3)
+  const rmemOf = id => Object.assign(Memory.newRoomMemory(), jget('genie.mem.' + id, {})), saveRmem = (id, m) => ls.setItem('genie.mem.' + id, JSON.stringify(m));
+  const roomCtx = (r, me) => ({ name: r.name, mem: rmemOf(r.id), others: Rooms.membersOf(r, cards).filter(c => c.id !== me).map(c => c.name) });
+  // changes the memory of any member: the one that is open now through `mem`, the others in storage
+  function withMem(id, fn) { if (id === cid()) { fn(mem); return saveMem(); } const m = Object.assign(Memory.newMemory(), jget('genie.mem.' + id, {})); fn(m); ls.setItem('genie.mem.' + id, JSON.stringify(m)); }
   // full history in IndexedDB `genie-history` (never cut); localStorage keeps the last 400 for a fast start
   let idb = null; const cache = new Map();
   const db = () => idb || (idb = new Promise(res => { try { const r = indexedDB.open('genie-history', 1); r.onupgradeneeded = () => r.result.createObjectStore('msgs', { keyPath: 'id' }).createIndex('card', 'card'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } }));
@@ -187,7 +193,7 @@
     const raw = mode === 'goon' ? msgs : msgs.filter(m => m !== target), rm = room(), history = rm ? Rooms.view(raw, rm, cid(), cards, st.userName) : raw;
     const m0 = models.find(x => x.id === st.model);
     const extra = window.GenieUI && GenieUI.bookText ? await GenieUI.bookText() : '';   // the book she reads with him: only what is read so far
-    const prep = Memory.prepare({ card: card(), st, mem, hist: history, ms: ms(), rememberNote, modelContext: m0 && m0.context, extra });
+    const prep = Memory.prepare({ card: card(), st, mem, hist: history, ms: ms(), rememberNote, modelContext: m0 && m0.context, extra, room: rm ? roomCtx(rm, who.id) : undefined, rooms: rm ? undefined : rooms.filter(x => x.members.includes(who.id)).map(x => roomCtx(x, who.id)) });
     const keep = mode === 'goon' ? prefix : ''; let failed = false;
     const rg = rm ? Rooms.forGenerate(rm, who.id, cards, st.userName, id => ls.getItem('genie.wear.' + id) || (cards.find(c => c.id === id) || {}).appearance, kind, last, Core.wantsLong(st, msgs), Shape.scuffle(msgs.filter(m => m.role === 'user' && !m.pic).map(Core.textOf))) : undefined;
     try {
@@ -216,11 +222,26 @@
     return stopped || failed;
   }
   async function background() {
-    if (st.provider === 'stub' || room() || !Core.canSpend(ls, st) || mem.busy) return;   // room memory comes in stage A3
+    if (room()) return roomBackground();
+    if (st.provider === 'stub' || !Core.canSpend(ls, st) || mem.busy) return;
     mem.busy = true;
     try { const r = await Memory.maintain({ llm: Core.makeLLM(st, { key: getKey(), token: getTok() }), card: card(), st, mem, hist: msgs, ms: ms() }); Core.addSpend(ls, r.cost, 'memory'); if (r.changed) saveMem(); renderHead(); }
     catch (e) { /* background work never blocks the chat */ }
     delete mem.busy;
+  }
+  let roomBusy = false;
+  async function roomBackground() {
+    const r = room(); if (!r || roomBusy || st.provider === 'stub' || !Core.canSpend(ls, st)) return;
+    roomBusy = true; const rmem = rmemOf(r.id), edit = r.edit || 0;
+    try {
+      const x = await Memory.maintainRoom({ llm: Core.makeLLM(st, { key: getKey(), token: getTok() }), room: r, members: Rooms.membersOf(r, cards), st, rmem, hist: msgs.slice(), ms: ms(), whoOf: m => Rooms.whoOf(m, r) });
+      Core.addSpend(ls, x.cost, 'memory'); if (x.cost) r.usd = (r.usd || 0) + x.cost;
+      if (x.changed && rooms.includes(r) && (r.edit || 0) === edit) {   // deleted, wiped or edited by hand meanwhile: the answer is dropped
+        saveRmem(r.id, rmem); for (const id of Object.keys(x.facts)) if (x.facts[id].length) withMem(id, m => x.facts[id].forEach(t => Memory.addRoomFact(m, t, r)));
+      }
+      saveCards(); renderHead();
+    } catch (e) { /* background work never blocks the chat */ }
+    roomBusy = false;
   }
   function removeEmpty(target, mode, keep) {
     if (mode === 'send' || mode === 'open') Core.deleteMsg(msgs, target.id);
@@ -237,8 +258,9 @@
     if (busy) return;
     const m = Core.newMsg('user', t); if (pic) m.pic = pic;
     msgs.push(m); saveChat();
-    const rem = Memory.detectRemember(t); if (rem) Memory.addFact(mem, rem, true);
-    mem.userSinceFacts = (mem.userSinceFacts || 0) + 1; saveMem();
+    const rem = Memory.detectRemember(t), rr = room();
+    if (rr) { if (rem) rr.members.forEach(id => withMem(id, m => Memory.addRoomFact(m, rem, rr, true))); }   // said before all of them: all of them remember
+    else { if (rem) Memory.addFact(mem, rem, true); mem.userSinceFacts = (mem.userSinceFacts || 0) + 1; saveMem(); }
     const cl = Memory.crisisLine(ls, t); if (cl) crisisNote = cl;
     if (Memory.crisis(t) || Memory.unwell(t)) { m.calm = true; saveChat(); }   // a hurt or a quarrel is dropped at once
     run('send', rem);
@@ -288,6 +310,7 @@
         <p class="hint" id="s-price">${m ? `$${m.inPerM.toFixed(2)} in / $${m.outPerM.toFixed(2)} out per 1M tokens` : 'Default: a cheap chat model. Load the list to see prices.'}</p>
         <div class="btns"><button id="s-load">${models.length ? `Reload models (${models.length})` : 'Load model list'}</button></div>
         <label class="f">Model for 18+ scenes (optional)</label><input id="s-smodel" list="s-models" value="${esc(st.sceneModel || '')}" placeholder="empty: the same model">
+        <p class="hint">Empty: the main model answers everywhere. If set, it is used only during an intimate scene (Companion / Roleplay, 18+ on).</p>
         <label class="f">Daily spending limit, USD</label><input id="s-limit" type="number" min="0" step="0.1" value="${esc(st.dailyLimit)}">
         <p class="hint">Spent today: $${(Core.spendDay(ls).usd || 0).toFixed(4)} ${esc(Core.spendByKind(ls))}</p>
       </div>
@@ -443,7 +466,7 @@
       if (d.rmc) { if (b.dataset.sure) { await deleteCard(d.rmc); cardsSheet('Deleted.'); } else { b.dataset.sure = 1; b.textContent = 'Sure?'; } } };
   }
   async function deleteRoom(id, quiet) {   // the room's chat goes; the members, their own chats and memories stay
-    rooms = rooms.filter(r => r.id !== id); ls.removeItem('genie.chat.' + id);
+    rooms = rooms.filter(r => r.id !== id); ls.removeItem('genie.chat.' + id); ls.removeItem('genie.mem.' + id);
     await idbDo('readwrite', store => { const r = store.index('card').getAllKeys(id); r.onsuccess = () => r.result.forEach(k => store.delete(k)); });
     if (active === id) { active = cards[0].id; speaker = look = null; saveCards(); if (!quiet) { await loadChat(); renderAll(); } } else saveCards();
   }
@@ -459,7 +482,7 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + l], { type: 'text/plain;charset=utf-8' })); a.download = ChatLog.fileName(room() ? room().name : card().name);
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); say('Saved to Downloads: ' + a.download);
   }
-  const roomsBlock = () => `<h3>Rooms</h3><p class="hint">One chat with two of them. Each stays herself: her own card, memory and clothes. They answer when named; otherwise the one you spoke to last, and after two replies in a row it is the other one’s turn. How often the second one joins is set in the chat, above the input.</p>
+  const roomsBlock = () => `<h3>Rooms</h3><p class="hint">One chat with two of them. Each stays herself: her own card, memory and clothes. They answer when named; otherwise the one you spoke to last, and after two replies in a row it is the other one’s turn. How often the second one joins is set in the chat, above the input. Both remember what happened in the room, also in their own chats; what you tell one of them alone stays with her.</p>
     <div class="slots">${rooms.map(r => `<div class="slot${r.id === active ? ' on' : ''}"><div class="sface" data-sw="${r.id}" role="button">${Rooms.membersOf(r, cards).map(c => face(c) ? `<img src="${face(c)}" alt="" style="width:50%;height:50%">` : esc(c.name[0])).join('')}</div><b>${esc(r.name)}</b><span class="hint">${r.id === active ? 'with you now' : esc(Rooms.membersOf(r, cards).map(c => c.name).join(' + '))}</span><div class="sact"><button data-rmr="${r.id}" title="Delete the room">🗑</button></div></div>`).join('')}</div>
     ${cards.length > 1 ? `<label class="f">New room: tick two</label><div>${cards.map(c => `<label style="margin-right:12px"><input type="checkbox" class="rm-pick" value="${c.id}"> ${esc(c.name)}</label>`).join('')}</div><div class="btns"><button id="rm-new">Make the room</button></div>` : ''}`;
   async function deleteCard(id) {
@@ -497,12 +520,16 @@
   // ---------- memory screen ----------
   let memQ = '';
   function memSheet() {
-    const c = card(), sums = Memory.sortedSummaries(mem);
+    const c = card(), sums = Memory.sortedSummaries(mem), rr = room(), rmem = rr && rmemOf(rr.id), rsums = rr ? Memory.sortedSummaries(rmem) : [];
     const day = t => new Date(t).toISOString().slice(0, 10);
-    sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Key memories</h3>
+    sheet(`<div class="btns"><button id="x">← Back</button></div>${rr ? `<h3>This room: ${esc(rr.name)}</h3><p class="hint">What happened here and how they get along. All of them know it; nobody outside the room does.</p>
+      <select id="rb-stage">${rmem.between ? '' : '<option value="">not formed yet</option>'}${Memory.BETWEEN.map((n, i) => `<option value="${i}" ${rmem.between && rmem.between.stage === i ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <textarea id="rb-note" rows="2" placeholder="How they get along (1-2 sentences)">${esc(rmem.between ? rmem.between.note : '')}</textarea>
+      ${rsums.map(x => `<div class="item"><div style="flex:1;font-size:13px"><small class="hint">${day(x.from)} – ${day(x.to)} · ${x.n} messages</small><br>${esc(x.text)}</div><button data-rsd="${x.id}">🗑</button></div>`).join('') || '<p class="hint">No summaries yet: the first one comes after about 25 messages.</p>'}
+      <h3 style="margin-top:22px">Only ${esc(c.name)}</h3><p class="hint">Her own memory. Tap another portrait in the chat to see the other one’s.</p>` : ''}<h3>Key memories</h3>
       <p class="hint">Always in her mind. Use {name} and {user}.</p><textarea id="k-text" rows="6">${esc(c.keyMemories)}</textarea><div class="btns"><button id="k-save">Save key memories</button></div>
       <h3>Facts (${mem.facts.length})</h3><p class="hint">📌 pinned facts are always in her mind; others come up when they fit the talk.</p>
-      ${mem.facts.map(f => `<div class="item"><input data-fe="${f.id}" value="${esc(f.text)}"><button data-fp="${f.id}">${f.pinned ? '📌' : '📍'}</button><button data-fd="${f.id}">🗑</button></div>`).join('') || '<p class="hint">Nothing yet.</p>'}
+      ${mem.facts.map(f => `<div class="item">${f.room ? `<small class="hint" title="From the room ${esc(f.room)}">👥</small>` : ''}<input data-fe="${f.id}" value="${esc(f.text)}"><button data-fp="${f.id}">${f.pinned ? '📌' : '📍'}</button><button data-fd="${f.id}">🗑</button></div>`).join('') || '<p class="hint">Nothing yet.</p>'}
       <div class="item"><input id="f-new" placeholder="Add a fact"><button id="f-add">+</button></div>
       <h3>Relationship</h3><p class="hint">How she sees the two of you. She updates it herself from what happens between you; you can correct it.${mem.bond ? '' : ' Not formed yet.'}</p>
       <select id="b-stage">${Memory.BOND_STAGES.map((n, i) => `<option value="${i}" ${(mem.bond ? mem.bond.stage : 0) === i ? 'selected' : ''}>${n}</option>`).join('')}</select>
@@ -517,9 +544,11 @@
       ${sums.map(x => `<div class="item"><div style="flex:1;font-size:13px"><small class="hint">level ${x.level} · ${day(x.from)} – ${day(x.to)} · ${x.n} messages</small><br>${esc(x.text)}</div><button data-sd="${x.id}">🗑</button></div>`).join('') || '<p class="hint">Nothing yet.</p>'}
       <h3>Search the whole history (${msgs.length} messages)</h3><input id="h-q" value="${esc(memQ)}" placeholder="find any old message"><div id="h-res"></div>
       <div class="msgline" id="say"></div>
-      <h3>Forget</h3><div class="btns"><button id="forget">Forget everything about this character</button></div><p class="hint">Wipes this character's chat, history, facts, journals and summaries from this device.</p>`);
+      <h3>Forget</h3><div class="btns"><button id="forget">${rr ? 'Forget everything about this room' : 'Forget everything about this character'}</button></div><p class="hint">${rr ? 'Wipes the chat and the memory of this room, and the 👥 facts both took from it. Their own chats and memories stay.' : "Wipes this character's chat, history, facts, journals and summaries from this device."}</p>`);
     $('x').onclick = closeSheet;
     const again = () => { const y = $('sheetbox').scrollTop; memSheet(); $('sheetbox').scrollTop = y; };
+    const rsave = fn => { const m = rmemOf(rr.id); fn(m); saveRmem(rr.id, m); rr.edit = (rr.edit || 0) + 1; saveCards(); };
+    if (rr) { const set = () => { if ($('rb-stage').value === '' && !$('rb-note').value.trim()) return; const n = $('rb-note').value.trim().slice(0, 300); if (!Core.checkText(n).ok) return say('That text is not allowed.', true); rsave(m => { m.between = { stage: $('rb-stage').value === '' ? 2 : Number($('rb-stage').value), note: n }; }); say('Saved.'); }; $('rb-stage').onchange = set; $('rb-note').onchange = set; }
     $('k-save').onclick = () => { const n = Object.assign({}, c, { keyMemories: $('k-text').value }); const er = Core.validateCharacter(n); if (er.length) return say(er.join(' '), true); cards[cards.indexOf(c)] = n; saveCards(); say('Saved.'); };
     $('f-add').onclick = () => { if (!Memory.addFact(mem, $('f-new').value, true)) return say('Empty or not allowed.', true); saveMem(); again(); };
     const bondSet = o => { Memory.applyBond(mem, o); if (mem.bond && o.stage !== undefined) mem.bond.stage = Number(o.stage); saveMem(); };   // his own edit is never limited to one step
@@ -541,6 +570,7 @@
       if (d.fd) { mem.facts = mem.facts.filter(f => String(f.id) !== d.fd); saveMem(); again(); }
       if (d.jo) { const j = by(mem.journals, d.jo); j.enabled = j.enabled === false; saveMem(); again(); }
       if (d.jd) { mem.journals = mem.journals.filter(j => String(j.id) !== d.jd); saveMem(); again(); }
+      if (d.rsd) { rsave(m => { m.summaries = m.summaries.filter(x => String(x.id) !== d.rsd); }); again(); }
       if (d.sd) { mem.summaries = mem.summaries.filter(x => String(x.id) !== d.sd); saveMem(); again(); }
       if (b.id === 'forget') { if (b.dataset.sure) forgetAll(); else { b.dataset.sure = 1; b.textContent = 'Tap again: this cannot be undone'; } } };
     const q = $('h-q'), find = () => { memQ = q.value; const r = Memory.search(msgs, memQ, 30);
@@ -553,7 +583,8 @@
     setTimeout(() => { const row = document.querySelector(`[data-row="${m.id}"]`); if (row) { row.scrollIntoView({ block: 'center' }); row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 2500); } }, 50);
   }
   async function forgetAll() {
-    msgs = []; mem = Memory.newMemory(); crisisNote = ''; notes = [];
+    const r = room(); msgs = []; crisisNote = ''; notes = [];
+    if (r) { r.edit = (r.edit || 0) + 1; r.members.forEach(id => withMem(id, m => { m.facts = m.facts.filter(f => f.rid !== r.id); })); saveCards(); } else mem = Memory.newMemory();   // her own memory never goes with a room
     ls.removeItem('genie.chat.' + active); ls.removeItem('genie.mem.' + active);
     await idbDo('readwrite', store => { const r = store.index('card').getAllKeys(active); r.onsuccess = () => r.result.forEach(k => store.delete(k)); });
     cache.clear(); greet(); closeSheet();

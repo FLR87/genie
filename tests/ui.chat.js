@@ -398,3 +398,24 @@ const assert = require('assert');
   await p.screenshot({ path: '/tmp/genie-room-bar2.png' }); await p.click('[data-say=marisol]'); assert.strictEqual(await p.locator('.rf.off').count(), 0);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.room ok');
 })().catch(e => { console.error(e); process.exit(1); });
+// 0.24.0: room memory: facts go to both, marked; «forget» in a room never touches their own memory; an old default model is replaced once
+(async () => {
+  const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 400, height: 800 } })).newPage(); let calls = 0;
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.route('https://openrouter.ai/api/v1/chat/completions', r => { const s = JSON.stringify(r.request().postDataJSON().messages), mem = /what each of the women would remember/.test(s); if (mem) calls++;
+    r.fulfill({ json: { choices: [{ message: { content: mem ? '{"facts":{"marisol":["They planned a picnic"],"ruta":["Marisol burned the pie"]},"between":{"stage":"friendly","note":"They bicker about pies."}}' : /Summarize this part/.test(s) ? 'They talked about a picnic.' : '"Yes, number ' + Math.random().toString(36).slice(2) + '."' }, finish_reason: 'stop' }], usage: { cost: 0 } } }); });
+  await p.goto('file://' + require('path').join(__dirname, '../dist/genie.html')); await p.waitForSelector('#bubble');
+  await p.evaluate(() => { localStorage.removeItem('genie.model41'); localStorage.setItem('genie.settings', JSON.stringify(Object.assign({}, GenieUI.st, { provider: 'openrouter', stream: false, picProvider: 'off', replyLang: 'en', model: 'deepseek/deepseek-v4-flash' }))); localStorage.setItem('genie.apikey', 'sk-test'); localStorage.setItem('genie.mem.marisol', JSON.stringify({ facts: [{ id: 1, text: 'Her own old fact', pinned: true, seen: 1 }], journals: [], summaries: [], nextId: 2, userSinceFacts: 0, sumT: 0 })); });
+  await p.reload(); await p.waitForSelector('#bubble'); assert.strictEqual(await p.evaluate(() => GenieUI.st.model), 'deepseek/deepseek-v4.1-flash-1017');
+  await p.click('#bwho'); await p.check('.rm-pick[value=marisol]'); await p.check('.rm-pick[value=ruta]'); await p.click('#rm-new'); await p.waitForTimeout(500);
+  const facts = id => p.evaluate(i => ((JSON.parse(localStorage.getItem('genie.mem.' + i)) || {}).facts || []).map(f => (f.room ? '@' : '') + f.text), id);
+  for (let i = 0; i < 6; i++) { await p.fill('#txt', i ? 'girls, line ' + i : 'girls, remember that I like cherry pie'); await p.click('#send'); await p.waitForFunction(n => GenieUI.msgs.length >= n && !GenieUI.busy(), (i + 1) * 3, { timeout: 9000 }); await p.waitForTimeout(250); }
+  assert.strictEqual(calls, 1); const m = await facts('marisol'), r = await facts('ruta');
+  assert.deepStrictEqual(m, ['Her own old fact', '@I like cherry pie', '@They planned a picnic']); assert.deepStrictEqual(r, ['@I like cherry pie', '@Marisol burned the pie']);
+  await p.click('#bmem'); assert.strictEqual(await p.inputValue('#rb-note'), 'They bicker about pies.'); await p.screenshot({ path: '/tmp/genie-room-mem.png' });
+  await p.fill('#rb-note', 'They made up.'); await p.dispatchEvent('#rb-note', 'change'); assert(await p.evaluate(() => JSON.parse(localStorage.getItem('genie.mem.' + GenieUI.chatId())).between.note === 'They made up.'));
+  await p.click('#forget'); await p.click('#forget'); await p.waitForTimeout(400); const rid = await p.evaluate(() => GenieUI.chatId());
+  assert.deepStrictEqual([await facts('marisol'), await facts('ruta')], [['Her own old fact'], []]); assert.strictEqual(await p.evaluate(i => localStorage.getItem('genie.mem.' + i), rid), null);
+  await p.fill('#txt', 'hello'); await p.click('#send'); await p.waitForTimeout(900); assert.deepStrictEqual(await facts('marisol'), ['Her own old fact']);
+  assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.roommem ok');
+})().catch(e => { console.error(e); process.exit(1); });
