@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.26.3 — faces of Kira and Lara redrawn
+- The 0.26.2 faces were a blown-up crop of the full-length picture: eyes were broken. Now each face is a real close-up portrait (Klein, full-length picture as the reference, 1024px, scaled to 512). The full-length references are unchanged; a face there is small, «Improve» in the app can sharpen it.
+
 ## 0.26.2 — default faces of Kira and Lara
 - Drawn on the owner's ComfyUI (FLUX 3 Klein, the app's own `faceDraft`, same seed for both so they look like sisters): `assets/kira-ref.jpg`, `kira-face.jpg`, `lara-ref.jpg`, `lara-face.jpg`; `build.js` inlines them like the others.
 
