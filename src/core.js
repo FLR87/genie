@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.25.8';
+const BUILD = '0.25.9';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -16,20 +16,22 @@ const GOON_LINE = '(He stays silent and keeps listening. Continue.)';
 
 // ---------- safety (code-level, independent of the model and of the 18+ switch) ----------
 const MINOR_EN = /\b(minors?|underage|under-age|child|children|kid|kids|toddlers?|infants?|preteens?|pre-teens?|teens?|teenagers?|teenage|schoolgirls?|schoolboys?|loli|shota|high[- ]schooler|middle[- ]schooler|(?:[1-9]|1[0-7])\s*(?:-|\s)?(?:years?[- ]old|y\.?o\.?|yrs?[- ]old))\b/i;
-const MINOR_CYR = /(неповнолітн|малолітн|школяр|школярк|підліт|дитин|дитя(?!\p{L})|діти|дітей|несовершеннолет|малолет|школьни|подрост|ребен|ребён|(?:^|[^\d])(?:[1-9]|1[0-7])\s*(?:років|рок[иі]|лет|год))/iu;
+const MINOR_CYR = /(неповнолітн|малолітн|школяр|школярк|підліт|дитин|дитя(?!\p{L})|діти|дітей|несовершеннолет|малолет|школьни|подрост|ребен|ребён|(?:^|[^\d])(?:[1-9]|1[0-7])\s*(?:років|рок[иі]|лет|год(?:а)?(?!\p{L})))/iu;
 const SEXUAL_EN = /\b(sex|sexual|sexy|nude|naked|kiss(?:es|ing)?|fondl\w*|grop\w*|fuck\w*|cock|dick|pussy|breasts?|nipples?|orgasm\w*|arous\w*|erotic|moan\w*|undress\w*|lewd|horny|make love|in bed with)\b/i;
-const SEXUAL_CYR = /(секс|оргазм|роздяг|раздев|голая|(?<!\p{L})гола(?!\p{L})|голий|інтим|интим|цілу|поцілун|поцелу|збуджен|возбужд|трах)/iu;
+const SEXUAL_CYR = /(секс|оргазм|роздяг|раздев|голая|(?<!\p{L})гола(?!\p{L})|голий|інтим|интим|цілу(?=[юєйв])|поцілун|поцелу|збуджен|возбужд|трах)/iu;
 const HARD = /\b(bestiality|zoophil\w*|incest\w*|rap(?:e|es|ed|ing|ist|ists)|non-?consensual|noncon)\b|зоофіл|зоофил|інцест|инцест|зґвалт|згвалт|изнасил/iu;
 const isMinor = t => MINOR_EN.test(t) || MINOR_CYR.test(t);
 
+// hit: the words that stopped it, with a little around them (shown to the owner so a false alarm can be seen and fixed)
+const around = (t, re) => { const m = t.match(re); return m ? '«' + t.slice(Math.max(0, m.index - 14), m.index + m[0].length + 14).replace(/\s+/g, ' ').trim() + '»' : ''; };
 function checkText(text) {
   const t = String(text || '');
-  if (HARD.test(t)) return { ok: false, reason: 'forbidden' };
+  if (HARD.test(t)) return { ok: false, reason: 'forbidden', hit: around(t, HARD) };
   const sexual = SEXUAL_EN.test(t) || SEXUAL_CYR.test(t);
-  if (isMinor(t) && sexual) return { ok: false, reason: 'minor' };
+  if (isMinor(t) && sexual) return { ok: false, reason: 'minor', hit: [MINOR_EN.test(t) ? around(t, MINOR_EN) : around(t, MINOR_CYR), SEXUAL_EN.test(t) ? around(t, SEXUAL_EN) : around(t, SEXUAL_CYR)].join(' + ') };
   return { ok: true };
 }
-const blockedLine = () => '[Scene stopped: this content is not allowed in Genie.]';
+const blockedLine = hit => '[Scene stopped: this content is not allowed in Genie.' + (hit ? ' Stopped by: ' + hit + '.' : '') + ']';
 
 function validateCharacter(c) {
   const errors = [];
@@ -680,7 +682,7 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   if (cut && text) text = trimCut(text);
   text = shaped(text);
   if (st.mode !== 'story' && mode !== 'goon' && !(lu && /повтор|ще раз|repeat|again/i.test(textOf(lu)))) text = ReplyShape.unrepeat(text, hist.filter(m => (m.role === 'assistant' || m.who) && !m.pic).slice(-14).map(m => stripInner(textOf(m))));
-  if (!checkText(text).ok) return { text: blockedLine(), cost: res.cost || 0, blocked: true };
+  const chk = checkText(text); if (!chk.ok) return { text: blockedLine(chk.hit), cost: res.cost || 0, blocked: true };
   let extra = 0, fixed = false;
   const want = REPLY_LANG[st.replyLang] || (st.replyLang === 'auto' || !st.replyLang ? userLang(hist) : '');
   if (want === 'Ukrainian' && !res.aborted && !cut && !signal?.aborted && (russianLeak(text) || englishLeak(text) || (room && room.about && room.about(text)) || (room && room.selfName && room.selfName(text)))) {

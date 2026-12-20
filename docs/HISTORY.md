@@ -1,5 +1,9 @@
 # HISTORY — Genie (newest first)
 
+## 0.25.9 — false alarms of the safety stop, and it says why
+- Owner: Mia's reply to «ти дуже сексуально виглядаєш у ній» was stopped. The reply is thrown away, so the cause was not visible. The stop now shows what stopped it (`checkText().hit`: the words with a few letters around them), e.g. «Stopped by: «sexy» + «teen»».
+- Two false alarms fixed without letting any real age through: «3 години» (hours) matched the Russian «год» (year) in the age pattern, now `год`/`года` only as a whole word; «цілу ніч» (a whole night) matched the kiss word «цілу», now only «цілую/цілує/цілуй/цілув…». Ages (15 років, 16 years old, 14 лет, 1 год), child words and the hard bans are unchanged and tested.
+
 ## 0.25.8 — Jin's starter outfits
 - Owner: Jin had no wardrobe presets. Five, in the style of Mia's: Lamp-lit evening (teal velvet wrap dress), Bazaar day, Tea at the window (his shirt), Midnight silk (burgundy slip), Quiet lace (black lace set under an open silk gown: the candid one, drawn only as her outfit, nothing explicit). They are added once to the wardrobe she already has (flag `genie.jinOutfits`, by name, nothing of his touched); a new or reset Jin starts with them.
 

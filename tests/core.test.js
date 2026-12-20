@@ -36,7 +36,7 @@ test('safety: his blocked message is never sent; her blocked reply is replaced',
   assert(r.blocked && called === 0);
   const bad = { complete: async () => ({ text: 'She describes bestiality.', cost: 0 }) };
   const r2 = await C.generate({ llm: bad, card: jin, st: st(), msgs: conv('hi') });
-  assert(r2.blocked && r2.text === C.blockedLine());
+  assert(r2.blocked && r2.text.startsWith(C.blockedLine().slice(0, -1)));
 });
 
 // ---- prompt
@@ -1485,4 +1485,11 @@ test('0.25.8: Jin has starter outfits, every one passes the clothes rules, and t
   const c = require('../src/character-jin.js').jinCharacter(); assert(c.outfits.length >= 5);
   for (const [n, d] of c.outfits) { assert(n && d && C.checkText(d).ok, n); assert(P.outfitDraft(c, d, { explicit: false }).ok && P.outfitDraft(c, d, { explicit: true }).ok, n); }
   assert.strictEqual(require('../src/characters.js').starterWardrobe(c).outfits.length, c.outfits.length);
+});
+test('0.25.9: hours and «цілу ніч» are no alarm; real ages still are; the block says what stopped it', () => {
+  for (const t of ['ти виглядаєш сексуально, я чекала 3 години', 'сексуально, цілу ніч', 'sexy, 12 hours', 'сексуально, 2 години тому']) assert(C.checkText(t).ok, t);
+  for (const t of ['сексуально, їй 15 років', 'sexy, she is 16 years old', 'сексуально, ей 14 лет', 'сексуально, ей 1 год', 'сексуально, в неї дитинство']) assert(!C.checkText(t).ok, t);
+  assert(C.checkText('цілую тебе, ти сексуальна').ok); assert(!C.checkText('цілую школярку').ok);
+  const r = C.checkText('sexy teen'); assert(!r.ok && /teen/.test(r.hit) && /sexy/.test(r.hit)); assert(/Stopped by: «.*teen/.test(C.blockedLine(r.hit)) && C.blockedLine() === '[Scene stopped: this content is not allowed in Genie.]');
+  assert(!C.checkText('he rapes her').ok && /rapes/.test(C.checkText('he rapes her').hit));
 });
