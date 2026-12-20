@@ -13,7 +13,7 @@ The owner sits in one room with at least two characters (Marisol and Ruta first)
 - **Never merge characters into one card or one prompt.** One reply = one call = one character's opening.
 - Solo chats work exactly as before. A room is an addition, not a rewrite.
 - All safety rules of CLAUDE.md hold per person: every member of a room and the player must be an adult, `checkText` runs on every reply, explicit pictures only with 18+ on and a local picture provider.
-- **An explicit picture never leaves his PC**, including for checking: no cloud vision model may look at it.
+- **An explicit picture the app draws never leaves his PC**, including for checking: no cloud model looks at a result. Changed by the owner, 2026-12-20: a picture that **he himself picks** to read (📎 the pose, «Show her a picture») may go to the vision model he chose in Picture settings (`eyesModel`, OpenRouter by default); the reader is always told to describe bodies and poses only, never faces or identity.
 - The player's look is an invented, drawn avatar made in the app from words. No photo upload for it, and nothing about it in the repo.
 
 ---
