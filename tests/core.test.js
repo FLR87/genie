@@ -1515,3 +1515,7 @@ test('0.26.1: a saved Zara becomes Lara', () => {
   const { laraCharacter, migrateZara } = require('../src/character-twins.js'), c = Object.assign(laraCharacter(), { id: 'zara', name: 'Zara', backstory: 'Zara laughs' });
   assert(migrateZara(c) && c.id === 'lara' && c.name === 'Lara' && c.backstory === 'Lara laughs' && !migrateZara(c));
 });
+test('0.26.4: the naked prompt takes off what the reference shows (a bikini was kept)', () => {
+  const P = require('../src/pictures.js'), { laraCharacter } = require('../src/character-twins.js'), d = P.outfitDraft(laraCharacter(), 'nothing, completely naked', { explicit: true });
+  assert(d.ok && d.nude && /Take off everything the reference picture shows: no bikini top, no bikini bottoms/.test(d.prompt));
+});

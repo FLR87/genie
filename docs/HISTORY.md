@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.26.4 — «Naked» kept the bikini of the reference
+- Owner: the Naked slot of Kira showed the black bikini. Tested the real app against his ComfyUI (Playwright through the proxy): the same prompt sometimes took the top off but kept the bottoms, sometimes nothing. The base reference of every character is in a bikini, so the naked prompt now says «Take off everything the reference picture shows: no bikini top, no bikini bottoms, no underwear, no swimwear, no straps». 6 of 6 real draws (Kira, Lara, several seeds) came out bare after it.
+
 ## 0.26.3 — faces of Kira and Lara redrawn
 - The 0.26.2 faces were a blown-up crop of the full-length picture: eyes were broken. Now each face is a real close-up portrait (Klein, full-length picture as the reference, 1024px, scaled to 512). The full-length references are unchanged; a face there is small, «Improve» in the app can sharpen it.
 
