@@ -80,6 +80,7 @@
       if (d.shot) { shot = d.shot; return photoSheet(); } if (d.sd !== undefined) { side = d.sd; return photoSheet(); } if (d.fr) { frames = +d.fr; return photoSheet(); }
       if (d.as) { aspect = d.as; photoSheet(); } if (d.pr) { pair = d.pr === '1'; photoSheet(); }
       if (d.rm) { await PS().remove(d.rm); photoSheet(); } };
+    box.onchange = e => { if (e.target.id === 'gr-do') U.groupPick(e.target.value); };
     $('ph-go').onclick = shot === 'group' ? U.groupGo : shot === 'moment' ? take : shoot;
   }
   // a close-up or a series asked for with the buttons: the same two roads the chat takes, without guessing from his words

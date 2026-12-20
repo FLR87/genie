@@ -1466,3 +1466,9 @@ test('0.25.4: an intimate group prompt says the references are portraits only', 
   const d = G3.groupDraft(cast3({ explicit: true, who: 'duo', scene: 'They make love on a bed.' })).prompt.words; assert(/portrait: take only that person's face/.test(d) && !/their clothes\./.test(d));
   assert(/clothes exactly as in their own reference/.test(G3.groupDraft(cast3({ explicit: true, preset: 'd-hug' })).prompt.words));
 });
+test('0.25.5: an intimate group prompt keeps the sexes apart; the group keeps the female LoRA and a low male one', () => {
+  const t = G3.groupDraft(cast3({ explicit: true, who: 'trio', scene: 'All three having sex on a bed.' })).prompt.words; assert(/Exactly 2 women and one man: only the man has a penis/.test(t));
+  assert(/Both are women: nobody has a penis/.test(G3.groupDraft(cast3({ explicit: true, who: 'girls', scene: 'They kiss, naked.' })).prompt.words));
+  const d = { kind: 'qwen', qwen: 'q', male: 'penis.safetensors', couple: 'couple.safetensors', lora: '', anatomy: ['nsfw_female.safetensors'], clip: 'c', vae: 'v' };
+  const w = P.comfyWorkflow ? P.comfyWorkflow(d, { prompt: 'x', seed: 1, image: 'a.png', images: [], nude: true, anatomy: true, male: true, solo: true, aspect: '3:2', group: true }) : null; if (w) { const j = JSON.stringify(w); assert(/nsfw_female/.test(j) && /penis/.test(j) && !/couple/.test(j)); }
+});

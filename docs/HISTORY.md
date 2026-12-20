@@ -1,5 +1,9 @@
 # HISTORY — Genie (newest first)
 
+## 0.25.5 — Together: a list of poses, right bodies
+- Owner: «What they do» is one tidy list (As in the chat / Ready poses / My words) instead of a wall of buttons.
+- Owner: an intimate trio came out with three male bodies. Cause: a picture with a man took the female anatomy LoRAs out and the male LoRA (0.9) ruled all three. For groups the female LoRA stays, the male one is 0.4, couple LoRA off (`group` through `draw` → `comfyWorkflow`); the prompt also says exactly how many women and one man, and who has what.
+
 ## 0.25.4 — intimate group pictures: portraits as references
 - Owner's test: Qwen copied the standing pose and clothes of the three full-length references (only he came out bare). For an intimate picture the references are now head-and-shoulders portraits cut from the references (no dressing step), and the prompt says bodies, poses and clothes are not in them. Next if still bad: face redraw in a second pass; a Klein LoRA (owner looks for one).
 

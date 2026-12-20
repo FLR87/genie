@@ -88,7 +88,7 @@
   async function draw(prompt, refs, seed, extra) {
     const P = Pictures.provider(U.st);
     const j = job;   // the job this picture belongs to (the queue may have moved on if it was removed)
-    const r = await P.draw({ prompt, refs, seed, aspect: (extra && extra.aspect) || '2:3', scale: Pictures.resScale(U.st.picRes, !!(extra && extra.series) && U.st.seriesLower !== 'no'), nude: !!(extra && extra.nude && Pictures.explicitOk(U.st)), male: !!(extra && extra.male), solo: !extra || extra.solo !== false, start: extra && extra.start, denoise: extra && extra.denoise, engine: Pictures.engineOf(U.st, !!(extra && extra.group)), onQueued: id => { if (j) j.comfyId = id; if (extra && extra.onQueued) extra.onQueued(id); } }, keys());
+    const r = await P.draw({ prompt, refs, seed, aspect: (extra && extra.aspect) || '2:3', scale: Pictures.resScale(U.st.picRes, !!(extra && extra.series) && U.st.seriesLower !== 'no'), nude: !!(extra && extra.nude && Pictures.explicitOk(U.st)), male: !!(extra && extra.male), solo: !extra || extra.solo !== false, group: !!(extra && extra.group), start: extra && extra.start, denoise: extra && extra.denoise, engine: Pictures.engineOf(U.st, !!(extra && extra.group)), onQueued: id => { if (j) j.comfyId = id; if (extra && extra.onQueued) extra.onQueued(id); } }, keys());
     if (r.cost) Core.addSpend(ls, r.cost, 'picture'); else if (P.paid) Core.addSpend(ls, 0.02, 'picture');
     return r;
   }
