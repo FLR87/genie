@@ -1,5 +1,6 @@
 /* Genie pictures of two or three people (docs/GROUP.md, part B): presets with a layout, one prompt for FLUX 3 Klein and one for the others. Pure, no DOM.
-   Every person has a reference picture, already dressed in what that person wears now. These pictures are always dressed. */
+   Every person has a reference picture, already dressed in what that person wears now. Ordinary pictures are dressed; with 18+ on and ComfyUI on his PC
+   (o.explicit) the scene and the clothes may be intimate or bare: the hard bans (minors, real people, non-consent, bestiality, incest) hold always. */
 const GroupPics = (function () {
   const _P = typeof Pictures !== 'undefined' ? Pictures : require('./pictures.js');
   const _C2 = typeof Core !== 'undefined' ? Core : require('./core.js');
@@ -45,17 +46,18 @@ const GroupPics = (function () {
   }
   const short = (t, n) => { const a = String(t || '').replace(/\s+/g, ' ').trim().replace(/\.$/, ''); return a.length <= n ? a : (a.slice(0, n).replace(/[,;][^,;]*$/, '') || a.slice(0, n)).slice(0, n); };
   // may this person be drawn in such a picture as dressed now? '' or why not
-  function dressedOk(c, wear) {
+  function dressedOk(c, wear, ex) {
     if (!(Number(c && c.age) >= 18)) return `${(c && c.name) || 'Her'}: the card needs an adult age.`;
+    if (ex && ok(wear)) return '';   // 18+ and his own PC: any clothes, or none
     const w = String(wear || c.appearance || ''); if (_P.nudity(w) || UNDER.test(w) || !_P.outfitDraft(c, w, {}).ok) return `${c.name} is not dressed for it: pictures of two or three are always dressed. Put something on her in the 👗 Wardrobe.`;
     return '';
   }
   // ---------- him ----------
   const ME = { wear: 'a plain charcoal henley shirt, dark blue jeans, brown leather shoes' };
   const meWord = o => (o && o.userSex === 'woman' ? 'woman' : 'man');
-  function meDraft(o, redress) {   // redress: from his present picture, only other clothes
+  function meDraft(o, redress, ex) {   // redress: from his present picture, only other clothes
     const sx = meWord(o), he = sx === 'man' ? 'He' : 'She', his = sx === 'man' ? 'his' : 'her', looks = short(o.userLooks, 400) || (sx === 'man' ? 'short dark hair, a friendly face' : 'shoulder-length dark hair, a friendly face'), wear = short(o.userWear, 250) || ME.wear;
-    for (const t of [looks, wear]) if (!ok(t) || sexual(t) || _P.nudity(t) || UNDER.test(t)) return { ok: false, why: 'Your appearance or clothes contain something that is not allowed here: an adult, dressed.' };
+    for (const t of [looks, wear]) if (!ok(t) || (!ex && (sexual(t) || _P.nudity(t) || UNDER.test(t)))) return { ok: false, why: 'Your appearance or clothes contain something that is not allowed here: an adult, dressed.' };
     const tail = `${he} stands relaxed, facing the camera, both arms hang loosely at ${his} sides, the whole body from head to shoes inside the frame, a calm friendly smile. Only ${he.toLowerCase()} is in the photo. Full-length studio portrait, plain dark navy background, soft even light, sharp detailed face with clear natural eyes, realistic photo, natural skin, no text, no watermark.`;
     return { ok: true, wear, looks, prompt: redress ? `The same adult ${sx} as in the reference image: keep exactly ${his} face, hair, skin and build. Now ${he.toLowerCase()} wears only a different outfit: ${wear}. ${tail}` : `Full-length studio portrait of one adult ${sx}, an invented person. Looks: ${looks}. ${he} wears ${wear}. ${tail}` };
   }
@@ -64,32 +66,35 @@ const GroupPics = (function () {
   function groupDraft(o) {
     const pr = o.preset ? get(o.preset) : null, who = pr ? pr.who : o.who, keys = WHO[who]; if (!keys) return { ok: false, why: 'Pick who is in the picture.' };
     const scene = pr ? pr.text : short(o.scene, 600); if (!scene) return { ok: false, why: 'Say what they do.' };
-    for (const t of [scene, o.place || '']) if (!ok(t) || sexual(t) || _P.nudity(t)) return { ok: false, why: 'Pictures of two or three are always dressed and not explicit. Say it another way.' };
-    for (const k of keys) if (k !== 'M') { const why = dressedOk(o[k].c, o[k].wear); if (why) return { ok: false, why }; }
-    const m = meWord(o.M), mw = keys.includes('M') ? meDraft(o.M || {}) : null; if (mw && !mw.ok) return mw;
-    const seen = k => k === 'M' ? `${mw.looks}, wearing ${mw.wear}` : `${glance(o[k].c)}; wearing ${short(o[k].wear || o[k].c.appearance, 320).replace(/^(An?|The) /, x => x.toLowerCase())}`, noun = k => (k === 'M' ? m : 'woman');
+    const ex = !!o.explicit;
+    for (const t of [scene, o.place || '']) { if (!ok(t)) return { ok: false, why: 'That is not allowed here.' }; if (!ex && (sexual(t) || _P.nudity(t))) return { ok: false, why: 'Intimate or bare pictures of two or three need 18+ on and ComfyUI on your PC. Say it another way, or change that in Settings.' }; }
+    for (const k of keys) if (k !== 'M') { const why = dressedOk(o[k].c, o[k].wear, ex); if (why) return { ok: false, why }; }
+    const m = meWord(o.M), mw = keys.includes('M') ? meDraft(o.M || {}, false, ex) : null; if (mw && !mw.ok) return mw;
+    const wearOf = k => String((k === 'M' ? o.M && o.M.userWear : o[k].wear || o[k].c.appearance) || ''), bareK = k => ex && (_P.nudity(wearOf(k)) || /\bnothing\b/i.test(wearOf(k)));
+    const bare = ex && (sexual(scene) || sexual(o.place || '') || _P.nudity(scene) || keys.some(bareK));   // an intimate picture: Qwen with the 18+ LoRAs
+    const seen = k => k === 'M' ? (bareK('M') ? mw.looks : `${mw.looks}, wearing ${mw.wear}`) : bareK(k) ? glance(o[k].c) : `${glance(o[k].c)}; wearing ${short(o[k].wear || o[k].c.appearance, 320).replace(/^(An?|The) /, x => x.toLowerCase())}`, noun = k => (k === 'M' ? m : 'woman');
     const build = klein => {
       const ref = i => (klein ? `<ref_image_${i}>` : `image ${i + 1}`), box = klein && pr && pr.box, order = box ? Object.keys(pr.box) : [], said = new Set();
       const name = k => { const i = keys.indexOf(k), tag = box ? ` <obj_${order.indexOf(k) + 1}>` : ''; if (said.has(k)) return `the ${noun(k)} from ${ref(i)}`; said.add(k); return `the ${noun(k)}${tag} from ${ref(i)} (${seen(k)})`; };
       const names = pr ? [] : keys.map(k => name(k).replace(/^the/, k === 'M' ? 'He is the' : `${o[k].c.name} is the`) + '.');
       let text = scene.replace(/\{([ABM])\}/g, (_, k) => name(k)).replace(/(^|[.:!?] )the /g, (x, a) => a + (a === ': ' ? 'the ' : 'The '));
       const n = keys.length === 2 ? 'two' : 'three', pov = o.preset === 'g-pov';
-      text = `One photo of exactly ${n} adult people, all dressed${pov ? ' (besides the hands of the viewer)' : ''}. ${names.concat(text).join(' ')} Place: ${short(o.place, 160) || (pr && pr.place) || 'a cosy place, warm light'}. ` +
-        "Keep each person's face, hair, skin, build and clothes exactly as in their own reference image and never mix them. The references show only who they are: the poses and the place are new. " +
+      text = `One photo of exactly ${n} adult people${bare ? ', as the scene says' : ', all dressed'}${pov ? ' (besides the hands of the viewer)' : ''}. ${names.concat(text).join(' ')} Place: ${short(o.place, 160) || (pr && pr.place) || 'a cosy place, warm light'}. ` +
+        "Keep each person's face, hair, skin and build exactly as in their own reference image" + (bare ? ' (their clothes only where the scene says they wear them)' : ' and their clothes') + " and never mix them. The references show only who they are: the poses and the place are new. " +
         'Every body is whole: the legs join the hips under the same chest, two arms and two legs each, every arm and leg clearly belongs to one body, hands with five fingers. Candid realistic photo, natural skin, every face sharp, no text, no watermark.';
       return box ? text + ' ' + JSON.stringify(order.map((k, i) => ({ id: 'obj_' + (i + 1), bbox: pr.box[k], desc: k === 'M' ? m : 'woman, ' + short(glance(o[k].c), 70) }))) : text;
     };
-    return { ok: true, prompt: { klein: build(true), words: build(false) }, aspect: pr ? pr.aspect : OWN[who].aspect, people: keys, title: pr ? pr.name : '' };
+    return { ok: true, nude: bare, male: bare && keys.includes('M'), solo: keys.length > 2, prompt: { klein: build(true), words: build(false) }, aspect: pr ? pr.aspect : OWN[who].aspect, people: keys, title: pr ? pr.name : '' };
   }
   // «As in the chat»: one short call reads the scene of the last lines
-  function sceneAsk(names, lines, lang) {
-    return [{ role: 'system', content: `You describe one candid photo of exactly these adult people together: ${names.join(', ')}. Use ONLY what the last lines of the chat say about where they are and what they do; if the lines are explicit or undressed, choose an ordinary dressed moment from before or after instead. Never mention clothes or nudity. Answer with JSON only: {"scene": 2-3 plain English sentences (at most 80 words): who is where (left, middle, right, sitting, standing), what each one does with the hands, who looks at whom; call each person by name, "place": one short English phrase, the place and the light, "caption": one short sentence in ${lang || 'the language of the chat'}, like a caption in a shared album}.` },
+  function sceneAsk(names, lines, lang, ex) {
+    return [{ role: 'system', content: `You describe one candid photo of exactly these adult people together: ${names.join(', ')}. Use ONLY what the last lines of the chat say about where they are and what they do; ${ex ? 'if the lines are intimate or undressed, describe that moment plainly and concretely (who is where, whose hands are where, who is bare), all of them adults.' : 'if the lines are explicit or undressed, choose an ordinary dressed moment from before or after instead.'} Never mention clothes or nudity. Answer with JSON only: {"scene": 2-3 plain English sentences (at most 80 words): who is where (left, middle, right, sitting, standing), what each one does with the hands, who looks at whom; call each person by name, "place": one short English phrase, the place and the light, "caption": one short sentence in ${lang || 'the language of the chat'}, like a caption in a shared album}.` },
       { role: 'user', content: 'The last lines:\n' + lines }];
   }
-  function parseScene(raw) {
+  function parseScene(raw, ex) {
     const m = String(raw || '').match(/\{[\s\S]*\}/); if (!m) return null;
     try { const j = JSON.parse(m[0]), s = k => (typeof j[k] === 'string' ? j[k].replace(/\s+/g, ' ').trim() : ''), r = { scene: s('scene').slice(0, 600), place: s('place').slice(0, 160), caption: s('caption').slice(0, 200) };
-      for (const k of Object.keys(r)) if (r[k] && (!ok(r[k]) || sexual(r[k]) || _P.nudity(r[k]))) r[k] = ''; return r.scene ? r : null; } catch (e) { return null; }
+      for (const k of Object.keys(r)) if (r[k] && (!ok(r[k]) || (!ex && (sexual(r[k]) || _P.nudity(r[k]))))) r[k] = ''; return r.scene ? r : null; } catch (e) { return null; }
   }
   return { PRESETS, WHO, of, get, glance, dressedOk, meDraft, groupDraft, sceneAsk, parseScene, ME };
 })();

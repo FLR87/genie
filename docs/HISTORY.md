@@ -1,5 +1,11 @@
 # HISTORY — Genie (newest first)
 
+## 0.25.2 — intimate pictures of two and three (18+)
+- Owner: the red «Pictures of two or three are always dressed and not explicit» is gone. With 18+ on **and** ComfyUI (`Pictures.explicitOk`) the scene, the place and the clothes of Together may be intimate or bare. Without that, a refusal says what is needed.
+- An intimate picture goes to Qwen Image Edit with the 18+ LoRAs (`nude`/`male`; for three people `solo` keeps the couple LoRA off), never to Klein. Bare people take their ordinary reference (her face picture, his avatar) instead of a dressed look. «As in the chat» may now read an intimate scene.
+- Hard bans are unchanged and checked first, always: minors, real people, non-consent, bestiality, incest. `HARD` now also catches «rapes», «rapist».
+- Ordinary Together pictures stay dressed, on Klein.
+
 ## 0.25.1 — clothes for one photo
 - Owner: three screens to dress everybody for one picture. 📷 now has «Clothes, only for this photo» for each person in Together, and one field for the moment, a close-up and «Words». Any language; what they wear in the chat and his avatar do not change. The buttons under the picture keep it.
 - The dressed references are kept: hers becomes a wardrobe slot as any new look does, his a picture of the same avatar.

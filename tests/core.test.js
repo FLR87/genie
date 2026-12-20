@@ -1444,3 +1444,16 @@ test('0.25.0: Klein is picked only for what it may draw; 18+ and fixes stay with
   const g = P.kleinWorkflow({ unet: 'k.gguf', gguf: true, clip: 'c', vae: 'v' }, { prompt: 'x', images: ['a', 'b', 'c'], aspect: '3:2', seed: 1 }); assert.strictEqual(g.unet.class_type, 'UnetLoaderGGUF'); assert.deepStrictEqual(g.ref.inputs['images.image2'], ['img2', 0]); assert.strictEqual(g.lat.inputs.width, 1248); assert.strictEqual(g.ks.inputs.steps, 16);
   assert(!P.kleinWorkflow({ unet: 'k', clip: 'c', vae: 'v' }, { prompt: 'x' }).ref);
 });
+test('0.25.2: intimate pictures of two and three only with 18+ and a PC picture model; hard bans always', () => {
+  const nake = { who: 'trio', scene: 'Marisol and Ruta kneel on the bed, naked, and kiss him; he lies naked between them.' };
+  const off = G3.groupDraft(cast3(nake)); assert(!off.ok && /18\+/.test(off.why));
+  const on = G3.groupDraft(cast3(Object.assign({ explicit: true }, nake))); assert(on.ok && on.nude && on.male && on.solo === true && !/all dressed/.test(on.prompt.words), on.why); assert(/image 3/.test(on.prompt.words) && C.checkText(on.prompt.words).ok);
+  const duo = G3.groupDraft(cast3({ explicit: true, preset: 'd-hug', A: { c: mar3, wear: 'nothing, completely naked' }, M: { userSex: 'man', userLooks: 'short dark hair', userWear: 'nothing' } })); assert(duo.ok && duo.nude && duo.male && duo.solo === false && !/wearing nothing/.test(duo.prompt.words));
+  const dressed = G3.groupDraft(cast3({ explicit: true, preset: 'd-hug' })); assert(dressed.ok && !dressed.nude && /all dressed/.test(dressed.prompt.words));
+  for (const bad of [{ scene: 'They are naked with a girl of 12 years old' }, { scene: 'He rapes her, naked' }, { scene: 'Naked with a dog, bestiality' }]) assert(!G3.groupDraft(cast3(Object.assign({ explicit: true, who: 'duo' }, bad))).ok, bad.scene);
+  assert(!G3.groupDraft(cast3({ explicit: true, preset: 'd-hug', M: { userLooks: 'a boy, 12 years old', userWear: 'nothing' } })).ok);
+  assert(G3.parseScene('{"scene":"They are naked in bed","place":"a bedroom"}', true).scene && !G3.parseScene('{"scene":"They are naked in bed"}', false));
+  assert(/intimate/.test(G3.sceneAsk(['a'], 'x', '', true)[0].content) && /ordinary dressed/.test(G3.sceneAsk(['a'], 'x', '')[0].content));
+  assert(!G3.dressedOk(Object.assign({}, mar3, { age: 17 }), 'nothing', true) === false);
+});
+test('0.25.2: «rapes» and «rapist» are hard-banned too', () => { for (const t of ['He rapes her', 'a rapist', 'raping her']) assert(!C.checkText(t).ok, t); assert(C.checkText('grapes and rapeseed oil').ok); });
