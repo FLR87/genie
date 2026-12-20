@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.24.1';
+const BUILD = '0.25.0';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -63,7 +63,7 @@ const REPLY_LANG = { auto: '', uk: 'Ukrainian', ru: 'Russian', en: 'English' };
 
 function defaultSettings() {
   return { provider: 'stub', model: CFG.defaultModel, sceneModel: '', localApp: 'kobold', localUrl: '', localModel: '', localThink: false,
-    adult: false, showPics: 'auto', picRes: 'high', seriesLower: 'yes', autoSelfie: 'off', outfitInitiative: 'sometimes', selfiesPerDay: 3, outfitPics: 'ask', userSex: 'man', userLooks: '', replyLang: 'auto', mode: 'talk', length: 'auto', writesFirst: true, dailyLimit: CFG.dailyLimit, userName: '', stream: true };
+    adult: false, showPics: 'auto', picRes: 'high', seriesLower: 'yes', autoSelfie: 'off', outfitInitiative: 'sometimes', selfiesPerDay: 3, outfitPics: 'ask', userSex: 'man', userLooks: '', userWear: '', meId: '', comfyEngine: 'group', replyLang: 'auto', mode: 'talk', length: 'auto', writesFirst: true, dailyLimit: CFG.dailyLimit, userName: '', stream: true };
 }
 const fill = (text, c, userName) => String(text || '').replace(/\{name\}/g, c.name || 'Jin').replace(/\{user\}/g, userName || 'you');
 

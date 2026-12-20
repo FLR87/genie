@@ -1,6 +1,6 @@
 # STATUS — Genie
 
-Build: **0.24.1** (room memory; part A of `docs/GROUP.md` is finished, next is B0). The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
+Build: **0.25.0** (pictures of two and three; `docs/GROUP.md` A1-A3 and B1 done). The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
 
 ## What exists (short map)
 - **Chat** (`src/core.js`, `src/ui.js`): four built-in characters (Jin, Marisol, Ruta, Mia) and the owner's own, in slots,, modes Talk / Companion / Roleplay / Story, 18+ switch (off by default), providers OpenRouter / local (KoboldCpp, LM Studio, Ollama) / test stub, streaming, spend counter and limit, export / import (no keys), PWA.
@@ -22,19 +22,21 @@ Build: **0.24.1** (room memory; part A of `docs/GROUP.md` is finished, next is B
 - **Log** (`src/chatlog.js`): the open chat as a text file or to the clipboard, from the 👥 page.
 - **Books** (`docs/BOOKS.md`, `src/books.js`, `src/ui-books.js`): 📚 page (txt / fb2, max 30), reading bar (Back / Next / Pause), passage cards, bookmark per character, prompt block holds only what is read (summary + impressions + last ≤3 passages), digest of other books, unsafe passages skipped; optional per-book translation of the card (→ Ukrainian / English, tap the header for the original). Books stay on the device (IndexedDB `genie-books`), never exported.
 - **Rooms** (`src/rooms.js`, GROUP stages A1, A2): «Rooms» on the characters page (👥 next to the name), a room of two; Saver / Balanced / Lively, «Let them talk», faces above the input: named one answers, «дівчата / you two» both, «інша / чого мовчиш / а ти?» the other one, else the one who answered last (max 2 replies in a row, then the other). Each answers with her own opening, memory and clothes, and is reminded of her own manner (`Rooms.voice`) so that they do not blend; others' lines come as `user` «Name: …», stop sequences and a cut guard stop her writing for others. Messages carry `who`. Room export is not done.
+- **Together** (B1, 0.25.0): 📷 → 👥: duo, the two of them, all three. `src/pictures-group.js` (pure: `PRESETS` with boxes, `groupDraft` → `{ klein, words }`, `meDraft`, `sceneAsk`), `src/ui-group.js` (his avatar under the card id `me`, the tab, `groupReady` draws missing looks first). Always dressed (`dressedOk`). Test: `tests/ui.group.js`.
+- **Engines in ComfyUI**: `comfyDetect` also finds FLUX 3 Klein (`d.klein`); `engineOf`: Klein for two and three (setting `comfyEngine`: group / klein / qwen). 18+ pictures and fixed spots always go to Qwen.
 - **Room memory** (A3, 0.24.0): `genie.mem.<room id>` = summaries, `between` (how they get along), `sumT`, `factT`; one background call per 16 new messages files facts into each member's own memory, marked `room` / `rid` (👥 on the 🧠 screen). Both know the room in their solo chats too; what one was told alone never reaches the other.
 - **Silly and the door** (0.24.0): `Shape.silly` («мяу?» is played along with), `Shape.door` (she showed him the door: she opens it again).
 - **Models**: default `deepseek/deepseek-v4.1-flash-1017`; the optional 18+ model works only while `closeScene` is true.
 - **Characters**: Jin, Marisol, Ruta, Mia (`src/character-*.js`, list `BUILTIN` in `src/characters.js`), slots page, optional `whims` (one a day on her mind), `greeting`, starter `outfits`, `tag`.
 - **Boldness** slider (7+; Marisol 9, Ruta 7, Mia 7): the bold rules line, freer swearing, «bold, physical, acts first», a Spanish exclamation allowed, impulses in the tail (Companion / Roleplay).
 - **Replies**: language follows the chat; Russian words in Ukrainian are rewritten.
-- Tests: `node tests/core.test.js` (179), `tests/ui.chat.js` (Playwright, 15 scenarios, mocks).
+- Tests: `node tests/core.test.js` (182), `tests/ui.chat.js` (Playwright, 15 scenarios, mocks).
 
 - **Intimate scenes** (`closeScene`): impulses are off, the tail tells her to stay in the moment.
 - **Default poses**: only `ARMS` / `stance` in `src/pictures.js`; looks carry `pv` (`POSE_V`), older ones are redrawn from the wardrobe.
 
 ## Next
-`docs/GROUP.md` B0 (the picture lab; needs the owner's PC with ComfyUI on, warn him first), and whatever shows up in the owner's play. Ideas that need approval: `docs/IDEAS.md`.
+`docs/GROUP.md` B2 (count people, repair small faces, one person's face at a time; «Fix a spot» is off on group pictures until then), and whatever shows up in the owner's play. Ideas that need approval: `docs/IDEAS.md`.
 
 ## Known issues
 - Room memory and the new default model are tested on mocks only, not on a live model.

@@ -12,7 +12,7 @@
   const put = p => tx('readwrite', s => s.put(p)), del = id => tx('readwrite', s => s.delete(id));
   let pics = [];
   // in a room: the pictures of all its members; `own` picks one character's (two built-in faces share the key «builtin»)
-  const load = () => Promise.all(U.members().map(c => c.id).map(id => tx('readonly', s => s.index('card').getAll(id)).then(r => r || []))).then(a => { pics = a.flat().sort((x, y) => x.t - y.t); });
+  const load = () => Promise.all(U.members().map(c => c.id).concat('me').map(id => tx('readonly', s => s.index('card').getAll(id)).then(r => r || []))).then(a => { pics = a.flat().sort((x, y) => x.t - y.t); });
   const own = c => pics.filter(p => p.card === (c || U.card()).id);
   const uid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const faces = () => own().filter(p => p.kind === 'face');
@@ -88,7 +88,7 @@
   async function draw(prompt, refs, seed, extra) {
     const P = Pictures.provider(U.st);
     const j = job;   // the job this picture belongs to (the queue may have moved on if it was removed)
-    const r = await P.draw({ prompt, refs, seed, aspect: (extra && extra.aspect) || '2:3', scale: Pictures.resScale(U.st.picRes, !!(extra && extra.series) && U.st.seriesLower !== 'no'), nude: !!(extra && extra.nude && Pictures.explicitOk(U.st)), male: !!(extra && extra.male), solo: !extra || extra.solo !== false, start: extra && extra.start, denoise: extra && extra.denoise, onQueued: id => { if (j) j.comfyId = id; if (extra && extra.onQueued) extra.onQueued(id); } }, keys());
+    const r = await P.draw({ prompt, refs, seed, aspect: (extra && extra.aspect) || '2:3', scale: Pictures.resScale(U.st.picRes, !!(extra && extra.series) && U.st.seriesLower !== 'no'), nude: !!(extra && extra.nude && Pictures.explicitOk(U.st)), male: !!(extra && extra.male), solo: !extra || extra.solo !== false, start: extra && extra.start, denoise: extra && extra.denoise, engine: Pictures.engineOf(U.st, !!(extra && extra.group)), onQueued: id => { if (j) j.comfyId = id; if (extra && extra.onQueued) extra.onQueued(id); } }, keys());
     if (r.cost) Core.addSpend(ls, r.cost, 'picture'); else if (P.paid) Core.addSpend(ls, 0.02, 'picture');
     return r;
   }
@@ -315,8 +315,9 @@
       <label class="f">Her pictures</label><select id="ps-prov">${opt('off', 'Off')}${opt('openrouter', 'OpenRouter (about $0.02 a picture)')}${opt('comfy', 'ComfyUI on your PC (free)')}${opt('kobold', 'KoboldCpp on your PC (free)')}</select>
       <div id="ps-or" ${pv === 'openrouter' ? '' : 'hidden'}><label class="f">Picture model</label><input id="ps-model" value="${esc(st.imageModel || Pictures.PIC.model)}"><p class="hint">Uses your OpenRouter key; counted in the daily limit. A model must take a reference image.</p></div>
       <div id="ps-cf" ${pv === 'comfy' ? '' : 'hidden'}><label class="f">ComfyUI address</label><input id="ps-curl" value="${esc(st.comfyUrl || 'http://127.0.0.1:8188')}">
-        <p class="hint">Needs Qwen Image Edit or Flux Kontext (GGUF) and ComfyUI started with --enable-cors-header. A tunnel https address works from the phone.</p>
-        <div class="btns"><button id="ps-ccheck">Check ComfyUI</button><button id="ps-inst">Get the installer</button></div></div>
+        <p class="hint">Needs Qwen Image Edit or Flux Kontext (GGUF), and for two or three people best FLUX 3 Klein beside it; ComfyUI started with --enable-cors-header. A tunnel https address works from the phone.</p>
+        <div class="btns"><button id="ps-ccheck">Check ComfyUI</button><button id="ps-inst">Get the installer</button></div>
+        <label class="f">FLUX 3 Klein draws</label><select id="ps-eng">${[['group', 'Pictures of two or three people'], ['klein', 'Every ordinary picture'], ['qwen', 'Nothing: Qwen draws all']].map(([v, l]) => `<option value="${v}" ${(st.comfyEngine || 'group') === v ? 'selected' : ''}>${l}</option>`).join('')}</select><p class="hint">18+ pictures and «Fix a spot» stay with Qwen. Without Klein in ComfyUI Qwen draws everything.</p></div>
       <div id="ps-kb" ${pv === 'kobold' ? '' : 'hidden'}><label class="f">KoboldCpp address for pictures</label><input id="ps-purl" value="${esc(st.picUrl || '')}" placeholder="empty: the chat address or http://localhost:5001">
         <label class="f">Image model loaded in KoboldCpp</label><select id="ps-pset">${Object.entries(Pictures.KPIC.presets).map(([k, x]) => `<option value="${k}" ${(st.picPreset || 'kontext') === k ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
         <div class="btns"><button id="ps-kcheck">Check the image model</button></div></div>
@@ -330,13 +331,14 @@
       <label class="f">When she changes clothes in the chat</label><select id="ps-outfit">${[['ask', 'Ask me (a button appears)'], ['auto', 'Draw by itself (only on your PC; with OpenRouter it still asks)'], ['off', 'Do nothing']].map(([v, l]) => `<option value="${v}" ${(st.outfitPics || 'ask') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <h3>Your appearance (for photos of the two of you)</h3>
       <select id="ps-usex"><option value="man" ${st.userSex !== 'woman' ? 'selected' : ''}>Man</option><option value="woman" ${st.userSex === 'woman' ? 'selected' : ''}>Woman</option></select>
-      <textarea id="ps-ulooks" rows="2" placeholder="short dark hair, beard, glasses…" style="margin-top:6px">${esc(st.userLooks || '')}</textarea>
+      <textarea id="ps-ulooks" rows="2" placeholder="short dark hair, beard, glasses…" style="margin-top:6px">${esc(st.userLooks || '')}</textarea><div class="btns"><button id="ps-me">🧍 Your avatar</button></div>
       <label class="f">Model that reads pictures you show her (OpenRouter; empty = ${esc(Pictures.EYES.model)})</label><input id="ps-eyes" value="${esc(st.eyesModel || '')}">
       <div class="msgline" id="say">${esc(msg || '')}</div><div class="btns"><button class="pri" id="ps-save">Save</button></div>`);
     $('x').onclick = U.closeSheet;
-    const read = () => ({ picProvider: $('ps-prov').value, imageModel: $('ps-model').value.trim() || Pictures.PIC.model, comfyUrl: $('ps-curl').value.trim() || 'http://127.0.0.1:8188', picUrl: $('ps-purl').value.trim(), picPreset: $('ps-pset').value, autoSelfie: $('ps-self').value, selfiesPerDay: Math.min(20, Math.max(1, Number($('ps-selfday').value) || 3)), outfitPics: $('ps-outfit').value, outfitInitiative: $('ps-init').value, showPics: $('ps-show').value, picRes: $('ps-res').value, seriesLower: $('ps-serlow').value, userSex: $('ps-usex').value, userLooks: $('ps-ulooks').value.trim().slice(0, 400), eyesModel: $('ps-eyes').value.trim() });
+    const read = () => ({ picProvider: $('ps-prov').value, imageModel: $('ps-model').value.trim() || Pictures.PIC.model, comfyUrl: $('ps-curl').value.trim() || 'http://127.0.0.1:8188', comfyEngine: $('ps-eng').value, picUrl: $('ps-purl').value.trim(), picPreset: $('ps-pset').value, autoSelfie: $('ps-self').value, selfiesPerDay: Math.min(20, Math.max(1, Number($('ps-selfday').value) || 3)), outfitPics: $('ps-outfit').value, outfitInitiative: $('ps-init').value, showPics: $('ps-show').value, picRes: $('ps-res').value, seriesLower: $('ps-serlow').value, userSex: $('ps-usex').value, userLooks: $('ps-ulooks').value.trim().slice(0, 400), eyesModel: $('ps-eyes').value.trim() });
     $('ps-prov').onchange = () => { const v = $('ps-prov').value; $('ps-or').hidden = v !== 'openrouter'; $('ps-cf').hidden = v !== 'comfy'; $('ps-kb').hidden = v !== 'kobold'; };
     $('ps-save').onclick = () => { Object.assign(U.st, read()); U.saveSettings(); say('Saved.'); };
+    $('ps-me').onclick = () => { Object.assign(U.st, read()); U.saveSettings(); U.meSheet(); };
     $('ps-inst').onclick = () => window.open(Pictures.COMFY.installer, '_blank');
     $('ps-ccheck').onclick = async () => { say('Asking ComfyUI…'); try { say('ComfyUI is ready: ' + Pictures.comfyName(await Pictures.comfyDetect($('ps-curl').value.trim() || 'http://127.0.0.1:8188', true))); } catch (e) { say(e.message, true); } };
     $('ps-kcheck').onclick = async () => { say('Asking KoboldCpp…'); try { const n = await Pictures.koboldImageModel($('ps-purl').value.trim() || U.st.localUrl || 'http://localhost:5001'); say(n ? 'KoboldCpp has the image model: ' + n : 'KoboldCpp answers, but no image model is loaded.', !n); } catch (e) { say(e.message, true); } };

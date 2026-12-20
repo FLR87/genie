@@ -1,5 +1,12 @@
 # HISTORY — Genie (newest first)
 
+## 0.25.0 — pictures of two and three, FLUX 3 Klein, his avatar
+- 📷 → 👥 Together: twelve ready poses with a layout (hug, sofa, dance, piggyback, table; two of them; three of them), «As in the chat» (one call reads the scene) and «My words». Everyone has a reference: her drawn look in what she wears now (drawn first when missing) and his avatar.
+- His avatar: an invented face from words, several kept, «Same face, these clothes». Stored only on the device.
+- ComfyUI: FLUX 3 Klein is found beside Qwen and draws two and three people; without it Qwen gets the same three references. A setting sends every ordinary picture to Klein, or none.
+- Always dressed, also with 18+ on: nude or underwear is refused before anything is drawn. Klein never gets an 18+ picture.
+- «Fix a spot» / «Improve» are hidden on these pictures: they would redraw a face with the wrong person's reference (B2).
+
 ## 0.24.1 — shorts taken off stay off
 - Owner: he took Mia's shorts off with ✕, the text was right, the picture still had them. Her reference shows shorts and nothing in the prompt said they were gone (footwear has had such a rule since long ago). `noBottomLine`: a top and no shorts, skirt or trousers → the prompt says so, and the loose hem of the top covers her hips. Used by looks and photos. Only when every piece is understood: an unknown word may be the trousers.
 - Tights count as covering the hips (a shirt with tights is no longer called «bottomless»), a waistcoat counts as a top, and taking tights off no longer takes her shoes off.

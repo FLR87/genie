@@ -12,7 +12,7 @@
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; return [c, g]; };
 
   function paint() {
-    const p = pic(), can = p && KINDS.includes(p.kind) && U.st.picProvider === 'comfy'; ring.hidden = !(on && at); box.classList.toggle('fix', !!(can && on && !busy.has(p.id))); bar.hidden = !can; if (!can) return;
+    const p = pic(), can = p && KINDS.includes(p.kind) && !p.group && U.st.picProvider === 'comfy'; ring.hidden = !(on && at); box.classList.toggle('fix', !!(can && on && !busy.has(p.id))); bar.hidden = !can; if (!can) return;
     if (busy.has(p.id)) { on = false; ring.hidden = true; bar.innerHTML = `<p class="hint">🔧 ${esc(busy.get(p.id))}</p>`; return; }
     const back = p.prev ? '<button data-fx="undo">↩ As it was</button>' : '', line = msg ? `<p class="hint">${esc(msg)}</p>` : '';
     if (!on) bar.innerHTML = `${line}<div class="btns"><button class="pri" data-fx="auto">✨ Improve</button><button data-fx="on">🔧 Fix a spot</button>${back}</div>`;

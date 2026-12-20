@@ -9,7 +9,7 @@
 
   // pictures inside chat messages
   // under a finished picture: one-tap variations (the same scene closer / from another side / again / in his own words)
-  const chips = (m, p) => p.prompt && !m.pending ? `<div class="btns" style="margin:4px 0 0;gap:4px">${p.kind === 'selfie' && p.caption ? `<button data-pv="closer" data-id="${m.id}">🔍 Closer</button><button data-pv="angle" data-id="${m.id}">🎥 Angle</button>` : ''}<button data-pv="words" data-id="${m.id}">✏️ Words</button><button data-pv="again" data-id="${m.id}">🔄 Again</button></div>` : '';
+  const chips = (m, p) => p.group && !m.pending ? `<div class="btns" style="margin:4px 0 0;gap:4px"><button data-pv="gedit" data-id="${m.id}">✏️ Words</button><button data-pv="gagain" data-id="${m.id}">🔄 Again</button></div>` : p.prompt && !m.pending ? `<div class="btns" style="margin:4px 0 0;gap:4px">${p.kind === 'selfie' && p.caption ? `<button data-pv="closer" data-id="${m.id}">🔍 Closer</button><button data-pv="angle" data-id="${m.id}">🎥 Angle</button>` : ''}<button data-pv="words" data-id="${m.id}">✏️ Words</button><button data-pv="again" data-id="${m.id}">🔄 Again</button></div>` : '';
   U.picHTML = m => { if (m.series && m.series.length) return serHTML(m); const p = PS() && PS().get(m.pic); return p ? `<img class="pimg" data-zoom="${p.id}" src="${p.thumb || p.src}" alt="">${chips(m, p)}` : '<div class="hint">(the picture is not on this device)</div>'; };
   const ANGLES = [['from behind', 'From behind'], ['from above, high angle', 'From above'], ['from below, low angle', 'From below'], ['side view', 'From the side'], ['over her shoulder', 'Over the shoulder'], ['first-person view through his eyes', 'His eyes (POV)'], ['mirror photo', 'In a mirror'], ['full-body shot', 'Full body'], ['waist-up shot', 'Waist up']];
   const cardOf = p => (p && U.cards().find(c => c.id === p.card)) || U.card();   // a picture stays hers, whoever is on screen now
@@ -39,6 +39,7 @@
   document.addEventListener('click', e => {
     const v = e.target.closest && e.target.closest('[data-pv]');
     if (v) { const m = U.msgs.find(x => x.id === v.dataset.id), p = m && PS().get(m.pic); if (!p) return;
+      if (v.dataset.pv === 'gagain') return U.groupAgain(p); if (v.dataset.pv === 'gedit') return U.groupEdit(p);
       if (v.dataset.pv === 'words') return wordsSheet(m, p); if (v.dataset.pv === 'angle') return angleSheet(m); return variant(m, v.dataset.pv); }
     const z = e.target.closest && e.target.closest('[data-zoom]'); if (!z) return;
     const p = PS().get(z.dataset.zoom); if (p) U.zoom(p.src, p.id);
@@ -54,28 +55,29 @@
   let aspect = '2:3', pair = false, shot = 'moment', frames = 4, about = '', side = '';
   const SIDES = [['', 'Any'], ['from the side', 'Side'], ['from behind', 'Behind'], ['from above', 'Above'], ['from below', 'Below']];
   function photoSheet(msg) {
+    if (msg === 'group') { shot = 'group'; msg = ''; }
     const st = U.st, gal = PS().all().filter(p => p.kind === 'photo' || p.kind === 'selfie').slice().reverse();
     const cost = st.picProvider === 'openrouter' ? 'About $0.02 for the picture' : st.picProvider === 'off' || !st.picProvider ? 'Pictures are off: pick a provider in Picture settings' : 'Free, on your PC';
     U.sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Photo</h3>
-      <div class="btns">${[['moment', '📷 The moment'], ['close', '🔍 Close-up'], ['series', '🎞 Series']].map(([v, l]) => `<button data-shot="${v}" class="${shot === v ? 'pri' : ''}">${l}</button>`).join('')}</div>
-      <p class="hint">${U.isRoom() ? `<b>${esc(U.card().name)}</b> is in it (tap another portrait in the chat to change). ` : ''}${shot === 'close' ? 'One thing, filling the frame.' : shot === 'series' ? 'Several shots one after another, in one viewer with ▶.' : 'She is drawn in what she wears now, in the mood of your last lines.'}</p>
-      ${shot === 'moment' ? '' : `<label class="f">${shot === 'close' ? 'What to show' : 'What happens'}</label><input id="ph-about" maxlength="300" placeholder="${shot === 'close' ? 'For example: her cat ears' : 'For example: she pours a drink and slides it over. Empty: what the last lines say'}" value="${esc(about)}">`}
+      <div class="btns">${[['moment', '📷 The moment'], ['close', '🔍 Close-up'], ['series', '🎞 Series'], ['group', '👥 Together']].map(([v, l]) => `<button data-shot="${v}" class="${shot === v ? 'pri' : ''}">${l}</button>`).join('')}</div>
+      <p class="hint">${U.isRoom() && shot !== 'group' ? `<b>${esc(U.card().name)}</b> is in it (tap another portrait in the chat to change). ` : ''}${shot === 'close' ? 'One thing, filling the frame.' : shot === 'series' ? 'Several shots one after another, in one viewer with ▶.' : shot === 'group' ? 'Two or three of you in one picture.' : 'She is drawn in what she wears now, in the mood of your last lines.'}</p>
+      ${shot === 'group' ? U.groupTab() : ''}${shot === 'moment' || shot === 'group' ? '' : `<label class="f">${shot === 'close' ? 'What to show' : 'What happens'}</label><input id="ph-about" maxlength="300" placeholder="${shot === 'close' ? 'For example: her cat ears' : 'For example: she pours a drink and slides it over. Empty: what the last lines say'}" value="${esc(about)}">`}
       ${shot === 'close' ? `<label class="f">Seen from</label><div class="btns">${SIDES.map(([v, l]) => `<button data-sd="${v}" class="${side === v ? 'pri' : ''}">${l}</button>`).join('')}</div>` : shot === 'series' ? `<label class="f">How many shots</label><div class="btns">${[3, 4, 5, 6].map(n => `<button data-fr="${n}" class="${frames === n ? 'pri' : ''}">${n}</button>`).join('')}</div>` : ''}
       ${shot === 'moment' ? `<label class="f">Size</label><div class="btns">${[['1:1', 'Square'], ['2:3', 'Tall'], ['3:2', 'Wide']].map(([v, l]) => `<button data-as="${v}" class="${aspect === v ? 'pri' : ''}">${l}</button>`).join('')}</div>
       <label class="f">Who is in it</label><div class="btns"><button data-pr="0" class="${pair ? '' : 'pri'}">Solo</button><button data-pr="1" class="${pair ? 'pri' : ''}">The two of us</button></div>
       ${pair ? `<p class="hint">Your look comes from Picture settings → Your appearance${st.userLooks ? '' : ' (empty: a plain default)'}.</p>` : ''}` : ''}
-      <p class="hint">Now: <b>${esc(PS().wearNow() || U.card().appearance || '—')}</b>. Change it in the 👗 Wardrobe.${Pictures.explicitOk(st) ? ' 18+ is on: if she is undressed, the picture can be explicit.' : ''}</p>
-      <p class="hint">${cost}${pair || st.provider === 'openrouter' ? '; the idea for the pose is one short chat call' : ''}.</p>
+      ${shot === 'group' ? '' : `<p class="hint">Now: <b>${esc(PS().wearNow() || U.card().appearance || '—')}</b>. Change it in the 👗 Wardrobe.${Pictures.explicitOk(st) ? ' 18+ is on: if she is undressed, the picture can be explicit.' : ''}</p>`}
+      <p class="hint">${cost}${shot === 'group' ? '' : pair || st.provider === 'openrouter' ? '; the idea for the pose is one short chat call' : ''}.</p>
       <div class="msgline" id="say">${esc(msg || '')}</div>
       <div class="btns"><button class="pri" id="ph-go">${shot === 'series' ? 'Take ' + frames + ' photos' : 'Take the photo'}</button><button id="ph-cancel" hidden>Cancel</button></div>
       <h3>Gallery (${gal.length})</h3><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">${gal.map(p => `<div><img src="${p.thumb || p.src}" data-zoom="${p.id}" alt="" style="width:100%;border-radius:8px;cursor:pointer"><button data-rm="${p.id}" style="width:100%;padding:2px">🗑</button></div>`).join('')}</div>`);
     $('x').onclick = U.closeSheet;
     const box = $('sheetbox');
-    box.onclick = async e => { const t = e.target.closest('button'); if (!t) return; const d = t.dataset; if ($('ph-about')) about = $('ph-about').value;
+    box.onclick = async e => { const t = e.target.closest('button'); if (!t) return; const d = t.dataset; if ($('ph-about')) about = $('ph-about').value; if (shot === 'group' && U.groupClick(t)) return;
       if (d.shot) { shot = d.shot; return photoSheet(); } if (d.sd !== undefined) { side = d.sd; return photoSheet(); } if (d.fr) { frames = +d.fr; return photoSheet(); }
       if (d.as) { aspect = d.as; photoSheet(); } if (d.pr) { pair = d.pr === '1'; photoSheet(); }
       if (d.rm) { await PS().remove(d.rm); photoSheet(); } };
-    $('ph-go').onclick = shot === 'moment' ? take : shoot;
+    $('ph-go').onclick = shot === 'group' ? U.groupGo : shot === 'moment' ? take : shoot;
   }
   // a close-up or a series asked for with the buttons: the same two roads the chat takes, without guessing from his words
   async function shoot() {
@@ -121,6 +123,7 @@
         if (p.resume && p.comfyId && s.picProvider === 'comfy') { p.step = 'Waiting for your PC…'; persist(m); r = await Pictures.comfyResult(s.comfyUrl, p.comfyId); }
         else {
           const why = PS().check(true); if (why) throw new Error(why);
+          let refs = null; if (p.group) { const g = await U.groupReady(p, job, t => { p.step = t; persist(m); }); if (!g || job.cancelled) return; refs = g.refs; }
           const ref = PS().refOf(c); if (!ref) throw new Error('Make her face first (Faces and looks).');
           if (!p.prompt) {   // a photo of the moment: one short call for the pose, then the draft
             p.step = 'Thinking of the pose…'; persist(m);
@@ -133,10 +136,10 @@
           }
           if (job.cancelled) return;
           p.step = 'Drawing… this can take a while.'; persist(m);
-          r = await PS().draw(p.prompt, [ref], undefined, { nude: p.nude, male: p.male, solo: p.solo, aspect: p.aspect, onQueued: id => { p.comfyId = id; persist(m); } });
+          r = await PS().draw(p.prompt, refs || [ref], undefined, { nude: p.nude, male: p.male, solo: p.solo, aspect: p.aspect, group: !!p.group, onQueued: id => { p.comfyId = id; persist(m); } });
         }
         if (job.cancelled) return;
-        const pic = { id: PS().uid(), card: p.card, kind: p.kind, src: await shrink(r.src, 1280, 0.9), caption: p.caption, prompt: p.prompt, nude: p.nude, male: p.male, solo: p.solo, aspect: p.aspect, pair: p.pair, t: Date.now() };
+        const pic = { id: PS().uid(), card: p.card, kind: p.kind, src: await shrink(r.src, 1280, 0.9), caption: p.caption, prompt: p.prompt, nude: p.nude, male: p.male, solo: p.solo, aspect: p.aspect, pair: p.pair, group: p.group, t: Date.now() };
         pic.thumb = await shrink(pic.src, 360, 0.8); await PS().add(pic);
         m.pic = pic.id; m.versions[m.v] = '📷 ' + (p.kind === 'selfie' && p.caption ? await U.trOne(p.caption) : p.caption || (p.kind === 'selfie' ? 'A selfie.' : 'A photo of the moment.')); delete m.pending; persist(m);
       } catch (e) { if (!job.cancelled) { p.error = (e.message || String(e)) + ' '; p.step = ''; persist(m); } }
@@ -159,6 +162,7 @@
   };
   function placeholder(c, o) { const m = Core.newMsg('assistant', '📷'); m.pending = Object.assign({ card: c.id, chat: U.chatId() }, o); if (U.isRoom()) m.who = c.id; U.addMsg(m); return m; }
 
+  Object.assign(U, { placeholder, runPending, photoSheet, photoLines: lines });
   function take() {
     const c = U.card(), st = U.st;
     const why = PS().check(true); if (why) return say(why, true);

@@ -268,6 +268,12 @@ const Pictures = (function () {
     if (unets === null) throw new Error('ComfyUI has no GGUF loader (ComfyUI-GGUF). Use the SpaceDream installer or add that custom node.');
     const vaes = await cchoices(url, 'VAELoader', 'vae_name') || [];
     let d = null;
+    // 0.25.0: FLUX 3 Image Klein beside it: ordinary (never 18+) pictures, best with two or three people. The distilled one only: the base needs fifty steps
+    const kl = x => /flux.?3.*klein/i.test(x) && !/base/i.test(x), kg = unets.find(kl), ku = kg ? '' : (await cchoices(url, 'UNETLoader', 'unet_name') || []).find(kl);
+    let klein = null; if (kg || ku) {
+      const c3 = pick(await cchoices(url, 'CLIPLoader', 'clip_name'), /qwen3.?vl.?4b/i), v3 = pick(vaes, /flux.?2.*vae/i), types = await cchoices(url, 'CLIPLoader', 'type') || [];
+      if (c3 && v3 && types.includes('flux3') && (await cchoices(url, 'ReferenceMultiLatent', 'resolution')) !== null) klein = { unet: kg || ku, gguf: !!kg, clip: c3, vae: v3 };
+    }
     // 0.13.11: Qwen Image Edit 2511 first (the 18+ LoRAs are made for it), then any other Qwen Image Edit
     const qwen = pick(unets, /qwen.*image.*edit.*2511/i) || pick(unets, /qwen.*image.*edit/i), kontext = pick(unets, /kontext/i);
     if (qwen) {
@@ -298,12 +304,15 @@ const Pictures = (function () {
       const clip1 = pick(clips, /clip_l/i), clip2 = pick(clips, /t5xxl/i), vae = pick(vaes, /^ae\.|flux.*vae|(^|[\\/])ae\.safetensors/i);
       if (!clip1 || !clip2 || !vae) throw new Error('Flux Kontext is there, but clip_l, t5xxl or the Flux VAE (ae.safetensors) is missing.');
       d = { kind: 'kontext', unet: kontext, clip1, clip2, vae };
-    } else throw new Error('ComfyUI has no Qwen Image Edit or Flux Kontext model (GGUF) in models/unet.');
+    } else if (klein) d = { kind: 'klein', unet: klein.unet };
+    else throw new Error('ComfyUI has no Qwen Image Edit, Flux Kontext or FLUX 3 Klein model in models/unet.');
+    d.klein = klein;
     comfyFound[k] = d;
     return d;
   }
   const lorasOf = d => [].concat(d && d.anatomy || []).filter(Boolean);
-  function comfyName(d) { return d ? (d.kind === 'qwen' ? 'Qwen Image Edit' + (d.v2511 ? ' 2511' : '') + (d.lora ? ' + Lightning' : '') + (lorasOf(d).length ? ' + 18+ LoRA' + (lorasOf(d).length > 1 ? ' x' + lorasOf(d).length : '') : '') + (d.male ? ' + male LoRA' : '') + (d.couple ? ' + couple LoRA' : '') : 'Flux Kontext') + ' · ' + d.unet : ''; }
+  function comfyName(d) { return d ? (d.kind === 'klein' ? 'FLUX 3 Klein · ' + d.unet : baseName(d) + (d.klein ? ' + FLUX 3 Klein' : '')) : ''; }
+  function baseName(d) { return d ? (d.kind === 'qwen' ? 'Qwen Image Edit' + (d.v2511 ? ' 2511' : '') + (d.lora ? ' + Lightning' : '') + (lorasOf(d).length ? ' + 18+ LoRA' + (lorasOf(d).length > 1 ? ' x' + lorasOf(d).length : '') : '') + (d.male ? ' + male LoRA' : '') + (d.couple ? ' + couple LoRA' : '') : 'Flux Kontext') + ' · ' + d.unet : ''; }
   // the workflow in ComfyUI's API format; image: the uploaded reference's name, or none (the four variants)
   // anatomy: an explicit picture (18+ on the player's PC): the 18+ anatomy LoRA joins in, with its trigger word
   // start (a spot redrawn larger): the picture begins from this one instead of noise and changes as much as `denoise` says
@@ -367,6 +376,20 @@ const Pictures = (function () {
     g.dec = { class_type: 'VAEDecode', inputs: { samples: ['ks', 0], vae: ['vae', 0] } };
     return Object.assign(g, out);
   }
+  // FLUX 3 Image Klein, distilled: 16 steps, no guidance; every reference goes in as a latent, <ref_image_0> is the first. Settings of ComfyUI's own template
+  function kleinWorkflow(k, { prompt, seed, images, aspect, scale }) {
+    const [W, H] = scaled(COMFY.sizes[aspect] || [COMFY.w, COMFY.h], scale || 1), sd = seed != null ? seed : Math.floor(Math.random() * 1e9), refs = images || [];
+    const g = {
+      unet: k.gguf ? { class_type: 'UnetLoaderGGUF', inputs: { unet_name: k.unet } } : { class_type: 'UNETLoader', inputs: { unet_name: k.unet, weight_dtype: 'default' } },
+      clip: { class_type: 'CLIPLoader', inputs: { clip_name: k.clip, type: 'flux3', device: 'default' } }, vae: { class_type: 'VAELoader', inputs: { vae_name: k.vae } },
+      pos: { class_type: 'CLIPTextEncode', inputs: { clip: ['clip', 0], text: prompt } }, neg: { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['pos', 0] } },
+      lat: { class_type: 'EmptyFlux2LatentImage', inputs: { width: W, height: H, batch_size: 1 } },
+    };
+    if (refs.length) { g.ref = { class_type: 'ReferenceMultiLatent', inputs: { positive: ['pos', 0], negative: ['neg', 0], vae: ['vae', 0], resolution: 'keep resolution' } }; refs.forEach((m, i) => { g['img' + i] = { class_type: 'LoadImage', inputs: { image: m } }; g.ref.inputs['images.image' + i] = ['img' + i, 0]; }); }
+    g.ks = { class_type: 'KSampler', inputs: { model: ['unet', 0], positive: refs.length ? ['ref', 0] : ['pos', 0], negative: refs.length ? ['ref', 1] : ['neg', 0], latent_image: ['lat', 0], seed: sd, steps: 16, cfg: 1, sampler_name: 'euler', scheduler: 'simple', denoise: 1 } };
+    g.dec = { class_type: 'VAEDecode', inputs: { samples: ['ks', 0], vae: ['vae', 0] } }; g.save = { class_type: 'SaveImage', inputs: { images: ['dec', 0], filename_prefix: 'genie' } };
+    return g;
+  }
   // 0.13.7: a newer ComfyUI may give a node another required widget (the official 2509 template saves CFGNorm with two):
   // every required input the workflow leaves out gets the default /object_info gives it, so the prompt still validates.
   function comfyFill(g, info) {
@@ -405,15 +428,18 @@ const Pictures = (function () {
     if (!r.ok) throw await readError(r, 'ComfyUI upload');
     const j = await r.json(); return (j.subfolder ? j.subfolder + '/' : '') + j.name;
   }
-  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect, male, solo, scale, onQueued, start, denoise }) {
+  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect, male, solo, scale, onQueued, start, denoise, engine }) {
     const d = await comfyDetect(url), base = cbase(url);
+    const useK = !nude && !anatomy && !start && d.klein && (engine === 'klein' || d.kind === 'klein');   // an undressed picture and a fixed spot never go to Klein
+    if (d.kind === 'klein' && !useK) throw new Error('This picture needs Qwen Image Edit in ComfyUI: FLUX 3 Klein draws only ordinary, dressed pictures here.');
+    if (prompt && typeof prompt === 'object') prompt = useK ? prompt.klein : prompt.words; else if (useK && refs && refs[0]) prompt = String(prompt).replace(/the reference image/g, '<ref_image_0>');
     const up = src => comfyUpload(base, src);
     if (start && d.kind !== 'qwen') throw new Error('Fixing a spot needs Qwen Image Edit in ComfyUI.');
     if (start) start = await up(start);
     let image = '';
     const images = [];
     if (refs && refs[0]) { image = await up(refs[0]); for (const x of refs.slice(1, 1 + COMFY.moreRefs)) images.push(await up(x)); }   // 0.19.2
-    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, comfyWorkflow(d, { prompt, seed, image, images, nude, anatomy, aspect, male, solo, scale, start, denoise })), client_id: 'genie' }) });
+    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, useK ? kleinWorkflow(d.klein, { prompt, seed, aspect, scale, images: [image].concat(images).filter(Boolean) }) : comfyWorkflow(d, { prompt, seed, image, images, nude, anatomy, aspect, male, solo, scale, start, denoise })), client_id: 'genie' }) });
     if (!r.ok) {
       let msg = 'ComfyUI error ' + r.status;
       try { const j = await r.json(); if (j.error) msg += ': ' + (j.error.message || '') + (j.node_errors ? ' ' + JSON.stringify(j.node_errors).slice(0, 300) : ''); } catch (e) {}
@@ -729,15 +755,18 @@ const Pictures = (function () {
   const RES = { high: 1, mid: 0.7, low: 0.5 };
   const resScale = (level, series) => { const k = ['low', 'mid', 'high'], i = k.indexOf(RES[level] ? level : 'high'); return RES[k[Math.max(0, series ? i - 1 : i)]]; };
   const scaled = (wh, k) => k >= 1 ? wh : wh.map(v => Math.max(256, Math.round(v * k / 16) * 16));
+  // comfyEngine: 'group' (default) Klein for two and three, Qwen for one; 'klein' for every ordinary picture; 'qwen' for all. 18+ is always Qwen
+  const engineOf = (st, group) => ((st.comfyEngine || 'group') === 'klein' || (group && st.comfyEngine !== 'qwen') ? 'klein' : 'qwen');
   function provider(st) {
     const p = st.picProvider || 'off';
     return {
       name: p,
       paid: p === 'openrouter',
       async draw(opt, keys) {
-        if (p === 'openrouter') return imageGen({ key: keys.key, model: st.imageModel || PIC.model, prompt: opt.prompt, refs: opt.refs, seed: opt.seed, aspect: opt.aspect });
-        if (p === 'comfy') return comfyImageGen({ url: st.comfyUrl, prompt: opt.prompt, refs: opt.refs, seed: opt.seed, aspect: opt.aspect, scale: opt.scale, onQueued: opt.onQueued, nude: !!opt.nude, anatomy: !!opt.nude, male: !!opt.male, solo: opt.solo !== false, start: opt.start, denoise: opt.denoise });
-        if (p === 'kobold') return koboldImageGen({ url: st.picUrl || st.localUrl, preset: st.picPreset || 'kontext', prompt: opt.prompt, refs: opt.refs, seed: opt.seed, aspect: opt.aspect, scale: opt.scale, nude: !!opt.nude });
+        const words = opt.prompt && typeof opt.prompt === 'object' ? opt.prompt.words : opt.prompt;
+        if (p === 'openrouter') return imageGen({ key: keys.key, model: st.imageModel || PIC.model, prompt: words, refs: opt.refs, seed: opt.seed, aspect: opt.aspect });
+        if (p === 'comfy') return comfyImageGen({ url: st.comfyUrl, prompt: opt.prompt, refs: opt.refs, seed: opt.seed, aspect: opt.aspect, scale: opt.scale, onQueued: opt.onQueued, nude: !!opt.nude, anatomy: !!opt.nude, male: !!opt.male, solo: opt.solo !== false, start: opt.start, denoise: opt.denoise, engine: opt.engine });
+        if (p === 'kobold') return koboldImageGen({ url: st.picUrl || st.localUrl, preset: st.picPreset || 'kontext', prompt: words, refs: opt.refs, seed: opt.seed, aspect: opt.aspect, scale: opt.scale, nude: !!opt.nude });
         throw new Error('Pictures are off: pick a picture provider in Settings → Pictures.');
       },
     };
@@ -747,6 +776,6 @@ const Pictures = (function () {
   // does this provider keep her face when she changes clothes (takes a reference picture)?
   const takesRef = st => st.picProvider === 'openrouter' || st.picProvider === 'comfy' || (st.picProvider === 'kobold' && (KPIC.presets[st.picPreset || 'kontext'] || {}).ref !== false);
 
-  return { PHOTO_SIZES, EYES, photoAsk, parsePhoto, traitLine, fixDraft, FIX, comfySpots, samWorkflow, parseBoxes, improveSpots, photoDraft, selfieDraft, showDraft, showAsk, parseShow, SHOW_REQ, SERIES_REQ, seriesCount, seriesAsk, parseSeries, seriesDraft, camera, RES, resScale, scaled, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, POSE_V, ARMS, outfitKey, newestLook, oldPose, nearestLook, provider, takesRef, explicitOk, nudity, trAsk, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, roomClothesAsk, parseRoomClothes, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
+  return { engineOf, kleinWorkflow, PHOTO_SIZES, EYES, photoAsk, parsePhoto, traitLine, fixDraft, FIX, comfySpots, samWorkflow, parseBoxes, improveSpots, photoDraft, selfieDraft, showDraft, showAsk, parseShow, SHOW_REQ, SERIES_REQ, seriesCount, seriesAsk, parseSeries, seriesDraft, camera, RES, resScale, scaled, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, POSE_V, ARMS, outfitKey, newestLook, oldPose, nearestLook, provider, takesRef, explicitOk, nudity, trAsk, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, roomClothesAsk, parseRoomClothes, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Pictures;

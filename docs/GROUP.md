@@ -128,12 +128,17 @@ Score each 0–2: people count, faces, clothes on the right person, hands and li
 | A1 ✅ 0.19.0 | Card-id refactor, room data, `who`, each one's view of the history, guards. Saver setting only | Two characters answer in one chat, neither writes for the other; solo tests pass untouched |
 | A2 ✅ 0.20.0 | Who speaks, Balanced / Lively, faces above the input, «Let them talk», spend per room | Call counts match the table in a test with mocks |
 | A3 ✅ 0.24.0 | Room memory, `between`, privacy of solo chats | Test: a secret told to Ruta alone is absent from every Marisol prompt |
-| B0 | `tools/lab.html`: runs the six scenes on Engine 1 and Engine 2, shows a grid, he scores by tapping, exports a table | He has picked the engine per preset by looking at the pictures |
-| B1 | Player's avatar and outfits; `pictures-group.js`: plan, references, presets duo and trio-loose | Scenes 1, 4, 5 reach 3 of 4 |
+| B0 ✅ by hand, 2026-12-20 (no lab page) | `tools/lab.html`: runs the six scenes on Engine 1 and Engine 2, shows a grid, he scores by tapping, exports a table | He has picked the engine per preset by looking at the pictures |
+| B1 ✅ 0.25.0 (12 presets; his wardrobe is one text) | Player's avatar and outfits; `pictures-group.js`: plan, references, presets duo and trio-loose | Scenes 1, 4, 5 reach 3 of 4 |
 | B2 | Trio-close, people count, silent retries, face repair | Scenes 2, 3 reach 3 of 4 |
 | B3 | Close-ups with `who`, crop-and-redraw, series in a room, 18+ LoRA column | Scene 6 reaches 3 of 4; explicit pictures proven to make no cloud request (test) |
 
-Left: B0, B1, B2, B3. Already there for one person and to be reused: finding faces with SAM 3.1 and redrawing them (`improveSpots`, for B2), «Fix a spot», close-ups and series by buttons (for B3).
+### What B0 showed (owner's RTX 4070 12 GB, one seed per scene, dressed)
+- Qwen 2511 Q4 + Lightning: ~105 s, spills 4 GB to RAM; three people and their clothes never mixed; poses only roughly followed; piggyback broke (one leg, the other woman's boot), on the sofa his legs did not join his body.
+- FLUX 3 Klein Q5_K_XL GGUF (16 steps): ~82 s, fits whole; follows the pose, piggyback right. Without boxes the hands of a close hug got tangled, with boxes clean. So presets carry boxes.
+- Chrome or Blender holding video memory made one step take 150 s instead of 12: close them before drawing.
+
+Left: B2, B3. Already there for one person and to be reused: finding faces with SAM 3.1 and redrawing them (`improveSpots`, for B2), «Fix a spot», close-ups and series by buttons (for B3).
 
 Original order: A1, A2, B0, B1, A3, B2, B3. B0 comes early on purpose: if an engine cannot hold three people, that must be known before the code around it is written.
 

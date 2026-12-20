@@ -1419,3 +1419,28 @@ test('0.24.1: without a bottom piece the prompt says so; with one, or with an un
   assert(/not worn|legs are bare/.test(P.outfitDraft(m, 'a long shirt with rolled-up sleeves and an open collar, white socks').prompt));
   assert.deepStrictEqual(P.applyTags(['white shirt', 'black tights', 'red shoes'], { off: ['tights'] }), ['white shirt', 'red shoes']);
 });
+// ---- 0.25.0: pictures of two and three, FLUX 3 Klein, his avatar ----
+const G3 = require('../src/pictures-group.js'), mar3 = require('../src/character-marisol.js').marisolCharacter(), ruta3 = require('../src/character-ruta.js').rutaCharacter(), mia3 = require('../src/character-mia.js').miaCharacter();
+const cast3 = (o) => Object.assign({ A: { c: mar3, wear: mar3.appearance }, B: { c: ruta3, wear: ruta3.appearance }, M: { userSex: 'man', userLooks: 'short dark buzz cut', userWear: 'a grey henley, jeans' } }, o);
+test('0.25.0: every preset gives a dressed prompt for both engines, with everyone tied to a reference and a box', () => {
+  for (const p of G3.PRESETS) {
+    const d = G3.groupDraft(cast3({ preset: p.id })); assert(d.ok, p.id + ': ' + d.why); const keys = G3.WHO[p.who]; assert.deepStrictEqual(d.people, keys);
+    keys.forEach((k, i) => { assert(d.prompt.klein.includes(`<ref_image_${i}>`) && d.prompt.words.includes('image ' + (i + 1)), p.id); }); assert(!/\{[ABM]\}/.test(d.prompt.klein + d.prompt.words) && !/ref_image|obj_|bbox/.test(d.prompt.words), p.id);
+    const boxes = JSON.parse(d.prompt.klein.slice(d.prompt.klein.lastIndexOf('[{'))); assert.strictEqual(boxes.length, keys.length); for (const b of boxes) { assert(d.prompt.klein.includes(`<${b.id}>`)); const [t, l, bt, r] = b.bbox; assert(t < bt && l < r && bt <= 1000 && r <= 1000); }
+    assert(P.COMFY.sizes[d.aspect] && C.checkText(d.prompt.klein).ok);
+  }
+  const s = G3.groupDraft(cast3({ preset: 't-bar' })).prompt.klein; assert(/curls[^)]*; wearing/.test(s) && /terracotta/.test(s) && /buzz cut, wearing a grey henley/.test(s) && /three adult people/.test(s)); assert(/cat ears|hair/.test(G3.glance(mia3)));
+});
+test('0.25.0: pictures of two and three are always dressed and adult', () => {
+  const no = o => { const d = G3.groupDraft(cast3(o)); assert(!d.ok && d.why, JSON.stringify(o).slice(0, 80)); };
+  no({ preset: 't-sofa', A: { c: mar3, wear: 'nothing, completely naked' } }); no({ preset: 't-sofa', B: { c: ruta3, wear: 'white shirt, topless' } }); no({ preset: 'd-hug', A: { c: mar3, wear: 'a black lace bra, panties' } }); no({ preset: 'd-hug', A: { c: Object.assign({}, mar3, { age: 17 }), wear: mar3.appearance } });
+  no({ who: 'trio', scene: 'They are all naked in bed' }); no({ who: 'trio', scene: '' }); no({ preset: 'd-hug', M: { userLooks: 'a boy, 12 years old' } }); no({ preset: 'd-hug', M: { userWear: 'nothing, naked' } });
+  const own = G3.groupDraft(cast3({ who: 'trio', scene: 'Marisol cooks, Ruta cuts bread, he washes the dishes.', place: 'a small kitchen' })); assert(own.ok && /Marisol is the woman from <ref_image_0>/.test(own.prompt.klein) && /He is the man from <ref_image_2>/.test(own.prompt.klein) && !/bbox/.test(own.prompt.klein) && /small kitchen/.test(own.prompt.words));
+  assert.strictEqual(G3.parseScene('{"scene":"They are naked","place":"x"}'), null); assert.strictEqual(G3.parseScene('{"scene":"They drink tea.","place":"a kitchen","caption":"Чай."}').caption, 'Чай.');
+  assert(G3.meDraft({ userLooks: 'grey eyes' }).ok && /reference image/.test(G3.meDraft({}, true).prompt));
+});
+test('0.25.0: Klein is picked only for what it may draw; 18+ and fixes stay with Qwen', () => {
+  assert.strictEqual(P.engineOf({}, true), 'klein'); assert.strictEqual(P.engineOf({}, false), 'qwen'); assert.strictEqual(P.engineOf({ comfyEngine: 'klein' }, false), 'klein'); assert.strictEqual(P.engineOf({ comfyEngine: 'qwen' }, true), 'qwen');
+  const g = P.kleinWorkflow({ unet: 'k.gguf', gguf: true, clip: 'c', vae: 'v' }, { prompt: 'x', images: ['a', 'b', 'c'], aspect: '3:2', seed: 1 }); assert.strictEqual(g.unet.class_type, 'UnetLoaderGGUF'); assert.deepStrictEqual(g.ref.inputs['images.image2'], ['img2', 0]); assert.strictEqual(g.lat.inputs.width, 1248); assert.strictEqual(g.ks.inputs.steps, 16);
+  assert(!P.kleinWorkflow({ unet: 'k', clip: 'c', vae: 'v' }, { prompt: 'x' }).ref);
+});
