@@ -1,5 +1,9 @@
 # HISTORY — Genie (newest first)
 
+## 0.25.10 — taking a layer off really takes it off
+- Owner: «when you take something off, it does not come off, or mixes with what is worn now». Found: a piece like «burgundy slip thongs under a white silk robe» was one piece, so `[off: robe]` removed the thongs too, and a text cut to «… thongs under» made the picture model draw something over them (an open white robe on his screenshot).
+- `parsePieces` splits at under / over / beneath / on top of (and під / поверх), so a layer comes off alone; `dressText` drops a dangling «under»; outfit and photo prompts say «Nothing else is worn: no robe, jacket, coat, cardigan, shirt or any other garment that is not listed, even if the reference shows one».
+
 ## 0.25.9 — false alarms of the safety stop, and it says why
 - Owner: Mia's reply to «ти дуже сексуально виглядаєш у ній» was stopped. The reply is thrown away, so the cause was not visible. The stop now shows what stopped it (`checkText().hit`: the words with a few letters around them), e.g. «Stopped by: «sexy» + «teen»».
 - Two false alarms fixed without letting any real age through: «3 години» (hours) matched the Russian «год» (year) in the age pattern, now `год`/`года` only as a whole word; «цілу ніч» (a whole night) matched the kiss word «цілу», now only «цілую/цілує/цілуй/цілув…». Ages (15 років, 16 years old, 14 лет, 1 год), child words and the hard bans are unchanged and tested.

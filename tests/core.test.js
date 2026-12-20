@@ -1493,3 +1493,10 @@ test('0.25.9: hours and «цілу ніч» are no alarm; real ages still are; t
   const r = C.checkText('sexy teen'); assert(!r.ok && /teen/.test(r.hit) && /sexy/.test(r.hit)); assert(/Stopped by: «.*teen/.test(C.blockedLine(r.hit)) && C.blockedLine() === '[Scene stopped: this content is not allowed in Genie.]');
   assert(!C.checkText('he rapes her').ok && /rapes/.test(C.checkText('he rapes her').hit));
 });
+test('0.25.10: taking a layer off keeps what was under it; a dangling «under» goes; the outfit prompt says nothing else is worn', () => {
+  const off = (w, o) => P.applyTags(P.parsePieces(w), { off: o });
+  assert.deepStrictEqual(off('her long hair loose, deep burgundy silk slip thongs under a white silk robe', ['white silk robe']), ['her long hair loose', 'deep burgundy silk slip thongs']);
+  assert.deepStrictEqual(off('a white silk robe over burgundy thongs', ['robe']), ['burgundy thongs']); assert.deepStrictEqual(off('a red skirt over black tights, a white shirt', ['skirt']), ['black tights', 'a white shirt']);
+  const c = require('../src/character-jin.js').jinCharacter(), d = P.outfitDraft(c, 'her long hair loose, deep burgundy silk slip thongs under', { explicit: true }).prompt;
+  assert(!/thongs under/.test(d) && /Nothing else is worn: no robe/.test(d)); assert(/Nothing else is worn/.test(P.photoDraft(c, { aspect: '2:3', wear: 'a grey t-shirt, jeans' }).prompt));
+});
