@@ -9,7 +9,7 @@
 
   // pictures inside chat messages
   // under a finished picture: one-tap variations (the same scene closer / from another side / again / in his own words)
-  const chips = (m, p) => p.group && !m.pending ? `<div class="btns" style="margin:4px 0 0;gap:4px"><button data-pv="gedit" data-id="${m.id}">✏️ Words</button><button data-pv="gagain" data-id="${m.id}">🔄 Again</button></div>` : p.prompt && !m.pending ? `<div class="btns" style="margin:4px 0 0;gap:4px">${p.kind === 'selfie' && p.caption ? `<button data-pv="closer" data-id="${m.id}">🔍 Closer</button><button data-pv="angle" data-id="${m.id}">🎥 Angle</button>` : ''}<button data-pv="words" data-id="${m.id}">✏️ Words</button><button data-pv="again" data-id="${m.id}">🔄 Again</button></div>` : '';
+  const chips = (m, p) => p.group && !m.pending ? `<div class="btns" style="margin:4px 0 0;gap:4px"><button data-pv="gedit" data-id="${m.id}">✏️ Words</button><button data-pv="gagain" data-id="${m.id}">🔄 Again</button>${p.engine ? `<span class="hint" style="align-self:center">${p.engine}</span>` : ''}</div>` : p.prompt && !m.pending ? `<div class="btns" style="margin:4px 0 0;gap:4px">${p.kind === 'selfie' && p.caption ? `<button data-pv="closer" data-id="${m.id}">🔍 Closer</button><button data-pv="angle" data-id="${m.id}">🎥 Angle</button>` : ''}<button data-pv="words" data-id="${m.id}">✏️ Words</button><button data-pv="again" data-id="${m.id}">🔄 Again</button></div>` : '';
   U.picHTML = m => { if (m.series && m.series.length) return serHTML(m); const p = PS() && PS().get(m.pic); return p ? `<img class="pimg" data-zoom="${p.id}" src="${p.thumb || p.src}" alt="">${chips(m, p)}` : '<div class="hint">(the picture is not on this device)</div>'; };
   const ANGLES = [['from behind', 'From behind'], ['from above, high angle', 'From above'], ['from below, low angle', 'From below'], ['side view', 'From the side'], ['over her shoulder', 'Over the shoulder'], ['first-person view through his eyes', 'His eyes (POV)'], ['mirror photo', 'In a mirror'], ['full-body shot', 'Full body'], ['waist-up shot', 'Waist up']];
   const cardOf = p => (p && U.cards().find(c => c.id === p.card)) || U.card();   // a picture stays hers, whoever is on screen now
@@ -144,7 +144,7 @@
           r = await PS().draw(p.prompt, refs || [ref], undefined, { nude: p.nude, male: p.male, solo: p.solo, aspect: p.aspect, group: !!p.group, onQueued: id => { p.comfyId = id; persist(m); } });
         }
         if (job.cancelled) return;
-        const pic = { id: PS().uid(), card: p.card, kind: p.kind, src: await shrink(r.src, 1280, 0.9), caption: p.caption, prompt: p.prompt, nude: p.nude, male: p.male, solo: p.solo, aspect: p.aspect, pair: p.pair, group: p.group, once: p.once, t: Date.now() };
+        const pic = { id: PS().uid(), card: p.card, kind: p.kind, src: await shrink(r.src, 1280, 0.9), caption: p.caption, prompt: p.prompt, nude: p.nude, male: p.male, solo: p.solo, aspect: p.aspect, pair: p.pair, group: p.group, engine: r.engine, once: p.once, t: Date.now() };
         pic.thumb = await shrink(pic.src, 360, 0.8); await PS().add(pic);
         m.pic = pic.id; m.versions[m.v] = '📷 ' + (p.kind === 'selfie' && p.caption ? await U.trOne(p.caption) : p.caption || (p.kind === 'selfie' ? 'A selfie.' : 'A photo of the moment.')); delete m.pending; persist(m);
       } catch (e) { if (!job.cancelled) { p.error = (e.message || String(e)) + ' '; p.step = ''; persist(m); } }

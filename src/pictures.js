@@ -447,7 +447,7 @@ const Pictures = (function () {
     }
     const id = (await r.json()).prompt_id;
     if (onQueued) onQueued(id);   // 0.15.3 fix: the page keeps the id, so a reload can pick the picture up or cancel it
-    return comfyResult(url, id, seed);
+    return Object.assign(await comfyResult(url, id, seed), { engine: useK ? "FLUX 3 Klein" : "Qwen Image Edit" });
   }
   // 0.23.0: where the faces and hands are (SAM 3.1, optional): { faces, hands }, each { x, y, width, height, score } in the picture's pixels, or null when its weights are not there.
   // «:4» is how many of them it may return (one without it); the words go to the model on his PC only

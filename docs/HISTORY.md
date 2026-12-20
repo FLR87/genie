@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.25.6 — which engine drew a group picture
+- Owner suspected a Klein picture with three male bodies. A group picture now shows under it which model drew it (FLUX 3 Klein or Qwen Image Edit), so the guess is not needed. Intimate pictures are meant to go to Qwen only (`nude` never goes to Klein).
+
 ## 0.25.5 — Together: a list of poses, right bodies
 - Owner: «What they do» is one tidy list (As in the chat / Ready poses / My words) instead of a wall of buttons.
 - Owner: an intimate trio came out with three male bodies. Cause: a picture with a man took the female anatomy LoRAs out and the male LoRA (0.9) ruled all three. For groups the female LoRA stays, the male one is 0.4, couple LoRA off (`group` through `draw` → `comfyWorkflow`); the prompt also says exactly how many women and one man, and who has what.
