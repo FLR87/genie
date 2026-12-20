@@ -1,5 +1,10 @@
 # HISTORY — Genie (newest first)
 
+## 0.24.1 — shorts taken off stay off
+- Owner: he took Mia's shorts off with ✕, the text was right, the picture still had them. Her reference shows shorts and nothing in the prompt said they were gone (footwear has had such a rule since long ago). `noBottomLine`: a top and no shorts, skirt or trousers → the prompt says so, and the loose hem of the top covers her hips. Used by looks and photos. Only when every piece is understood: an unknown word may be the trousers.
+- Tights count as covering the hips (a shirt with tights is no longer called «bottomless»), a waistcoat counts as a top, and taking tights off no longer takes her shoes off.
+- Drawn on the owner's PC with Mia's reference (Qwen Image Edit 2511): no shorts.
+
 ## 0.24.0 — rooms remember; a new default model; Mia does not throw him out
 - **Room memory (GROUP A3).** Before this nothing said in a room was kept after it left the window. Now `Memory.maintainRoom` makes neutral summaries of the room and, every 16 new messages (hers count too, so «Let them talk» is remembered), one call returns facts for each member and how they get along (`between`, one step per update). Old rooms catch up by themselves from their last messages.
 - Privacy: each prompt holds only her own memory and the room's. She is told that what she heard alone stays between the two of them. Test: a secret told to one is absent from every prompt of the other.

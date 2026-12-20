@@ -58,10 +58,11 @@ const Pictures = (function () {
   // classes of garments, English + Ukrainian + Russian stems (a prefix match: «светр» also finds «светрі»). flags: t covers the top, b the bottom, o other
   const CLS = [
     ['shoes', 'shoe|boot|sneaker|heels?|sandal|flats|loafer|slipper|взутт|чобот|чобіт|черевик|кросівк|туфл|ботин|сапог|кеди|босоніжк|тапочк|обув|кроссовк', 'o'],
-    ['socks', 'sock|stocking|tights|шкарпет|носк|панчох|колгот|чулк', 'o'],
+    ['tights', 'tights|pantyhose|колгот', 'b'],   // 0.24.1: they cover her hips: a shirt and tights are not «bottomless»
+    ['socks', 'sock|stocking|шкарпет|носк|панчох|чулк', 'o'],
     ['barefoot', 'barefoot|bare feet|босоніж|босиком|без взутт|босой|босая', 'o'],
     ['access', 'scarf|necklace|earring|bracelet|hat\\b|cap\\b|belt|glove|glasses|watch|ring\\b|choker|pendant|шарф|намист|сережк|браслет|капелюх|шапк|пояс|рукавич|окуляр|годинник|кулон|серьг|ожерель|кольц|очки|часы', 'o'],
-    ['shirt', 'shirt|blouse|t-?shirt|tee\\b|tank|camisole|top\\b|сорочк|рубашк|блуз|майк|футболк|топ\\b', 't'],
+    ['vest', 'waistcoat|vest\\b|жилет', 't'], ['shirt', 'shirt|blouse|t-?shirt|tee\\b|tank|camisole|top\\b|сорочк|рубашк|блуз|майк|футболк|топ\\b', 't'],
     ['sweater', 'sweater|jumper|cardigan|pullover|hoodie|sweatshirt|knit|светр|свитер|кардиган|худі|кофт|толстовк', 't'],
     ['coat', 'coat|jacket|blazer|пальт|куртк|піджак|жакет|плащ|пиджак', 't'],
     ['bra', 'bra\\b|bikini top|ліф|бюстгальтер|лифчик', 't'],
@@ -139,7 +140,17 @@ const Pictures = (function () {
   }
   // her in other clothes, from her reference picture: the same woman. `wear` is free text (her usual clothes, or what the chat set)
   // footwear appears only when it is listed: what the words do not name is not drawn (a «shoes that suit» line made the model add heels)
-  const footListed = t => classes(t).some(c => c[0] === 'shoes' || c[0] === 'socks');
+  const footListed = t => classes(t).some(c => c[0] === 'shoes' || c[0] === 'socks' || c[0] === 'tights');
+  // 0.24.1: what she took off has to be said too: her reference picture shows shorts, and the model kept them although the words no longer named them.
+  // Only when every piece is understood: a word the code does not know may be the trousers. The hem of the top covers her hips.
+  const DETAIL = /sleeve|collar|button|strap|neckline|cuff|lapel|chain|buckle|\bhem\b|pocket|рукав|комір|ґудзик|гудзик|ремін|виріз|ланцюж/iu;
+  function noBottomLine(what) {
+    if (nudity(what)) return '';
+    const ps = parsePieces(what), cs = ps.map(p => classes(p)), flat = cs.flat(); if (ps.some((p, i) => !cs[i].length && !DETAIL.test(p))) return '';
+    if (!flat.some(c => c[2] === 't') || flat.some(c => c[2].includes('b') && c[0] !== 'tights')) return '';
+    const legs = ps.find(p => classes(p).some(c => c[0] === 'tights'));
+    return ` She took her shorts, skirt and trousers off: there are none in this picture, even if the reference shows them, and no waistband. Her top hangs loose and untucked, its long hem falls over her hips to the upper thighs; below the hem ${legs ? 'there is only: ' + legs : 'her legs are bare'}.`;
+  }
   function outfitDraft(c, wear, o) {
     o = o || {};
     const what = dressText(wear || (c && c.appearance)).replace(/\.$/, '').slice(0, 500);
@@ -150,7 +161,7 @@ const Pictures = (function () {
     const age = Math.max(18, Math.floor(Number(c && c.age) || 18));
     const micro = ex && /(micro|мікро|микро|string|tiny|crochet)[^,.;]{0,30}(bikini|бікіні|бикини)|(bikini|бікіні|бикини)[^,.;]{0,30}(micro|мікро|микро|string)/iu.test(what);
     const sheerParts = ex && !nud ? parsePieces(what).filter(x => SHEER.test(x)) : [], sheer = sheerParts.length > 0;   // sheer cloth is explicit-only; then the picture must really show it
-    return { ok: true, nude: ex && (!!nud || sheer), prompt: `The same adult woman (${age} years old) as in the reference image: keep exactly her face, hair, skin, body and proportions. ${nud === 'naked' ? 'Now she is completely naked, no clothes at all: bare breasts with natural nipples, natural anatomically correct female genitals (vagina). She is barefoot: bare feet, no shoes, no socks, no boots, even if the reference shows shoes.' : 'Now she wears: ' + what + (nud ? ' (' + nud + ')' : '') + '.' + (/barefoot|босоніж|босиком|без взутт/iu.test(what) || !footListed(what) ? ' She is barefoot: bare feet, no shoes, no socks, even if the reference shows shoes.' : ' Her footwear is exactly the listed one, nothing else.')}${micro ? ' A MICRO bikini: extremely small, tiny triangle cups that barely cover, thin string ties, a minimal thong-style bottom, minimal coverage with large areas of bare skin, not an ordinary bikini.' : ''}${sheer ? ' Sheer pieces, EACH of them clearly see-through and NOT opaque, her skin and the outline of her body visible through the whole piece (sleeves included): ' + sheerParts.join('; ') + '.' : ''}${traitLine(c)} Nothing else: no extra jewellery, chains, trims or ornaments beyond what is listed. ` +
+    return { ok: true, nude: ex && (!!nud || sheer), prompt: `The same adult woman (${age} years old) as in the reference image: keep exactly her face, hair, skin, body and proportions. ${nud === 'naked' ? 'Now she is completely naked, no clothes at all: bare breasts with natural nipples, natural anatomically correct female genitals (vagina). She is barefoot: bare feet, no shoes, no socks, no boots, even if the reference shows shoes.' : 'Now she wears: ' + what + (nud ? ' (' + nud + ')' : '') + '.' + (/barefoot|босоніж|босиком|без взутт/iu.test(what) || !footListed(what) ? ' She is barefoot: bare feet, no shoes, no socks, even if the reference shows shoes.' : ' Her footwear is exactly the listed one, nothing else.')}${noBottomLine(what)}${micro ? ' A MICRO bikini: extremely small, tiny triangle cups that barely cover, thin string ties, a minimal thong-style bottom, minimal coverage with large areas of bare skin, not an ordinary bikini.' : ''}${sheer ? ' Sheer pieces, EACH of them clearly see-through and NOT opaque, her skin and the outline of her body visible through the whole piece (sleeves included): ' + sheerParts.join('; ') + '.' : ''}${traitLine(c)} Nothing else: no extra jewellery, chains, trims or ornaments beyond what is listed. ` +
       `The reference shows only who she is; her pose is new: ${poseOf(what)}. The same straight-on camera angle, calm slight smile, looking at the camera. ` +
       'Head to feet in frame, sharp detailed face with clear natural eyes, realistic ' + skin(age) + ', soft even light, plain dark navy background.' };
   }
@@ -563,7 +574,7 @@ const Pictures = (function () {
     const pose = o.pose || `${o.pair ? 'A loose, easy, open pose, her weight on one leg' : stance(0).replace(/^s/, 'S')}, a warm slight smile, ${o.pair ? 'the two of them close together, looking at the camera' : 'looking at the camera'}.`;
     const setting = o.setting || `a cosy place, ${dayLight(Number.isFinite(o.hour) ? o.hour : 19)}`;
     const bare = ex && (!!nud || !!o.nude);
-    return { ok: true, nude: bare, male: bare && !!o.pair, solo: !o.pair, prompt: `The same adult woman as in the reference image (${age} years old): keep exactly her face, hair, skin, body and proportions.${o.close ? '' : traitLine(c)} ${nud === 'naked' || (ex && o.nude) ? (o.noGenital ? 'She is naked: bare breasts with natural nipples; her legs, hands and arms are placed exactly as described, her pose is not more open or more exposed than described.' : 'She is naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina).') : 'She wears: ' + what + (nud ? ' (' + nud + ')' : '') + '.' + (footListed(what) ? '' : ' No footwear is listed, so her feet are bare.')}${capt} ` +
+    return { ok: true, nude: bare, male: bare && !!o.pair, solo: !o.pair, prompt: `The same adult woman as in the reference image (${age} years old): keep exactly her face, hair, skin, body and proportions.${o.close ? '' : traitLine(c)} ${nud === 'naked' || (ex && o.nude) ? (o.noGenital ? 'She is naked: bare breasts with natural nipples; her legs, hands and arms are placed exactly as described, her pose is not more open or more exposed than described.' : 'She is naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina).') : 'She wears: ' + what + (nud ? ' (' + nud + ')' : '') + '.' + (footListed(what) ? '' : ' No footwear is listed, so her feet are bare.')}${o.close || o.nude ? '' : noBottomLine(what)}${capt} ` +
       (o.close ? '' : 'The reference shows only who she is; her pose is new. ') + `Pose: ${pose}${o.pose && !o.close && !/Seen from|angle shot|view|Shot over|mirror photo|full-body|waist-up/.test(pose) ? camera(pose) : ''}${o.pose && o.pair ? ' Reproduce exactly this arrangement of the two bodies.' : ''} ${o.close ? 'An extreme close-up' : PHOTO_SIZES[o.aspect] || PHOTO_SIZES['2:3']}. Setting: ${setting}. ` + (o.pair ? '' : 'Only she is in the photo, alone; no other person anywhere in the frame. ') +
       (o.close ? 'Candid realistic ' + skin(age) + ', sharp detail, no text, no watermark.' : 'Candid realistic photo, sharp detailed face with clear natural eyes, ' + skin(age) + ', no text, no watermark.') };
   }

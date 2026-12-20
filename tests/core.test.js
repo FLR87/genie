@@ -1410,3 +1410,12 @@ test('A3: a secret told to one alone is absent from every prompt of the other; t
   assert(!/stays between you two/.test(await say(vira, mv, false)));
   const old = M.recall(R.view(msgs, room, 'a', cards, 'Max'), 'репліка 2', { k: 1, maxChars: 900 })[0].text; assert(/(?:^|\n)Vira: /.test(old) && !/Him: Vira/.test(old));
 });
+// ---- 0.24.1: shorts taken off with ✕ are not drawn back from the reference ----
+test('0.24.1: without a bottom piece the prompt says so; with one, or with an unknown word, it does not', () => {
+  const m = require('../src/character-mia.js').miaCharacter(), says = w => /She took her shorts, skirt and trousers off/.test(P.outfitDraft(m, w).prompt);
+  const ps = P.parsePieces(m.appearance), i = ps.findIndex(x => /shorts/.test(x)); assert(i >= 0 && !says(m.appearance)); ps.splice(i, 1);
+  const w = P.piecesText(ps), d = P.outfitDraft(m, w), ph = P.photoDraft(m, { wear: w }); assert(!/bottomless/.test(w) && d.ok && !d.nude && says(w) && /only: thin black tights/.test(d.prompt)); assert(ph.ok && !ph.nude && /there are none in this picture/.test(ph.prompt));
+  for (const x of ['a white shirt, a black skirt', 'a silk top, harem bottoms', 'a red bikini', 'a black dress, tights', 'a knit sweater, blue jeans', m.outfits[0][1]]) assert(!says(x), x);
+  assert(/not worn|legs are bare/.test(P.outfitDraft(m, 'a long shirt with rolled-up sleeves and an open collar, white socks').prompt));
+  assert.deepStrictEqual(P.applyTags(['white shirt', 'black tights', 'red shoes'], { off: ['tights'] }), ['white shirt', 'red shoes']);
+});
