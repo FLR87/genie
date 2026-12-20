@@ -53,6 +53,8 @@
   const saveSettings = () => ls.setItem('genie.settings', JSON.stringify(st));
   if (cards.map(migrateJin).some(Boolean)) saveCards();   // 0.12.0: the new default sentences, only where the old default text is untouched
   if (cards.filter(migrateMiaText).length) saveCards();   // 0.23.8: her quiet side, the same rule
+  // 0.25.8: Jin's starter outfits, once, added to the wardrobe she already has (by name, nothing of his is touched)
+  if (!ls.getItem('genie.jinOutfits') && BUILTIN.jin) { try { const k = 'genie.wardrobe.jin', w = JSON.parse(ls.getItem(k) || 'null') || { items: [], outfits: [] }; w.outfits = w.outfits || []; for (const [name, desc] of (BUILTIN.jin().outfits || [])) if (!w.outfits.some(o => o.name === name)) w.outfits.push({ id: 'start' + w.outfits.length + Math.random().toString(36).slice(2, 5), name, desc }); ls.setItem(k, JSON.stringify(w)); ls.setItem('genie.jinOutfits', '1'); } catch (e) { /* the wardrobe stays as it is */ } }
   const ms = () => st.memory;
   const saveMem = () => ls.setItem('genie.mem.' + cid(), JSON.stringify(mem));
   const loadMem = () => { mem = Object.assign(Memory.newMemory(), jget('genie.mem.' + cid(), {})); };

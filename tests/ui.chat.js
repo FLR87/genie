@@ -185,19 +185,19 @@ const assert = require('assert');
   await p.route('https://openrouter.ai/api/v1/images', r => { n++; r.fulfill({ json: { data: [{ b64_json: PX }], usage: { cost: 0.02 } } }); });
   await p.goto('file://' + require('path').join(__dirname, '../dist/genie.html')); await p.waitForSelector('#bubble');
   await p.evaluate(() => { GenieUI.st.picProvider = 'openrouter'; localStorage.setItem('genie.apikey', 'sk-test'); });
-  await p.click('#bwar'); assert.strictEqual(await p.locator('[data-o]').count(), 1);   // Usual only: Naked needs 18+ and a local provider
+  await p.click('#bwar'); assert.strictEqual(await p.locator('[data-o]').count(), 6);   // Usual and Jin's five starter outfits (0.25.8); Naked needs 18+ and a local provider
   await p.click('#w-new-o'); await p.fill('#o-desc', 'a navy wrap dress and white sneakers'); await p.fill('#o-name', 'Navy'); await p.click('[data-oa="save"]');
   await p.click('[data-oa="draw"]'); await p.waitForFunction(() => document.querySelector('#sheetbox img'), null, { timeout: 8000 }); assert.strictEqual(n, 1);
   await p.click('[data-oa="wear"]'); assert.strictEqual(await p.evaluate(() => localStorage.getItem('genie.wear.jin')), 'a navy wrap dress and white sneakers');
-  await p.click('#x'); assert.strictEqual(await p.locator('[data-o]').count(), 2);
+  await p.click('#x'); assert.strictEqual(await p.locator('[data-o]').count(), 7);
   // items and a mix
   await p.click('[data-tab="items"]'); await p.click('#w-new-i'); await p.fill('#i-name', 'Red scarf'); await p.selectOption('#i-cat', 'accessory'); await p.fill('#i-desc', 'a long red wool scarf'); await p.click('[data-ia="save"]'); await p.click('#x');
   await p.check('[data-pick]'); await p.click('#w-mix'); assert(/long red wool scarf/.test(await p.inputValue('#o-desc')));
   await p.click('[data-oa="fav"]'); await p.click('[data-oa="lock"]'); await p.click('[data-oa="del"]'); assert(/locked/i.test(await p.textContent('#say')));
-  await p.click('[data-oa="lock"]'); await p.click('[data-oa="del"]'); await p.click('[data-oa="del"]'); assert.strictEqual(await p.locator('[data-o]').count(), 2);
+  await p.click('[data-oa="lock"]'); await p.click('[data-oa="del"]'); await p.click('[data-oa="del"]'); assert.strictEqual(await p.locator('[data-o]').count(), 7);
   // a look drawn elsewhere (picture view) becomes a slot by itself, the same look twice does not
   await p.click('#x'); await p.click('#bubble'); await p.fill('#pv-wear', 'a black leather jacket'); await p.click('#pv-draw'); await p.waitForTimeout(1200); assert.strictEqual(n, 2);
-  await p.click('#x'); await p.click('#bwar'); assert.strictEqual(await p.locator('[data-o]').count(), 3);
+  await p.click('#x'); await p.click('#bwar'); assert.strictEqual(await p.locator('[data-o]').count(), 8);
   // she chooses (stub chat): a new slot with her pick, worn and drawn
   await p.click('#x'); await p.click('#bwar'); const before = await p.locator('[data-o]').count(); await p.click('#w-choose');
   await p.waitForFunction(() => /mustard knit sweater/.test(localStorage.getItem('genie.wear.jin') || ''), null, { timeout: 8000 }); await p.waitForFunction(() => document.querySelector('#sheetbox img'), null, { timeout: 8000 });
@@ -220,7 +220,7 @@ const assert = require('assert');
   // 0.16.1: looks of the older pose are redrawn in one go, the old pictures go; a locked slot stays
   await p.evaluate(async () => { GenieUI.closeSheet(); for (const l of GenieUI.pics.all().filter(x => x.kind === 'look')) delete l.pv;
     const c = GenieUI.card(); await GenieUI.pics.add({ id: 'oldusual', card: c.id, kind: 'look', src: GenieUI.pics.all()[0].src, key: Pictures.outfitKey(GenieUI.pics.faceKey(c), c.appearance), wear: c.appearance, t: 1 });
-    const k = 'genie.wardrobe.' + c.id, w = JSON.parse(localStorage.getItem(k)); w.outfits[0].lock = true; localStorage.setItem(k, JSON.stringify(w)); });
+    const k = 'genie.wardrobe.' + c.id, w = JSON.parse(localStorage.getItem(k)); (w.outfits.find(o => o.pic) || w.outfits[0]).lock = true; localStorage.setItem(k, JSON.stringify(w)); });
   await p.click('#bwar'); const todo = +(await p.textContent('#w-redo')).match(/\d+/)[0], n0 = n; assert(todo >= 2); await p.click('#w-redo'); assert(/Tap again/.test(await p.textContent('#w-redo'))); await p.click('#w-redo');
   await p.waitForFunction(() => !document.querySelector('#w-redo') && /new pose/.test(document.querySelector('#say').textContent), null, { timeout: 15000 });
   assert.strictEqual(n - n0, todo); const left = await p.evaluate(() => ({ old: GenieUI.pics.all().filter(Pictures.oldPose).filter(x => x.kind === 'look').length, usual: !!GenieUI.pics.get('oldusual') })); assert.deepStrictEqual(left, { old: 1, usual: false });

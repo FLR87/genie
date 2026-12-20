@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.25.8 — Jin's starter outfits
+- Owner: Jin had no wardrobe presets. Five, in the style of Mia's: Lamp-lit evening (teal velvet wrap dress), Bazaar day, Tea at the window (his shirt), Midnight silk (burgundy slip), Quiet lace (black lace set under an open silk gown: the candid one, drawn only as her outfit, nothing explicit). They are added once to the wardrobe she already has (flag `genie.jinOutfits`, by name, nothing of his touched); a new or reset Jin starts with them.
+
 ## 0.25.7 (note) — rule change in docs/GROUP.md
 - Owner: pictures he picks himself for reading may go to his chosen vision model; drawn explicit results still never go to a cloud model.
 

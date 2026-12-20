@@ -1036,7 +1036,7 @@ test('Marisol: a valid adult card in the limits, bold, with no trace of the geni
   assert(o.includes(C.BOLD_LINE) && /La Candela/.test(o) && !/genie|lamp\b/i.test(o) && !/\{name\}|\{user\}/.test(o));
   const j = C.opening(jin, 'Max'); assert(!/Marisol|Cartagena|salsa/i.test(j) && !j.includes(C.BOLD_LINE) && /genie/.test(j));
   for (const [, d] of m.outfits) assert(P.outfitDraft(m, d).ok, d);
-  assert.strictEqual(starterWardrobe(m).outfits.length, m.outfits.length); assert.deepStrictEqual(Object.keys(BUILTIN), ['jin', 'marisol', 'ruta', 'mia']); assert.deepStrictEqual(starterWardrobe(jin).outfits, []);
+  assert.strictEqual(starterWardrobe(m).outfits.length, m.outfits.length); assert.deepStrictEqual(Object.keys(BUILTIN), ['jin', 'marisol', 'ruta', 'mia']); assert.strictEqual(starterWardrobe(jin).outfits.length, 5);   // 0.25.8
   const bad = Object.assign(marisolCharacter(), { greeting: { uk: 'a naked child' } }); assert(C.validateCharacter(bad).length);
 });
 test('Ruta: a valid adult card in the limits; knows what she is; says no; nothing personal of the owner in a public file', () => {
@@ -1480,4 +1480,9 @@ test('0.25.7: pose from a picture: the reader gets the cast, the answer must pla
   assert.strictEqual(G3.parsePose(good.replace('"minor":false', '"minor":true'), ['A', 'M']), null);
   assert.strictEqual(G3.parsePose('{"scene":""}', ['A']), null); assert.strictEqual(G3.parsePose('no json', ['A']), null);
   assert.strictEqual(G3.parsePose(good.replace('kneels', 'rapes'), ['A', 'M']), null);
+});
+test('0.25.8: Jin has starter outfits, every one passes the clothes rules, and the starter wardrobe carries them', () => {
+  const c = require('../src/character-jin.js').jinCharacter(); assert(c.outfits.length >= 5);
+  for (const [n, d] of c.outfits) { assert(n && d && C.checkText(d).ok, n); assert(P.outfitDraft(c, d, { explicit: false }).ok && P.outfitDraft(c, d, { explicit: true }).ok, n); }
+  assert.strictEqual(require('../src/characters.js').starterWardrobe(c).outfits.length, c.outfits.length);
 });

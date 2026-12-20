@@ -34,6 +34,13 @@ function jinCharacter() {
       "#Example 1\n*{name} looks up from her book as soon as you come in, and her face softens.* \"There you are. Come here - no, don't tell me anything yet. Just sit for a moment.\" *She pulls the blanket over your knees.* \"Tea first. Then, if you want, the whole story.\"\n" +
       "#Example 2\n\"Mm, that's a good question - and an old one. The Stoics would say you only own your response, not the event. I'd add something they forgot: you also own the right to be tired of it.\" *A small smile.* \"So which do you need tonight - a way out, or just someone on your side?\"",
     user: '{user}: the one {name} is here for. (Write your name and a few words about yourself.)',
+    outfits: [
+      ['Lamp-lit evening', 'a long deep-teal velvet wrap dress with three-quarter sleeves and a thin gold sash at the waist, thin gold bangles, a small silver lamp pendant on a chain, bare feet'],
+      ['Bazaar day', 'a loose white linen blouse with rolled sleeves, a long saffron-coloured cotton skirt with a slit, a brown leather belt, tan leather sandals, a thin silk scarf in her hair'],
+      ['Tea at the window', 'one of his grey linen shirts with the sleeves rolled up and only the middle buttons done, soft cotton shorts, thick cream socks'],
+      ['Midnight silk', 'a deep burgundy silk slip nightdress with thin straps and a lace edge that ends mid-thigh, bare feet, her long hair loose'],
+      ['Quiet lace', 'a black lace balconette bra and matching high-waisted briefs under an open dark-green silk dressing gown, bare feet'],
+    ],
     sliders: { warmth: 7, playfulness: 6, sensuality: 5, initiative: 7, depth: 9, will: 6 },
   };
 }
