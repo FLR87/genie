@@ -87,6 +87,8 @@
     if (!st.meId) { st.meId = cur.id; U.saveSettings(); } step('Dressing you first…'); const r = await PS().draw(d.prompt, [cur.src]); if (job.cancelled) return '';
     const src = await U.shrink(r.src, 1248, 0.92); await PS().add({ id: PS().uid(), card: 'me', kind: 'me', base, src, thumb: await U.shrink(src, 300, 0.8), wear: d.wear, t: Date.now() }); return src;
   }
+  // an intimate picture: the references are only faces (head and shoulders), or the model copies their pose and clothes
+  const portrait = src => new Promise(ok => { const im = new Image(); im.onload = () => { try { const w = im.width, h = im.height, sz = Math.round(Math.min(w * 0.55, h * 0.27)), cv = document.createElement('canvas'); cv.width = cv.height = 512; cv.getContext('2d').drawImage(im, Math.round((w - sz) / 2), Math.round(h * 0.01), sz, sz, 0, 0, 512, 512); ok(cv.toDataURL('image/jpeg', 0.9)); } catch (e) { ok(src); } }; im.onerror = () => ok(src); im.src = src; });
   // called from inside the picture queue: the scene (one call for «as in the chat»), then a dressed reference of everybody → { refs } and fills p.prompt, p.caption, p.aspect
   U.groupReady = async (p, job, step) => {
     const g = p.group, st = U.st, keys = GroupPics.WHO[g.who];
@@ -94,16 +96,16 @@
       step('Reading the scene…'); const names = keys.map(k => (k === 'M' ? 'he (the man)' : cardBy(g.cast[k]).name)), q = await U.llm().complete(GroupPics.sceneAsk(names, U.photoLines(), Core.REPLY_LANG[st.replyLang] || '', Pictures.explicitOk(st)), { maxTokens: 420, temperature: 0.6 });
       Core.addSpend(ls, q.cost, 'picture'); const r = GroupPics.parseScene(q.text, Pictures.explicitOk(st)); if (!r) throw new Error('The scene could not be read from the chat. Pick a pose instead.'); g.scene = r.scene; g.place = r.place; p.caption = r.caption;
     }
-    const d = build(g); if (!d.ok) throw new Error(d.why); p.prompt = d.prompt; p.aspect = d.aspect; p.nude = d.nude; p.male = d.male; p.solo = d.solo; const bare = x => d.nude && (Pictures.nudity(x) || /\bnothing\b/i.test(x)); if (!p.caption) p.caption = d.title.replace(/^\S+\s/, '') || g.scene.slice(0, 120);
+    const d = build(g); if (!d.ok) throw new Error(d.why); p.prompt = d.prompt; p.aspect = d.aspect; p.nude = d.nude; p.male = d.male; p.solo = d.solo;  if (!p.caption) p.caption = d.title.replace(/^\S+\s/, '') || g.scene.slice(0, 120);
     const refs = [];
     for (const k of keys) {
-      if (job.cancelled) return null; if (k === 'M') { const x = me(); if (!x) throw new Error('Draw yourself first: 📷 → Together → Draw me.'); refs.push(bare((g.wear || {}).M || '') ? x.src : await meIn(x, (g.wear || {}).M, job, step)); if (job.cancelled) return null; continue; }
-      const c = cardBy(g.cast[k]), w = (g.wear || {})[k] || wearOf(c), key = Pictures.outfitKey(PS().faceKey(c), w), had = bare(w) ? { src: PS().refOf(c) } : Pictures.newestLook(PS().all(c), key); if (had) { refs.push(had.src); continue; }
+      if (job.cancelled) return null; if (k === 'M') { const x = me(); if (!x) throw new Error('Draw yourself first: 📷 → Together → Draw me.'); refs.push(d.nude ? x.src : await meIn(x, (g.wear || {}).M, job, step)); if (job.cancelled) return null; continue; }
+      const c = cardBy(g.cast[k]), w = (g.wear || {})[k] || wearOf(c), key = Pictures.outfitKey(PS().faceKey(c), w), had = d.nude ? { src: PS().refOf(c) } : Pictures.newestLook(PS().all(c), key); if (had) { refs.push(had.src); continue; }
       step(`Dressing ${c.name} first…`); const o = Pictures.outfitDraft(c, w, {}); if (!o.ok) throw new Error(o.why);
       const r = await PS().draw(o.prompt, [PS().refOf(c)]); if (job.cancelled) return null;
       const look = { id: PS().uid(), card: c.id, kind: 'look', pv: Pictures.POSE_V, src: r.src, key, wear: w, t: Date.now() }; await PS().add(look); if (U.onLook) U.onLook(look); refs.push(r.src);
     }
-    return { refs };
+    return { refs: d.nude ? await Promise.all(refs.map(portrait)) : refs };
   };
   U.groupAgain = p => { const A = cardBy(p.group.cast.A) || U.card(), m = U.placeholder(A, { kind: 'photo', aspect: p.aspect, pair: p.pair, ex: false, group: Object.assign({}, p.group), caption: p.caption, step: 'Drawing it again…' }); U.renderAll(); return U.runPending(m); };
   U.groupEdit = p => { who = p.group.who; mode = 'own'; const pr = p.group.preset && GroupPics.get(p.group.preset), A = cardBy(p.group.cast.A), B = cardBy(p.group.cast.B); scene = p.group.scene || (pr ? pr.text.replace(/\{A\}/g, A ? A.name : 'she').replace(/\{B\}/g, B ? B.name : 'she').replace(/\{M\}/g, 'he') : ''); place = p.group.place || ''; const w = p.group.wear || {}; once = { me: w.M || '', [p.group.cast.A]: w.A || '', [p.group.cast.B]: w.B || '' }; U.photoSheet('group'); };

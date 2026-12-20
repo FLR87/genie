@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.25.4 — intimate group pictures: portraits as references
+- Owner's test: Qwen copied the standing pose and clothes of the three full-length references (only he came out bare). For an intimate picture the references are now head-and-shoulders portraits cut from the references (no dressing step), and the prompt says bodies, poses and clothes are not in them. Next if still bad: face redraw in a second pass; a Klein LoRA (owner looks for one).
+
 ## 0.25.3 — intimate group picture names who is naked
 - Owner's first try («all 3 having sex», everybody «naked») came out as a dressed standing trio in the clothes of the reference pictures. The prompt now says per person that she/he is completely naked, nothing from the reference is worn, with the anatomy named; an intimate scene undresses everyone who has no clothes typed for this photo.
 

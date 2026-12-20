@@ -1462,3 +1462,7 @@ test('0.25.2: an intimate group picture names who is naked, so the reference clo
   assert(/Marisol is completely naked[^.]*nothing from the reference picture is worn/.test(d) && /Ruta is completely naked/.test(d) && /He is completely naked[^.]*penis/.test(d) && !/wearing/.test(d), d);
   const own = G3.groupDraft(cast3({ explicit: true, who: 'trio', scene: 'Having sex.', A: { c: mar3, wear: 'a red dress', set: true } })).prompt.words; assert(!/Marisol is completely naked/.test(own) && /Ruta is completely naked/.test(own));
 });
+test('0.25.4: an intimate group prompt says the references are portraits only', () => {
+  const d = G3.groupDraft(cast3({ explicit: true, who: 'duo', scene: 'They make love on a bed.' })).prompt.words; assert(/portrait: take only that person's face/.test(d) && !/their clothes\./.test(d));
+  assert(/clothes exactly as in their own reference/.test(G3.groupDraft(cast3({ explicit: true, preset: 'd-hug' })).prompt.words));
+});
