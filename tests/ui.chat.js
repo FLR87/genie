@@ -335,7 +335,7 @@ const assert = require('assert');
     localStorage.setItem('genie.chat.jin', JSON.stringify([M('a1', 'user', 'old', '2026-12-14T10:00:00Z'), M('a2', 'assistant', 'old answer', '2026-12-14T10:01:00Z'), M('b1', 'user', 'fiery', '2026-12-16T15:00:00Z'), M('b2', 'assistant', 'Ay!', '2026-12-16T15:01:00Z'), M('b3', 'assistant', 'photo', '2026-12-16T15:02:00Z', { pic: 'zz' })])); localStorage.setItem('genie.settings', JSON.stringify({ writesFirst: false })); });
   await p.reload(); await p.waitForSelector('#bubble'); await p.waitForTimeout(500);
   const jinCard = await p.evaluate(() => GenieUI.cards().find(c => c.id === 'jin')); assert(/genie/.test(jinCard.backstory) && !jinCard.fireUndo && jinCard.sliders.boldness === undefined); assert.deepStrictEqual(await ids(), ['jin', 'marisol', 'ruta', 'mia', 'kira', 'lara']);
-  await p.click('#hname'); assert.strictEqual(await p.locator('.slot').count(), 7); assert.strictEqual(await p.locator('.slot img').count(), 4); assert(/2 messages/.test(await p.textContent('.slotmove')));
+  await p.click('#hname'); assert.strictEqual(await p.locator('.slot').count(), 7); assert.strictEqual(await p.locator('.slot img').count(), 6); assert(/2 messages/.test(await p.textContent('.slotmove')));
   await p.screenshot({ path: '/tmp/genie-slots.png' });
   await p.click('#cd-move'); await p.waitForFunction(() => GenieUI.card().id === 'marisol' && /moved/.test(document.querySelector('#say').textContent));
   assert.deepStrictEqual(await p.evaluate(() => GenieUI.msgs.map(m => m.id)), ['b1', 'b2']); assert.strictEqual(await p.locator('.slotmove').count(), 0);

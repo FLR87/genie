@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.26.2 — default faces of Kira and Lara
+- Drawn on the owner's ComfyUI (FLUX 3 Klein, the app's own `faceDraft`, same seed for both so they look like sisters): `assets/kira-ref.jpg`, `kira-face.jpg`, `lara-ref.jpg`, `lara-face.jpg`; `build.js` inlines them like the others.
+
 ## 0.26.1 — Zara is Lara
 - Owner renamed the second twin. Id `zara` → `lara`, card text and files updated; a saved Zara is migrated once in `ui.js` (`migrateZara`: card, id, her `genie.*.zara` keys, active).
 
