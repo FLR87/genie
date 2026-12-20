@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.26.1 — Zara is Lara
+- Owner renamed the second twin. Id `zara` → `lara`, card text and files updated; a saved Zara is migrated once in `ui.js` (`migrateZara`: card, id, her `genie.*.zara` keys, active).
+
 ## 0.26.0 — twins: Kira and Zara
 - Owner asked for two built-in characters: identical-looking twins, stunning, flirty on the edge, easy to be with but not yes-women, proactive without errands (no «sit down / tell me / play cards»), no lore props that cheap models grab. `src/character-twins.js`: Kira (slow, low voice, aims every word) and Zara (quick, bright, says it first); same face, told apart by hair (long straight vs shoulder waves) and the beauty mark (left / right eye); 5 outfits each (day, evening, morning, silk, lace). Boldness 6 (under the 7 that swaps the rule line), sensuality 8.
 - They move in once like the others (flags `genie.kira`, `genie.zara`). No avatar files yet: `build.js` skips missing ones, slots show the first letter, `ui.js` «Bring back» no longer needs `AVATARS[id]`; the owner draws their faces in the app.

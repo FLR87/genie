@@ -1036,7 +1036,7 @@ test('Marisol: a valid adult card in the limits, bold, with no trace of the geni
   assert(o.includes(C.BOLD_LINE) && /La Candela/.test(o) && !/genie|lamp\b/i.test(o) && !/\{name\}|\{user\}/.test(o));
   const j = C.opening(jin, 'Max'); assert(!/Marisol|Cartagena|salsa/i.test(j) && !j.includes(C.BOLD_LINE) && /genie/.test(j));
   for (const [, d] of m.outfits) assert(P.outfitDraft(m, d).ok, d);
-  assert.strictEqual(starterWardrobe(m).outfits.length, m.outfits.length); assert.deepStrictEqual(Object.keys(BUILTIN), ['jin', 'marisol', 'ruta', 'mia', 'kira', 'zara']); assert.strictEqual(starterWardrobe(jin).outfits.length, 5);   // 0.25.8
+  assert.strictEqual(starterWardrobe(m).outfits.length, m.outfits.length); assert.deepStrictEqual(Object.keys(BUILTIN), ['jin', 'marisol', 'ruta', 'mia', 'kira', 'lara']); assert.strictEqual(starterWardrobe(jin).outfits.length, 5);   // 0.25.8
   const bad = Object.assign(marisolCharacter(), { greeting: { uk: 'a naked child' } }); assert(C.validateCharacter(bad).length);
 });
 test('Ruta: a valid adult card in the limits; knows what she is; says no; nothing personal of the owner in a public file', () => {
@@ -1501,13 +1501,17 @@ test('0.25.10: taking a layer off keeps what was under it; a dangling «under» 
   assert(!/thongs under/.test(d) && /Nothing else is worn: no robe/.test(d)); assert(/Nothing else is worn/.test(P.photoDraft(c, { aspect: '2:3', wear: 'a grey t-shirt, jeans' }).prompt));
 });
 
-test('0.26.0: Kira and Zara, twins: valid adults, no props, each outfit is plain and 18+ ok', () => {
-  const { kiraCharacter, zaraCharacter } = require('../src/character-twins.js'), P = require('../src/pictures.js');
-  for (const [mk, id] of [[kiraCharacter, 'kira'], [zaraCharacter, 'zara']]) {
+test('0.26.0: Kira and Lara, twins: valid adults, no props, each outfit is plain and 18+ ok', () => {
+  const { kiraCharacter, laraCharacter } = require('../src/character-twins.js'), P = require('../src/pictures.js');
+  for (const [mk, id] of [[kiraCharacter, 'kira'], [laraCharacter, 'lara']]) {
     const c = mk(); assert.deepStrictEqual(C.validateCharacter(c), []); assert(c.id === id && c.age >= 18 && c.outfits.length === 5 && !C.isBold(c));
     const o = C.opening(c, 'Max'); assert(!/\{name\}|\{user\}/.test(o) && /twin sister/.test(o) && !/\b(stool|chair|cards?|tea)\b/i.test(c.backstory + c.example));
     for (const [n, d] of c.outfits) assert(C.checkText(d).ok && P.outfitDraft(c, d).ok, n);
     assert(/Never ask him to sit/.test(c.directive));
   }
-  assert(kiraCharacter().looks !== zaraCharacter().looks && /left eye/.test(kiraCharacter().looks) && /right eye/.test(zaraCharacter().looks));
+  assert(kiraCharacter().looks !== laraCharacter().looks && /left eye/.test(kiraCharacter().looks) && /right eye/.test(laraCharacter().looks));
+});
+test('0.26.1: a saved Zara becomes Lara', () => {
+  const { laraCharacter, migrateZara } = require('../src/character-twins.js'), c = Object.assign(laraCharacter(), { id: 'zara', name: 'Zara', backstory: 'Zara laughs' });
+  assert(migrateZara(c) && c.id === 'lara' && c.name === 'Lara' && c.backstory === 'Lara laughs' && !migrateZara(c));
 });

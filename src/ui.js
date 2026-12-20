@@ -12,6 +12,8 @@
   if (!Array.isArray(cards) || !cards.length) cards = [jinCharacter()];
   // 0.17.0, once: the fiery text leaves the card that wore it
   if (!ls.getItem('genie.marisol')) { const worn = cards.filter(undoFire); if (worn.length) ls.setItem('genie.firemove', worn[0].id); }
+  // 0.26.1: Zara became Lara; a saved Zara moves over with her chat, memory and wardrobe
+  if (cards.some(c => c.id === 'zara')) { cards.forEach(migrateZara); for (const k of Object.keys(ls).filter(k => /^genie\..*\.zara$/.test(k))) { ls.setItem(k.replace(/zara$/, 'lara'), ls.getItem(k)); ls.removeItem(k); } if (ls.getItem('genie.active') === 'zara') ls.setItem('genie.active', 'lara'); ls.setItem('genie.lara', '1'); ls.removeItem('genie.zara'); ls.setItem('genie.cards', JSON.stringify(cards)); }
   // each new built-in character moves in once, with her starter wardrobe; deleted, she stays away until he brings her back
   for (const id of Object.keys(BUILTIN)) {
     if (id === 'jin' || ls.getItem('genie.' + id)) continue; ls.setItem('genie.' + id, '1');

@@ -327,14 +327,14 @@ const assert = require('assert');
   const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 400, height: 800 } })).newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message)); const url = 'file://' + require('path').join(__dirname, '../dist/genie.html');
   await p.goto(url); await p.waitForSelector('#bubble');
-  const ids = () => p.evaluate(() => JSON.parse(localStorage.getItem('genie.cards')).map(c => c.id)); assert.deepStrictEqual(await ids(), ['jin', 'marisol', 'ruta', 'mia', 'kira', 'zara']);
+  const ids = () => p.evaluate(() => JSON.parse(localStorage.getItem('genie.cards')).map(c => c.id)); assert.deepStrictEqual(await ids(), ['jin', 'marisol', 'ruta', 'mia', 'kira', 'lara']);
   assert.strictEqual(await p.evaluate(() => localStorage.getItem('genie.firemove')), null);
   // a device as 0.16 left it: one card, fiery, an old talk and a new one
   await p.evaluate(() => { const j = jinCharacter(), undo = { backstory: j.backstory, directive: j.directive, example: j.example, sliders: j.sliders }; Object.assign(j, { backstory: 'FIRE', directive: 'FIRE', example: 'FIRE', sliders: { boldness: 9 }, fireUndo: undo });
     const M = (id, role, x, t, o) => Object.assign({ id, role, versions: [x], v: 0, t: Date.parse(t) }, o); localStorage.clear(); localStorage.setItem('genie.cards', JSON.stringify([j]));
     localStorage.setItem('genie.chat.jin', JSON.stringify([M('a1', 'user', 'old', '2026-12-14T10:00:00Z'), M('a2', 'assistant', 'old answer', '2026-12-14T10:01:00Z'), M('b1', 'user', 'fiery', '2026-12-16T15:00:00Z'), M('b2', 'assistant', 'Ay!', '2026-12-16T15:01:00Z'), M('b3', 'assistant', 'photo', '2026-12-16T15:02:00Z', { pic: 'zz' })])); localStorage.setItem('genie.settings', JSON.stringify({ writesFirst: false })); });
   await p.reload(); await p.waitForSelector('#bubble'); await p.waitForTimeout(500);
-  const jinCard = await p.evaluate(() => GenieUI.cards().find(c => c.id === 'jin')); assert(/genie/.test(jinCard.backstory) && !jinCard.fireUndo && jinCard.sliders.boldness === undefined); assert.deepStrictEqual(await ids(), ['jin', 'marisol', 'ruta', 'mia', 'kira', 'zara']);
+  const jinCard = await p.evaluate(() => GenieUI.cards().find(c => c.id === 'jin')); assert(/genie/.test(jinCard.backstory) && !jinCard.fireUndo && jinCard.sliders.boldness === undefined); assert.deepStrictEqual(await ids(), ['jin', 'marisol', 'ruta', 'mia', 'kira', 'lara']);
   await p.click('#hname'); assert.strictEqual(await p.locator('.slot').count(), 7); assert.strictEqual(await p.locator('.slot img').count(), 4); assert(/2 messages/.test(await p.textContent('.slotmove')));
   await p.screenshot({ path: '/tmp/genie-slots.png' });
   await p.click('#cd-move'); await p.waitForFunction(() => GenieUI.card().id === 'marisol' && /moved/.test(document.querySelector('#say').textContent));
@@ -342,7 +342,7 @@ const assert = require('assert');
   await p.evaluate(() => GenieUI.switchCard('jin')); await p.waitForTimeout(400); assert.deepStrictEqual(await p.evaluate(() => GenieUI.msgs.map(m => m.id)), ['a1', 'a2', 'b3']);
   await p.reload(); await p.waitForTimeout(700); assert.deepStrictEqual(await p.evaluate(() => GenieUI.msgs.map(m => m.id)), ['a1', 'a2', 'b3']);
   // deleted: she stays away after a reload, her slot brings her back with a fresh greeting and wardrobe
-  await p.click('#hname'); const rm = p.locator('[data-rmc="marisol"]'); await rm.click(); await rm.click(); await p.waitForSelector('[data-back="marisol"]'); await p.reload(); await p.waitForTimeout(500); assert.deepStrictEqual(await ids(), ['jin', 'ruta', 'mia', 'kira', 'zara']);
+  await p.click('#hname'); const rm = p.locator('[data-rmc="marisol"]'); await rm.click(); await rm.click(); await p.waitForSelector('[data-back="marisol"]'); await p.reload(); await p.waitForTimeout(500); assert.deepStrictEqual(await ids(), ['jin', 'ruta', 'mia', 'kira', 'lara']);
   await p.click('#hname'); await p.click('[data-back="marisol"]'); await p.click('[data-sw="marisol"]'); await p.waitForTimeout(600);
   assert(/стілець/.test(await p.textContent('#log'))); assert(/Marisol/.test(await p.textContent('#hname'))); await p.screenshot({ path: '/tmp/genie-marisol.png' });
   await p.click('#bwar'); assert.strictEqual(await p.locator('[data-o]').count(), 5); await p.click('#x');
@@ -350,7 +350,7 @@ const assert = require('assert');
   await p.fill('#c-name', 'X'); await p.click('#c-save'); await p.click('#c-reset'); await p.click('#c-reset'); assert.strictEqual(await p.inputValue('#c-name'), 'Marisol');
   // 0.18.0: a device that already has Marisol gets only Ruta
   await p.evaluate(() => { const c = JSON.parse(localStorage.getItem('genie.cards')).filter(x => !['ruta', 'marisol', 'mia'].includes(x.id)); localStorage.setItem('genie.cards', JSON.stringify(c)); localStorage.setItem('genie.active', 'jin'); localStorage.removeItem('genie.ruta'); localStorage.removeItem('genie.mia'); });
-  await p.reload(); await p.waitForTimeout(500); assert.deepStrictEqual(await ids(), ['jin', 'kira', 'zara', 'ruta', 'mia']);
+  await p.reload(); await p.waitForTimeout(500); assert.deepStrictEqual(await ids(), ['jin', 'kira', 'lara', 'ruta', 'mia']);
   await p.evaluate(() => GenieUI.switchCard('ruta')); await p.waitForTimeout(500); assert(/Я Рута/.test(await p.textContent('#log'))); await p.screenshot({ path: '/tmp/genie-ruta.png' });
   await p.evaluate(() => { const c = GenieUI.card(); c.age = 37; c.looks = 'A handsome, characterful woman. Chin-length wavy auburn hair.'; delete c.lookV; GenieUI.saveCards(); const w = JSON.parse(localStorage.getItem('genie.wardrobe.ruta')); w.outfits[0].pic = 'old'; localStorage.setItem('genie.wardrobe.ruta', JSON.stringify(w)); });
   await p.reload(); await p.waitForTimeout(500); assert.deepStrictEqual(await p.evaluate(() => [GenieUI.card().age, /honey-blonde/.test(GenieUI.card().looks), JSON.parse(localStorage.getItem('genie.wardrobe.ruta')).outfits.map(o => !!o.pic), GenieUI.pics.faceKey(GenieUI.card())]), [30, true, [false, false, false, false], 'builtin2']);
