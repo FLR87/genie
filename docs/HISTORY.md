@@ -1,5 +1,9 @@
 # HISTORY — Genie (newest first)
 
+## 0.26.0 — twins: Kira and Zara
+- Owner asked for two built-in characters: identical-looking twins, stunning, flirty on the edge, easy to be with but not yes-women, proactive without errands (no «sit down / tell me / play cards»), no lore props that cheap models grab. `src/character-twins.js`: Kira (slow, low voice, aims every word) and Zara (quick, bright, says it first); same face, told apart by hair (long straight vs shoulder waves) and the beauty mark (left / right eye); 5 outfits each (day, evening, morning, silk, lace). Boldness 6 (under the 7 that swaps the rule line), sensuality 8.
+- They move in once like the others (flags `genie.kira`, `genie.zara`). No avatar files yet: `build.js` skips missing ones, slots show the first letter, `ui.js` «Bring back» no longer needs `AVATARS[id]`; the owner draws their faces in the app.
+
 ## 0.25.10 — taking a layer off really takes it off
 - Owner: «when you take something off, it does not come off, or mixes with what is worn now». Found: a piece like «burgundy slip thongs under a white silk robe» was one piece, so `[off: robe]` removed the thongs too, and a text cut to «… thongs under» made the picture model draw something over them (an open white robe on his screenshot).
 - `parsePieces` splits at under / over / beneath / on top of (and під / поверх), so a layer comes off alone; `dressText` drops a dangling «under»; outfit and photo prompts say «Nothing else is worn: no robe, jacket, coat, cardigan, shirt or any other garment that is not listed, even if the reference shows one».
