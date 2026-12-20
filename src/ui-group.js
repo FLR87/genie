@@ -3,7 +3,7 @@
   'use strict';
   const U = window.GenieUI, { $, esc, ls } = U, PS = () => U.pics, ME = { id: 'me' }, say = (t, bad) => U.say(t, bad);
   const mine = () => PS().all(ME).filter(p => p.kind === 'me').sort((a, b) => b.t - a.t), me = () => mine().find(p => p.id === U.st.meId) || mine()[0] || null;
-  let mode = 'preset', who = '', preset = '', place = '', scene = '', other = '', draft = null;
+  let mode = 'preset', who = '', preset = '', place = '', scene = '', draft = null, once = {};   // once: clothes for the next picture only, by card id ('me': his)
 
   // ---------- his avatar ----------
   function meSheet(msg) {
@@ -46,9 +46,10 @@
       <label class="f">What they do</label><div class="btns" style="flex-wrap:wrap"><button data-gm="chat" class="${mode === 'chat' ? 'pri' : ''}">💬 As in the chat</button>${list.map(p => `<button data-gp="${p.id}" class="${mode === 'preset' && preset === p.id ? 'pri' : ''}">${p.name}</button>`).join('')}<button data-gm="own" class="${mode === 'own' ? 'pri' : ''}">✏️ My words</button></div>
       ${mode === 'own' ? `<textarea id="gr-scene" rows="3" maxlength="600" placeholder="Who sits where, who holds what, who looks at whom. Use their names; for you say «he»">${esc(scene)}</textarea>` : ''}
       ${mode === 'chat' ? '' : `<label class="f">Where (optional)</label><input id="gr-place" maxlength="160" placeholder="${esc((mode === 'preset' && GroupPics.get(preset).place) || 'a cosy place, warm light')}" value="${esc(place)}">`}
-      <p class="hint">Everyone is drawn in what they wear now, always dressed. A look that was never drawn is drawn first. ${U.st.picProvider === 'comfy' ? 'ComfyUI with FLUX 3 Klein is best for this: about a minute and a half on a 12 GB card.' : U.st.picProvider === 'openrouter' ? 'About $0.02 for each picture.' : ''}</p>`;
+      <label class="f">Clothes, only for this photo (empty: as now)</label>${GroupPics.WHO[who].map(k => { const c = k === 'M' ? ME : pair()[k], now = k === 'M' ? (cur && cur.wear) || GroupPics.ME.wear : wearOf(c); return `<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="width:72px">${k === 'M' ? 'You' : esc(c.name)}</span><input data-once="${esc(c.id)}" maxlength="300" style="flex:1" placeholder="${esc(now.slice(0, 80))}" value="${esc(once[c.id] || '')}"></div>`; }).join('')}
+      <p class="hint">Write the whole outfit, in any language; what they wear in the chat does not change. Always dressed. A look that was never drawn is drawn first. ${U.st.picProvider === 'comfy' ? 'ComfyUI with FLUX 3 Klein is best for this: about a minute and a half on a 12 GB card.' : U.st.picProvider === 'openrouter' ? 'About $0.02 for each picture.' : ''}</p>`;
   };
-  const keep = () => { if ($('gr-place')) place = $('gr-place').value; if ($('gr-scene')) scene = $('gr-scene').value; };
+  const keep = () => { if ($('gr-place')) place = $('gr-place').value; if ($('gr-scene')) scene = $('gr-scene').value; document.querySelectorAll('[data-once]').forEach(i => { once[i.dataset.once] = i.value.trim(); }); };
   // a tap inside the tab; true when it was ours
   U.groupClick = t => {
     const d = t.dataset; keep();
@@ -61,8 +62,9 @@
     if (st.picProvider === 'kobold') return say('KoboldCpp takes one reference picture only. For two or three use ComfyUI.', true);
     const { A, B } = pair(), keys = GroupPics.WHO[who], cast = { A: A.id, B: B && B.id };
     if (keys.includes('M') && !me()) return meSheet('First draw yourself: press «Draw me».');
-    for (const k of keys) if (k !== 'M') { const c = k === 'A' ? A : B, w = GroupPics.dressedOk(c, wearOf(c)); if (w) return say(w, true); if (!PS().refOf(c)) return say(c.name + ': make her face first (Faces and looks).', true); }
-    const g = { who, mode, cast, preset: mode === 'preset' ? preset : '', scene: '', place: '' };
+    const wear = {}; for (const k of keys) { const t = once[k === 'M' ? 'me' : cast[k]]; if (!t) continue; if (!Core.checkText(t).ok) return say('That text is not allowed.', true); const en = await U.english(t); if (Pictures.hasCyr(en)) return say('The clothes could not be translated to English (the key or the limit of the chat model).', true); wear[k] = en; }
+    for (const k of keys) if (k !== 'M') { const c = k === 'A' ? A : B, w = GroupPics.dressedOk(c, wear[k] || wearOf(c)); if (w) return say(w, true); if (!PS().refOf(c)) return say(c.name + ': make her face first (Faces and looks).', true); }
+    const g = { who, mode, cast, wear, preset: mode === 'preset' ? preset : '', scene: '', place: '' };
     if (mode !== 'chat') {
       if (mode === 'own' && !scene.trim()) return say('Say what they do.', true);
       for (const t of [scene, place]) if (t.trim() && !Core.checkText(t).ok) return say('That text is not allowed.', true);
@@ -75,8 +77,15 @@
   const cardBy = id => U.cards().find(c => c.id === id);
   function build(g) {
     const A = cardBy(g.cast.A), B = cardBy(g.cast.B); if (!A || (g.who !== 'duo' && !B)) return { ok: false, why: 'One of them is no longer in the list.' };
-    const cur = me(), st = U.st, M = { userSex: st.userSex, userLooks: st.userLooks, userWear: (cur && cur.wear) || st.userWear };
-    return GroupPics.groupDraft({ preset: g.preset, who: g.who, scene: g.scene, place: g.place, A: { c: A, wear: wearOf(A) }, B: B && { c: B, wear: wearOf(B) }, M });
+    const cur = me(), st = U.st, o = g.wear || {}, M = { userSex: st.userSex, userLooks: st.userLooks, userWear: o.M || (cur && cur.wear) || st.userWear };
+    return GroupPics.groupDraft({ preset: g.preset, who: g.who, scene: g.scene, place: g.place, A: { c: A, wear: o.A || wearOf(A) }, B: B && { c: B, wear: o.B || wearOf(B) }, M });
+  }
+  // him in other clothes for one picture: drawn once from the avatar in use and kept, the avatar itself stays
+  async function meIn(cur, wear, job, step) {
+    if (!wear) return cur.src; const st = U.st, d = GroupPics.meDraft({ userSex: st.userSex, userLooks: st.userLooks, userWear: wear }, true); if (!d.ok) throw new Error(d.why);
+    const base = cur.base || cur.id, had = mine().find(p => p.wear === d.wear && (p.base || p.id) === base); if (had) return had.src;
+    if (!st.meId) { st.meId = cur.id; U.saveSettings(); } step('Dressing you first…'); const r = await PS().draw(d.prompt, [cur.src]); if (job.cancelled) return '';
+    const src = await U.shrink(r.src, 1248, 0.92); await PS().add({ id: PS().uid(), card: 'me', kind: 'me', base, src, thumb: await U.shrink(src, 300, 0.8), wear: d.wear, t: Date.now() }); return src;
   }
   // called from inside the picture queue: the scene (one call for «as in the chat»), then a dressed reference of everybody → { refs } and fills p.prompt, p.caption, p.aspect
   U.groupReady = async (p, job, step) => {
@@ -88,8 +97,8 @@
     const d = build(g); if (!d.ok) throw new Error(d.why); p.prompt = d.prompt; p.aspect = d.aspect; if (!p.caption) p.caption = d.title.replace(/^\S+\s/, '') || g.scene.slice(0, 120);
     const refs = [];
     for (const k of keys) {
-      if (job.cancelled) return null; if (k === 'M') { const x = me(); if (!x) throw new Error('Draw yourself first: 📷 → Together → Draw me.'); refs.push(x.src); continue; }
-      const c = cardBy(g.cast[k]), w = wearOf(c), key = Pictures.outfitKey(PS().faceKey(c), w), had = Pictures.newestLook(PS().all(c), key); if (had) { refs.push(had.src); continue; }
+      if (job.cancelled) return null; if (k === 'M') { const x = me(); if (!x) throw new Error('Draw yourself first: 📷 → Together → Draw me.'); refs.push(await meIn(x, (g.wear || {}).M, job, step)); if (job.cancelled) return null; continue; }
+      const c = cardBy(g.cast[k]), w = (g.wear || {})[k] || wearOf(c), key = Pictures.outfitKey(PS().faceKey(c), w), had = Pictures.newestLook(PS().all(c), key); if (had) { refs.push(had.src); continue; }
       step(`Dressing ${c.name} first…`); const o = Pictures.outfitDraft(c, w, {}); if (!o.ok) throw new Error(o.why);
       const r = await PS().draw(o.prompt, [PS().refOf(c)]); if (job.cancelled) return null;
       const look = { id: PS().uid(), card: c.id, kind: 'look', pv: Pictures.POSE_V, src: r.src, key, wear: w, t: Date.now() }; await PS().add(look); if (U.onLook) U.onLook(look); refs.push(r.src);
@@ -97,6 +106,12 @@
     return { refs };
   };
   U.groupAgain = p => { const A = cardBy(p.group.cast.A) || U.card(), m = U.placeholder(A, { kind: 'photo', aspect: p.aspect, pair: p.pair, ex: false, group: Object.assign({}, p.group), caption: p.caption, step: 'Drawing it again…' }); U.renderAll(); return U.runPending(m); };
-  U.groupEdit = p => { who = p.group.who; mode = 'own'; const pr = p.group.preset && GroupPics.get(p.group.preset), A = cardBy(p.group.cast.A), B = cardBy(p.group.cast.B); scene = p.group.scene || (pr ? pr.text.replace(/\{A\}/g, A ? A.name : 'she').replace(/\{B\}/g, B ? B.name : 'she').replace(/\{M\}/g, 'he') : ''); place = p.group.place || ''; U.photoSheet('group'); };
+  U.groupEdit = p => { who = p.group.who; mode = 'own'; const pr = p.group.preset && GroupPics.get(p.group.preset), A = cardBy(p.group.cast.A), B = cardBy(p.group.cast.B); scene = p.group.scene || (pr ? pr.text.replace(/\{A\}/g, A ? A.name : 'she').replace(/\{B\}/g, B ? B.name : 'she').replace(/\{M\}/g, 'he') : ''); place = p.group.place || ''; const w = p.group.wear || {}; once = { me: w.M || '', [p.group.cast.A]: w.A || '', [p.group.cast.B]: w.B || '' }; U.photoSheet('group'); };
   U.meSheet = () => meSheet();
+  // clothes for one picture of her alone: { wear } in English, '' when empty, or { why }
+  U.onceWear = async (c, t) => {
+    t = String(t || '').trim(); if (!t) return { wear: '' }; if (!Core.checkText(t).ok) return { why: 'That text is not allowed.' };
+    const en = await U.english(t); if (Pictures.hasCyr(en)) return { why: 'The clothes could not be translated to English (the key or the limit of the chat model).' };
+    return GroupPics.dressedOk(c, en) ? { why: 'This field takes an ordinary outfit. Everything else is in the 👗 Wardrobe.' } : { wear: en };
+  };
 })();

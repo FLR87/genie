@@ -16,20 +16,22 @@
   function variant(m, how, extra) {
     const p = PS().get(m.pic); if (!p) return;
     const desc0 = String(p.caption || '');
-    if (how === 'again') return redo(cardOf(p), { kind: p.kind, aspect: p.aspect, pair: p.pair, prompt: p.prompt, caption: p.caption, nude: p.nude, male: p.male, solo: p.solo, step: 'Drawing it again…' });
-    if (how === 'closer') return U.onShow('close-up of ' + desc0.replace(/^(?:close-?up of )/i, ''), false, cardOf(p));
-    if (how === 'angle') return U.onShow(desc0 + ', ' + extra, false, cardOf(p));
+    if (how === 'again') return redo(cardOf(p), { kind: p.kind, aspect: p.aspect, pair: p.pair, once: p.once, prompt: p.prompt, caption: p.caption, nude: p.nude, male: p.male, solo: p.solo, step: 'Drawing it again…' });
+    if (how === 'closer') return U.onShow('close-up of ' + desc0.replace(/^(?:close-?up of )/i, ''), false, cardOf(p), p.once);
+    if (how === 'angle') return U.onShow(desc0 + ', ' + extra, false, cardOf(p), p.once);
     if (how === 'words') return U.onShow(extra, false, cardOf(p));
   }
   function redo(c, o) { const m = placeholder(c, Object.assign({ ex: Pictures.explicitOk(U.st) }, o)); U.renderAll(); return runPending(m); }
   function wordsSheet(m, p) {
     U.sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Say it in your own words</h3>
-      <p class="hint">What should the picture show, and how: the pose, the place, the angle, how close. Any language. It is drawn with her clothes as they are now.</p>
+      <p class="hint">What should the picture show, and how: the pose, the place, the angle, how close. Any language.</p>
       <textarea id="pw-t" style="min-height:90px">${esc(p.caption || '')}</textarea>
+      ${onceField('pw-w', cardOf(p), p.once)}
       <div class="btns"><button class="pri" id="pw-go">Draw</button></div><div class="msgline" id="say"></div>`);
     $('x').onclick = U.closeSheet;
-    $('pw-go').onclick = () => { const t = $('pw-t').value.trim(); if (!t) return; if (!Core.checkText(t).ok) return say('That text is not allowed.', true); U.closeSheet(); U.onShow(t, true, cardOf(p)); };
+    $('pw-go').onclick = async () => { const t = $('pw-t').value.trim(); if (!t) return; if (!Core.checkText(t).ok) return say('That text is not allowed.', true); const w = await U.onceWear(cardOf(p), $('pw-w').value); if (w.why) return say(w.why, true); U.closeSheet(); U.onShow(t, true, cardOf(p), w.wear); };
   }
+  const onceField = (id, c, v) => `<label class="f">Clothes, only for this photo (empty: as now)</label><input id="${id}" maxlength="300" placeholder="${esc((PS().wearNow(c) || c.appearance || '').slice(0, 80))}" value="${esc(v || '')}">`;
   function angleSheet(m) {
     U.sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Another angle</h3><p class="hint">The same scene, seen differently.</p>
       <div class="btns" style="flex-wrap:wrap">${ANGLES.map((a, i) => `<button data-an="${i}">${a[1]}</button>`).join('')}</div>`);
@@ -52,7 +54,7 @@
   U.shrink = shrink; U.llm = llm;
 
   // ---------- 📷 photo of the moment ----------
-  let aspect = '2:3', pair = false, shot = 'moment', frames = 4, about = '', side = '';
+  let aspect = '2:3', pair = false, shot = 'moment', frames = 4, about = '', side = '', onceNow = '';
   const SIDES = [['', 'Any'], ['from the side', 'Side'], ['from behind', 'Behind'], ['from above', 'Above'], ['from below', 'Below']];
   function photoSheet(msg) {
     if (msg === 'group') { shot = 'group'; msg = ''; }
@@ -66,6 +68,7 @@
       ${shot === 'moment' ? `<label class="f">Size</label><div class="btns">${[['1:1', 'Square'], ['2:3', 'Tall'], ['3:2', 'Wide']].map(([v, l]) => `<button data-as="${v}" class="${aspect === v ? 'pri' : ''}">${l}</button>`).join('')}</div>
       <label class="f">Who is in it</label><div class="btns"><button data-pr="0" class="${pair ? '' : 'pri'}">Solo</button><button data-pr="1" class="${pair ? 'pri' : ''}">The two of us</button></div>
       ${pair ? `<p class="hint">Your look comes from Picture settings → Your appearance${st.userLooks ? '' : ' (empty: a plain default)'}.</p>` : ''}` : ''}
+      ${shot === 'moment' || shot === 'close' ? onceField('ph-once', U.card(), onceNow) : ''}
       ${shot === 'group' ? '' : `<p class="hint">Now: <b>${esc(PS().wearNow() || U.card().appearance || '—')}</b>. Change it in the 👗 Wardrobe.${Pictures.explicitOk(st) ? ' 18+ is on: if she is undressed, the picture can be explicit.' : ''}</p>`}
       <p class="hint">${cost}${shot === 'group' ? '' : pair || st.provider === 'openrouter' ? '; the idea for the pose is one short chat call' : ''}.</p>
       <div class="msgline" id="say">${esc(msg || '')}</div>
@@ -73,7 +76,7 @@
       <h3>Gallery (${gal.length})</h3><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">${gal.map(p => `<div><img src="${p.thumb || p.src}" data-zoom="${p.id}" alt="" style="width:100%;border-radius:8px;cursor:pointer"><button data-rm="${p.id}" style="width:100%;padding:2px">🗑</button></div>`).join('')}</div>`);
     $('x').onclick = U.closeSheet;
     const box = $('sheetbox');
-    box.onclick = async e => { const t = e.target.closest('button'); if (!t) return; const d = t.dataset; if ($('ph-about')) about = $('ph-about').value; if (shot === 'group' && U.groupClick(t)) return;
+    box.onclick = async e => { const t = e.target.closest('button'); if (!t) return; const d = t.dataset; if ($('ph-about')) about = $('ph-about').value; if ($('ph-once')) onceNow = $('ph-once').value; if (shot === 'group' && U.groupClick(t)) return;
       if (d.shot) { shot = d.shot; return photoSheet(); } if (d.sd !== undefined) { side = d.sd; return photoSheet(); } if (d.fr) { frames = +d.fr; return photoSheet(); }
       if (d.as) { aspect = d.as; photoSheet(); } if (d.pr) { pair = d.pr === '1'; photoSheet(); }
       if (d.rm) { await PS().remove(d.rm); photoSheet(); } };
@@ -85,9 +88,10 @@
     if (about && !Core.checkText(about).ok) return say('That text is not allowed.', true);
     if (shot === 'close') {
       if (!about) return say('Say what to show.', true);
+      const w = await U.onceWear(c, $('ph-once').value); if (w.why) return say(w.why, true); onceNow = $('ph-once').value;
       const t = about, en = (await U.toEnglish([t]))[0], desc = 'close-up of ' + en.replace(/^(?:an? )?(?:extreme )?close-?up (?:of )?/i, '') + (side ? ', ' + side : '');
-      if (!Pictures.showDraft(c, desc, PS().wearNow(c) || c.appearance, Pictures.explicitOk(st)).ok) return say('That needs 18+ on and a picture model on your PC, or it is not allowed.', true);
-      U.closeSheet(); return U.onShow(desc, true, c);
+      if (!Pictures.showDraft(c, desc, w.wear || PS().wearNow(c) || c.appearance, Pictures.explicitOk(st)).ok) return say('That needs 18+ on and a picture model on your PC, or it is not allowed.', true);
+      U.closeSheet(); return U.onShow(desc, true, c, w.wear);
     }
     if (st.provider === 'openrouter' && !U.getKey()) return say('Add your OpenRouter key in Settings first.', true);
     const last = U.msgs.slice().reverse().find(m => m.role === 'assistant' && !m.pending && Core.textOf(m)), reply = last ? strip(Core.textOf(last)) : '';
@@ -130,7 +134,7 @@
             let ask = { pose: '', setting: '', caption: '' };
             try { const q = await llm().complete(Pictures.photoAsk(c, lines(), { pair: p.pair, explicit: p.ex, lang: Core.REPLY_LANG[s.replyLang] || '', when: new Date().toString().slice(0, 21) }), { maxTokens: 420, temperature: 0.7 });
               Core.addSpend(ls, q.cost, 'picture'); ask = Pictures.parsePhoto(q.text, p.ex) || ask; } catch (e) { /* defaults */ }
-            const d = Pictures.photoDraft(c, { aspect: p.aspect, pair: p.pair, explicit: p.ex, pose: ask.pose, setting: ask.setting, wear: PS().wearNow(c) || c.appearance, hour: new Date().getHours(), userSex: s.userSex, userLooks: s.userLooks });
+            const d = Pictures.photoDraft(c, { aspect: p.aspect, pair: p.pair, explicit: p.ex, pose: ask.pose, setting: ask.setting, wear: p.once || PS().wearNow(c) || c.appearance, hour: new Date().getHours(), userSex: s.userSex, userLooks: s.userLooks });
             if (!d.ok) throw new Error(d.why);
             Object.assign(p, { prompt: d.prompt, caption: ask.caption, nude: d.nude, male: d.male, solo: d.solo });
           }
@@ -139,7 +143,7 @@
           r = await PS().draw(p.prompt, refs || [ref], undefined, { nude: p.nude, male: p.male, solo: p.solo, aspect: p.aspect, group: !!p.group, onQueued: id => { p.comfyId = id; persist(m); } });
         }
         if (job.cancelled) return;
-        const pic = { id: PS().uid(), card: p.card, kind: p.kind, src: await shrink(r.src, 1280, 0.9), caption: p.caption, prompt: p.prompt, nude: p.nude, male: p.male, solo: p.solo, aspect: p.aspect, pair: p.pair, group: p.group, t: Date.now() };
+        const pic = { id: PS().uid(), card: p.card, kind: p.kind, src: await shrink(r.src, 1280, 0.9), caption: p.caption, prompt: p.prompt, nude: p.nude, male: p.male, solo: p.solo, aspect: p.aspect, pair: p.pair, group: p.group, once: p.once, t: Date.now() };
         pic.thumb = await shrink(pic.src, 360, 0.8); await PS().add(pic);
         m.pic = pic.id; m.versions[m.v] = '📷 ' + (p.kind === 'selfie' && p.caption ? await U.trOne(p.caption) : p.caption || (p.kind === 'selfie' ? 'A selfie.' : 'A photo of the moment.')); delete m.pending; persist(m);
       } catch (e) { if (!job.cancelled) { p.error = (e.message || String(e)) + ' '; p.step = ''; persist(m); } }
@@ -163,12 +167,13 @@
   function placeholder(c, o) { const m = Core.newMsg('assistant', '📷'); m.pending = Object.assign({ card: c.id, chat: U.chatId() }, o); if (U.isRoom()) m.who = c.id; U.addMsg(m); return m; }
 
   Object.assign(U, { placeholder, runPending, photoSheet, photoLines: lines });
-  function take() {
+  async function take() {
     const c = U.card(), st = U.st;
     const why = PS().check(true); if (why) return say(why, true);
     if (st.provider === 'openrouter' && !Core.canSpend(ls, st)) return say('Daily spending limit reached.', true);
     if (!PS().refOf(c)) return say('Make her face first (Faces and looks).', true);
-    const m = placeholder(c, { kind: 'photo', aspect, pair, ex: Pictures.explicitOk(st), step: 'Starting…' });
+    const w = await U.onceWear(c, $('ph-once').value); if (w.why) return say(w.why, true); onceNow = $('ph-once').value;
+    const m = placeholder(c, { kind: 'photo', aspect, pair, once: w.wear, ex: Pictures.explicitOk(st), step: 'Starting…' });
     U.closeSheet(); runPending(m);
   }
 
@@ -184,13 +189,13 @@
   };
 
   // ---------- «show me»: close-up of the place, or the pose that shows it best ----------
-  U.onShow = async (desc, manual, who) => {
+  U.onShow = async (desc, manual, who, once) => {
     const st = U.st, c = who || U.card();
     if ((!manual && (st.showPics || 'auto') === 'off') || !PS().refOf(c) || PS().check(true)) return;
     if (st.provider === 'openrouter' && !Core.canSpend(ls, st)) return;
     desc = (await U.toEnglish([desc]))[0];
-    const d = Pictures.showDraft(c, desc, PS().wearNow(c) || c.appearance, Pictures.explicitOk(st)); if (!d.ok) return;
-    const m = placeholder(c, { kind: 'selfie', aspect: /close-?up|closer|macro|zoom/i.test(desc) ? '1:1' : '2:3', prompt: d.prompt, caption: desc, nude: d.nude, male: false, solo: true, step: c.name + ' is showing it…' });
+    const d = Pictures.showDraft(c, desc, once || PS().wearNow(c) || c.appearance, Pictures.explicitOk(st)); if (!d.ok) return;
+    const m = placeholder(c, { kind: 'selfie', once, aspect: /close-?up|closer|macro|zoom/i.test(desc) ? '1:1' : '2:3', prompt: d.prompt, caption: desc, nude: d.nude, male: false, solo: true, step: c.name + ' is showing it…' });
     U.renderAll(); await runPending(m);
   };
   // she showed it in prose but forgot the tag: one short call reads out what was shown

@@ -1,5 +1,10 @@
 # HISTORY — Genie (newest first)
 
+## 0.25.1 — clothes for one photo
+- Owner: three screens to dress everybody for one picture. 📷 now has «Clothes, only for this photo» for each person in Together, and one field for the moment, a close-up and «Words». Any language; what they wear in the chat and his avatar do not change. The buttons under the picture keep it.
+- The dressed references are kept: hers becomes a wardrobe slot as any new look does, his a picture of the same avatar.
+- The field takes ordinary outfits only.
+
 ## 0.25.0 — pictures of two and three, FLUX 3 Klein, his avatar
 - 📷 → 👥 Together: twelve ready poses with a layout (hug, sofa, dance, piggyback, table; two of them; three of them), «As in the chat» (one call reads the scene) and «My words». Everyone has a reference: her drawn look in what she wears now (drawn first when missing) and his avatar.
 - His avatar: an invented face from words, several kept, «Same face, these clothes». Stored only on the device.
