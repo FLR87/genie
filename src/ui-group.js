@@ -43,7 +43,7 @@
     return `<label class="f">Who is in it</label><div class="btns">${opt.map(([v, l]) => `<button data-gw="${v}" class="${who === v ? 'pri' : ''}">${l}</button>`).join('')}</div>
       ${women().length > 1 && who !== 'trio' && who !== 'girls' ? `<p class="hint">With <b>${esc(A.name)}</b>: tap another portrait in the chat to change.</p>` : ''}${women().length < 2 ? '<p class="hint">For three, open a room (👥).</p>' : ''}
       ${needMe ? `<div style="display:flex;gap:10px;align-items:center;margin:8px 0">${cur ? `<img data-zoom="${cur.id}" src="${cur.thumb || cur.src}" alt="" style="width:48px;height:72px;border-radius:8px;object-fit:cover">` : ''}<div style="flex:1">${cur ? 'You' : '<b>You are not drawn yet.</b>'}</div><button id="gr-me">${cur ? 'Change' : 'Draw me'}</button></div>` : ''}
-      <label class="f">What they do</label><select id="gr-do" style="width:100%"><option value="chat" ${mode === 'chat' ? 'selected' : ''}>💬 As in the chat</option><optgroup label="Ready poses">${list.map(p => `<option value="p:${p.id}" ${mode === 'preset' && preset === p.id ? 'selected' : ''}>${p.name}</option>`).join('')}</optgroup><option value="own" ${mode === 'own' ? 'selected' : ''}>✏️ My words</option></select>
+      <label class="f">What they do</label><div style="display:flex;gap:8px;align-items:center"><select id="gr-do" style="flex:1;min-width:0"><option value="chat" ${mode === 'chat' ? 'selected' : ''}>💬 As in the chat</option><optgroup label="Ready poses">${list.map(p => `<option value="p:${p.id}" ${mode === 'preset' && preset === p.id ? 'selected' : ''}>${p.name}</option>`).join('')}</optgroup><option value="own" ${mode === 'own' ? 'selected' : ''}>✏️ My words</option></select><button id="gr-pose" title="Take the pose from a picture">📎</button></div>
       ${mode === 'own' ? `<textarea id="gr-scene" rows="3" maxlength="600" placeholder="Who sits where, who holds what, who looks at whom. Use their names; for you say «he»">${esc(scene)}</textarea>` : ''}
       ${mode === 'chat' ? '' : `<label class="f">Where (optional)</label><input id="gr-place" maxlength="160" placeholder="${esc((mode === 'preset' && GroupPics.get(preset).place) || 'a cosy place, warm light')}" value="${esc(place)}">`}
       <label class="f">Clothes, only for this photo (empty: as now)</label>${GroupPics.WHO[who].map(k => { const c = k === 'M' ? ME : pair()[k], now = k === 'M' ? (cur && cur.wear) || GroupPics.ME.wear : wearOf(c); return `<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="width:72px">${k === 'M' ? 'You' : esc(c.name)}</span><input data-once="${esc(c.id)}" maxlength="300" style="flex:1" placeholder="${esc(now.slice(0, 80))}" value="${esc(once[c.id] || '')}"></div>`; }).join('')}
@@ -56,8 +56,30 @@
   U.groupClick = t => {
     const d = t.dataset; keep();
     if (d.gw) { who = d.gw; U.photoSheet(); return true; } if (d.gm) { mode = d.gm; U.photoSheet(); return true; } if (d.gp) { mode = 'preset'; preset = d.gp; U.photoSheet(); return true; }
-    if (t.id === 'gr-me') { meSheet(); return true; } return false;
+    if (t.id === 'gr-me') { meSheet(); return true; } if (t.id === 'gr-pose') { poseFile(); return true; } return false;
   };
+  // 📎 the pose from a picture: a vision model (the one that reads shown pictures) turns it into words for «My words»; no face or clothes are taken
+  function poseFile() {
+    const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = () => readPose(f.files[0]); f.click();
+  }
+  async function readPose(file) {
+    if (!file) return; const st = U.st, ex = Pictures.explicitOk(st); keep();
+    if (!/^image\//.test(file.type)) return say('This file is not a picture.', true);
+    if (st.provider === 'openrouter' && !U.getKey()) return say('Add your OpenRouter key in Settings first.', true);
+    if (!Core.canSpend(ls, st)) return say('Daily spending limit reached.', true);
+    const { A, B } = pair(), keys = GroupPics.WHO[who], sex = U.st.userSex === 'woman' ? 'woman' : 'man';
+    say('Reading the pose…');
+    try {
+      const src = await U.shrink(await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(file); }), Pictures.EYES.side, 0.8);
+      const r = await U.llm().complete([{ role: 'system', content: GroupPics.poseAsk(keys.map(k => ({ k, sex: k === 'M' ? sex : 'woman' }))) }, { role: 'user', content: [{ type: 'text', text: 'The picture:' }, { type: 'image_url', image_url: { url: src } }] }],
+        { maxTokens: 400, temperature: 0.2, model: st.provider === 'openrouter' ? (st.eyesModel || Pictures.EYES.model) : undefined });
+      Core.addSpend(ls, r.cost, 'eyes');
+      const e = GroupPics.parsePose(r.text, keys); if (!e) return say('The pose could not be read (or the picture is not allowed). Try another picture' + (st.provider === 'openrouter' ? ' or model in Picture settings.' : '; the model on your PC may not see pictures.'), true);
+      if (e.explicit && !ex) return say('That picture is intimate: it needs 18+ on and ComfyUI on your PC.', true);
+      const nm = { A: A.name, B: B ? B.name : 'she', M: 'he' };
+      mode = 'own'; scene = e.scene.replace(/\{([ABM])\}/g, (_, k) => nm[k]); if (e.place && !place) place = e.place; U.photoSheet(); say('The pose is in «My words»: change what you like, then take the photo.');
+    } catch (e) { say(e.message, true); }
+  }
   const wearOf = c => PS().wearNow(c) || c.appearance || '';
   U.groupGo = async () => {
     keep(); const st = U.st, why = PS().check(true); if (why) return say(why, true);

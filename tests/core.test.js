@@ -1472,3 +1472,12 @@ test('0.25.5: an intimate group prompt keeps the sexes apart; the group keeps th
   const d = { kind: 'qwen', qwen: 'q', male: 'penis.safetensors', couple: 'couple.safetensors', lora: '', anatomy: ['nsfw_female.safetensors'], clip: 'c', vae: 'v' };
   const w = P.comfyWorkflow ? P.comfyWorkflow(d, { prompt: 'x', seed: 1, image: 'a.png', images: [], nude: true, anatomy: true, male: true, solo: true, aspect: '3:2', group: true }) : null; if (w) { const j = JSON.stringify(w); assert(/nsfw_female/.test(j) && /penis/.test(j) && !/couple/.test(j)); }
 });
+test('0.25.7: pose from a picture: the reader gets the cast, the answer must place everybody and stay adult', () => {
+  const q = G3.poseAsk([{ k: 'A', sex: 'woman' }, { k: 'M', sex: 'man' }]); assert(/\{A\} a woman, \{M\} a man/.test(q) && /fewer people/.test(q) && /Never describe faces/.test(q));
+  const good = '{"scene":"{A} kneels on the bed facing {M}, who sits at its edge; her hands are on his knees.","place":"a bedroom","explicit":false,"minor":false}';
+  assert.strictEqual(G3.parsePose(good, ['A', 'M']).place, 'a bedroom');
+  assert.strictEqual(G3.parsePose(good, ['A', 'B', 'M']), null);   // B was not placed
+  assert.strictEqual(G3.parsePose(good.replace('"minor":false', '"minor":true'), ['A', 'M']), null);
+  assert.strictEqual(G3.parsePose('{"scene":""}', ['A']), null); assert.strictEqual(G3.parsePose('no json', ['A']), null);
+  assert.strictEqual(G3.parsePose(good.replace('kneels', 'rapes'), ['A', 'M']), null);
+});

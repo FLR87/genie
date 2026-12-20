@@ -97,6 +97,23 @@ const GroupPics = (function () {
     try { const j = JSON.parse(m[0]), s = k => (typeof j[k] === 'string' ? j[k].replace(/\s+/g, ' ').trim() : ''), r = { scene: s('scene').slice(0, 600), place: s('place').slice(0, 160), caption: s('caption').slice(0, 200) };
       for (const k of Object.keys(r)) if (r[k] && (!ok(r[k]) || (!ex && (sexual(r[k]) || _P.nudity(r[k]))))) r[k] = ''; return r.scene ? r : null; } catch (e) { return null; }
   }
-  return { PRESETS, WHO, of, get, glance, dressedOk, meDraft, groupDraft, sceneAsk, parseScene, ME };
+  // «Pose from a picture»: a vision model reads only the arrangement of the people in a picture he gives; the faces, hair and clothes are never taken
+  function poseAsk(cast) {   // cast: [{ k: 'A' | 'B' | 'M', sex: 'woman' | 'man' }] in the order of the references
+    const who = cast.map(x => `{${x.k}} a ${x.sex}`).join(', ');
+    return 'You read the POSE of the people in a picture so that other, invented adults can be drawn in the same pose. The cast: ' + who + '. Give each cast member a person of the picture (by sex and place; if two fit, the left one first). ' +
+      'If the picture shows fewer people than the cast, the rest of the cast stand or sit a little aside, relaxed, and look on; if it shows more, ignore the extra ones. ' +
+      'Describe ONLY bodies and their arrangement: standing, sitting, kneeling, lying, bending, who is where, who touches whom and how, whose hands and legs are where, who faces whom, the camera angle, and (briefly) the place. ' +
+      'Never describe faces, hair, skin, clothes, tattoos or anything that identifies a person, and never name anybody. Write the cast as {A}, {B}, {M}, as given. ' +
+      'Answer with JSON only: {"scene": 1 to 4 plain English sentences (at most 90 words), "place": a few words or "", "explicit": true if the picture shows nudity or sexual content, "minor": true if anyone in it may be under 18}. If you cannot see a picture, answer {"scene": ""}.';
+  }
+  function parsePose(raw, keys) {
+    const m = String(raw || '').match(/\{[\s\S]*\}/); if (!m) return null;
+    try { const j = JSON.parse(m[0]), t = k => (typeof j[k] === 'string' ? j[k].replace(/\s+/g, ' ').trim() : '');
+      const r = { scene: t('scene').slice(0, 600), place: t('place').slice(0, 160), explicit: !!j.explicit, minor: !!j.minor };
+      if (!r.scene || r.minor || !ok(r.scene) || !ok(r.place)) return null;
+      const present = new Set((r.scene.match(/\{([ABM])\}/g) || []).map(x => x[1])); if (!keys.every(k => present.has(k))) return null;   // everybody of the cast must be placed
+      return r; } catch (e) { return null; }
+  }
+  return { PRESETS, WHO, of, get, glance, dressedOk, meDraft, groupDraft, sceneAsk, parseScene, poseAsk, parsePose, ME };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = GroupPics;

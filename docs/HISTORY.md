@@ -1,5 +1,9 @@
 # HISTORY — Genie (newest first)
 
+## 0.25.7 — Together: the pose from a picture
+- Owner idea: feed ComfyUI a pose from a picture, not the people in it. 📎 next to the list of poses: pick a picture, the same vision model that reads shown pictures (`eyesModel`, OpenRouter by default) answers who is where, who touches whom, whose hands are where; never faces, hair, clothes. The cast ({A} {B} {M}) is given to it: fewer people in the picture → the rest stand aside and look on, more → extras are ignored. The text lands in «My words» to change, then the usual draw. No new ComfyUI nodes.
+- Gates: minors → refused; an intimate picture needs 18+ and ComfyUI (as the intimate group picture itself); the safety text check runs on the answer. Next if the words are not exact enough: OpenPose skeleton + ControlNet (needs nodes on his PC).
+
 ## 0.25.6 — which engine drew a group picture
 - Owner suspected a Klein picture with three male bodies. A group picture now shows under it which model drew it (FLUX 3 Klein or Qwen Image Edit), so the guess is not needed. Intimate pictures are meant to go to Qwen only (`nude` never goes to Klein).
 
