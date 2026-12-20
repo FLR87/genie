@@ -77,8 +77,8 @@
   const cardBy = id => U.cards().find(c => c.id === id);
   function build(g) {
     const A = cardBy(g.cast.A), B = cardBy(g.cast.B); if (!A || (g.who !== 'duo' && !B)) return { ok: false, why: 'One of them is no longer in the list.' };
-    const cur = me(), st = U.st, o = g.wear || {}, M = { userSex: st.userSex, userLooks: st.userLooks, userWear: o.M || (cur && cur.wear) || st.userWear };
-    return GroupPics.groupDraft({ explicit: Pictures.explicitOk(st), preset: g.preset, who: g.who, scene: g.scene, place: g.place, A: { c: A, wear: o.A || wearOf(A) }, B: B && { c: B, wear: o.B || wearOf(B) }, M });
+    const cur = me(), st = U.st, o = g.wear || {}, M = { userSex: st.userSex, userLooks: st.userLooks, userWear: o.M || (cur && cur.wear) || st.userWear, set: !!o.M };
+    return GroupPics.groupDraft({ explicit: Pictures.explicitOk(st), preset: g.preset, who: g.who, scene: g.scene, place: g.place, A: { c: A, wear: o.A || wearOf(A), set: !!o.A }, B: B && { c: B, wear: o.B || wearOf(B), set: !!o.B }, M });
   }
   // him in other clothes for one picture: drawn once from the avatar in use and kept, the avatar itself stays
   async function meIn(cur, wear, job, step) {

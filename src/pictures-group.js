@@ -70,8 +70,8 @@ const GroupPics = (function () {
     for (const t of [scene, o.place || '']) { if (!ok(t)) return { ok: false, why: 'That is not allowed here.' }; if (!ex && (sexual(t) || _P.nudity(t))) return { ok: false, why: 'Intimate or bare pictures of two or three need 18+ on and ComfyUI on your PC. Say it another way, or change that in Settings.' }; }
     for (const k of keys) if (k !== 'M') { const why = dressedOk(o[k].c, o[k].wear, ex); if (why) return { ok: false, why }; }
     const m = meWord(o.M), mw = keys.includes('M') ? meDraft(o.M || {}, false, ex) : null; if (mw && !mw.ok) return mw;
-    const wearOf = k => String((k === 'M' ? o.M && o.M.userWear : o[k].wear || o[k].c.appearance) || ''), bareK = k => ex && (_P.nudity(wearOf(k)) || /\bnothing\b/i.test(wearOf(k)));
-    const bare = ex && (sexual(scene) || sexual(o.place || '') || _P.nudity(scene) || keys.some(bareK));   // an intimate picture: Qwen with the 18+ LoRAs
+    const wearOf = k => String((k === 'M' ? o.M && o.M.userWear : o[k].wear || o[k].c.appearance) || ''), scenic = ex && (sexual(scene) || _P.nudity(scene)), bareK = k => ex && (_P.nudity(wearOf(k)) || /\bnothing\b/i.test(wearOf(k)) || (scenic && !(k === 'M' ? o.M && o.M.set : o[k].set)));   // an intimate scene undresses everyone who has no clothes of his own for this photo
+    const bare = ex && (scenic || sexual(o.place || '') || keys.some(bareK));   // an intimate picture: Qwen with the 18+ LoRAs
     const seen = k => k === 'M' ? (bareK('M') ? mw.looks : `${mw.looks}, wearing ${mw.wear}`) : bareK(k) ? glance(o[k].c) : `${glance(o[k].c)}; wearing ${short(o[k].wear || o[k].c.appearance, 320).replace(/^(An?|The) /, x => x.toLowerCase())}`, noun = k => (k === 'M' ? m : 'woman');
     const build = klein => {
       const ref = i => (klein ? `<ref_image_${i}>` : `image ${i + 1}`), box = klein && pr && pr.box, order = box ? Object.keys(pr.box) : [], said = new Set();
@@ -79,7 +79,8 @@ const GroupPics = (function () {
       const names = pr ? [] : keys.map(k => name(k).replace(/^the/, k === 'M' ? 'He is the' : `${o[k].c.name} is the`) + '.');
       let text = scene.replace(/\{([ABM])\}/g, (_, k) => name(k)).replace(/(^|[.:!?] )the /g, (x, a) => a + (a === ': ' ? 'the ' : 'The '));
       const n = keys.length === 2 ? 'two' : 'three', pov = o.preset === 'g-pov';
-      text = `One photo of exactly ${n} adult people${bare ? ', as the scene says' : ', all dressed'}${pov ? ' (besides the hands of the viewer)' : ''}. ${names.concat(text).join(' ')} Place: ${short(o.place, 160) || (pr && pr.place) || 'a cosy place, warm light'}. ` +
+      const nk = k => (k === 'M' ? 'He' : o[k].c.name), nakedLine = bare ? keys.filter(bareK).map(k => `${nk(k)} is completely naked, no clothes at all, nothing from the reference picture is worn: ${k === 'M' ? 'natural anatomically correct male genitals (penis), no vagina' : 'bare breasts with natural nipples, natural anatomically correct female genitals (vagina)'}.`).join(' ') : '';
+      text = `One photo of exactly ${n} adult people${bare ? ', as the scene says' : ', all dressed'}${pov ? ' (besides the hands of the viewer)' : ''}. ${names.concat(text, nakedLine).filter(Boolean).join(' ')} Place: ${short(o.place, 160) || (pr && pr.place) || 'a cosy place, warm light'}. ` +
         "Keep each person's face, hair, skin and build exactly as in their own reference image" + (bare ? ' (their clothes only where the scene says they wear them)' : ' and their clothes') + " and never mix them. The references show only who they are: the poses and the place are new. " +
         'Every body is whole: the legs join the hips under the same chest, two arms and two legs each, every arm and leg clearly belongs to one body, hands with five fingers. Candid realistic photo, natural skin, every face sharp, no text, no watermark.';
       return box ? text + ' ' + JSON.stringify(order.map((k, i) => ({ id: 'obj_' + (i + 1), bbox: pr.box[k], desc: k === 'M' ? m : 'woman, ' + short(glance(o[k].c), 70) }))) : text;

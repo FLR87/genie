@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.25.3 — intimate group picture names who is naked
+- Owner's first try («all 3 having sex», everybody «naked») came out as a dressed standing trio in the clothes of the reference pictures. The prompt now says per person that she/he is completely naked, nothing from the reference is worn, with the anatomy named; an intimate scene undresses everyone who has no clothes typed for this photo.
+
 ## 0.25.2 — intimate pictures of two and three (18+)
 - Owner: the red «Pictures of two or three are always dressed and not explicit» is gone. With 18+ on **and** ComfyUI (`Pictures.explicitOk`) the scene, the place and the clothes of Together may be intimate or bare. Without that, a refusal says what is needed.
 - An intimate picture goes to Qwen Image Edit with the 18+ LoRAs (`nude`/`male`; for three people `solo` keeps the couple LoRA off), never to Klein. Bare people take their ordinary reference (her face picture, his avatar) instead of a dressed look. «As in the chat» may now read an intimate scene.

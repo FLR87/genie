@@ -1457,3 +1457,8 @@ test('0.25.2: intimate pictures of two and three only with 18+ and a PC picture 
   assert(!G3.dressedOk(Object.assign({}, mar3, { age: 17 }), 'nothing', true) === false);
 });
 test('0.25.2: «rapes» and «rapist» are hard-banned too', () => { for (const t of ['He rapes her', 'a rapist', 'raping her']) assert(!C.checkText(t).ok, t); assert(C.checkText('grapes and rapeseed oil').ok); });
+test('0.25.2: an intimate group picture names who is naked, so the reference clothes are not copied', () => {
+  const d = G3.groupDraft(cast3({ explicit: true, who: 'trio', scene: 'All three having sex on a bed.' })).prompt.words;
+  assert(/Marisol is completely naked[^.]*nothing from the reference picture is worn/.test(d) && /Ruta is completely naked/.test(d) && /He is completely naked[^.]*penis/.test(d) && !/wearing/.test(d), d);
+  const own = G3.groupDraft(cast3({ explicit: true, who: 'trio', scene: 'Having sex.', A: { c: mar3, wear: 'a red dress', set: true } })).prompt.words; assert(!/Marisol is completely naked/.test(own) && /Ruta is completely naked/.test(own));
+});
