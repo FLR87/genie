@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.26.5 — the twins stop stalling
+- Owner's chat export: in a sexual scene Kira and Lara kept teasing, repeating «one condition: tell me the word», «my turn is coming», «no hurry» and never did anything. Cause was my own card text («enjoys making him wait», «one thing per reply», slow-burn tone) plus the model's habit to loop a safe-word offer. Directive now: in a sexual scene (18+ on) every reply does a new concrete physical thing at once; no safe-word offers, no «no hurry», no standing by; both twins act together. «Makes him wait» is gone from the backstory and key memories; each has an Example 5 that acts. A saved card gets the new text once (`migrateTwinText`, only where the old default is still there); directive shortened to stay under the 1000-char limit. Checked once with the real chat model: Kira now acts in the first reply.
+
 ## 0.26.4 — «Naked» kept the bikini of the reference
 - Owner: the Naked slot of Kira showed the black bikini. Tested the real app against his ComfyUI (Playwright through the proxy): the same prompt sometimes took the top off but kept the bottoms, sometimes nothing. The base reference of every character is in a bikini, so the naked prompt now says «Take off everything the reference picture shows: no bikini top, no bikini bottoms, no underwear, no swimwear, no straps». 6 of 6 real draws (Kira, Lara, several seeds) came out bare after it.
 

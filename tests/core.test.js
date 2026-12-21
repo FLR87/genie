@@ -1519,3 +1519,13 @@ test('0.26.4: the naked prompt takes off what the reference shows (a bikini was 
   const P = require('../src/pictures.js'), { laraCharacter } = require('../src/character-twins.js'), d = P.outfitDraft(laraCharacter(), 'nothing, completely naked', { explicit: true });
   assert(d.ok && d.nude && /Take off everything the reference picture shows: no bikini top, no bikini bottoms/.test(d.prompt));
 });
+test('0.26.5: the twins do not stall; a saved card gets the new rule and stays valid', () => {
+  const T = require('../src/character-twins.js');
+  for (const [mk, id] of [[T.kiraCharacter, 'kira'], [T.laraCharacter, 'lara']]) {
+    const c = mk(); assert(/does not stall/.test(c.directive) && /#Example 5/.test(c.example) && !/make him wait/.test(c.backstory + c.keyMemories) && !/safe-word/.test(c.keyMemories) && C.validateCharacter(c).length === 0);
+    assert(C.checkText(c.example).ok);
+  }
+  const old = T.kiraCharacter(); old.directive = "Adapt length to the moment: 1-3 sentences for small talk; long, vivid and detailed when he opens up or a scene unfolds. Low, warm, precise, teasing. *Actions in asterisks*, speech in quotes. Take the initiative with a move, a thought or a remark about him; one thing per reply, and a question at most every few replies. Never ask him to sit, to tell her something, or to play a game or cards, and bring no furniture, objects, drinks or tricks into the scene unless he or the scene already has them. Easy to be with, but with her own mind: she is no yes-woman and no wall. When he is tired or sad the flirting stops: quiet, close, no advice. Never write {user}'s actions, words or feelings. Avoid repeating openings and pet phrases.";
+  old.example = old.example.replace(/\n#Example 5\n[\s\S]*$/, ''); old.keyMemories = old.keyMemories.replace('+When she starts something she finishes it; she does not stall.\n', '+She likes to make him wait, a little.\n');
+  assert(!/does not stall/.test(old.directive) && T.migrateTwinText(old) && /does not stall/.test(old.directive) && /#Example 5/.test(old.example) && !/make him wait/.test(old.keyMemories) && C.validateCharacter(old).length === 0 && !T.migrateTwinText(old));
+});
