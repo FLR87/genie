@@ -2,21 +2,28 @@
 (function () {
   'use strict';
   const U = window.GenieUI, { $, esc, ls } = U, PS = () => U.pics, ME = { id: 'me' }, say = (t, bad) => U.say(t, bad);
-  const mine = () => PS().all(ME).filter(p => p.kind === 'me').sort((a, b) => b.t - a.t), me = () => mine().find(p => p.id === U.st.meId) || mine()[0] || null;
+  const mine = () => PS().all(ME).filter(p => p.kind === 'me').sort((a, b) => b.t - a.t);
+  const standard = { id: 'me-default', src: PLAYER_REF, wear: GroupPics.ME.wear };
+  const choices = () => U.st.userSex === 'woman' ? mine() : mine().concat(standard);
+  function me() {
+    const list = choices();
+    return list.find(p => p.id === U.st.meId) || list[0] || null;
+  }
+  const zoomAttr = p => p === standard ? 'data-big' : 'data-zoom="' + p.id + '"';
   let mode = 'preset', who = '', preset = '', place = '', scene = '', draft = null, once = {};   // once: clothes for the next picture only, by card id ('me': his)
 
   // ---------- his avatar ----------
   function meSheet(msg) {
-    const st = U.st, cur = me(), list = mine(), f = draft || { userSex: st.userSex || 'man', userLooks: st.userLooks || '', userWear: st.userWear || '' };
+    const st = U.st, cur = me(), list = choices(), f = draft || { userSex: st.userSex || 'man', userLooks: st.userLooks || '', userWear: st.userWear || '' };
     U.sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Your avatar</h3>
-      <p class="hint">An invented face drawn from your words. It stands in for you in pictures of the two or three of you.${U.st.picProvider === 'openrouter' ? ' About $0.02 a picture.' : ''}</p>
-      ${cur ? `<div style="max-width:220px;margin:0 auto"><img data-zoom="${cur.id}" src="${cur.src}" alt="" style="width:100%;border-radius:10px"></div>` : ''}
+      <p class="hint">This photo represents you in Together. You can draw a new avatar from your description.${U.st.picProvider === 'openrouter' ? ' About $0.02 a picture.' : ''}</p>
+      ${cur ? `<div style="max-width:220px;margin:0 auto"><img ${zoomAttr(cur)} src="${cur.src}" alt="" style="width:100%;border-radius:10px"></div>` : ''}
       <select id="me-sex"><option value="man" ${f.userSex !== 'woman' ? 'selected' : ''}>Man</option><option value="woman" ${f.userSex === 'woman' ? 'selected' : ''}>Woman</option></select>
       <label class="f">Looks</label><textarea id="me-looks" rows="2" placeholder="short dark buzz cut, clean-shaven, grey eyes, athletic build…">${esc(f.userLooks)}</textarea>
       <label class="f">Clothes</label><textarea id="me-wear" rows="2" placeholder="${esc(GroupPics.ME.wear)}">${esc(f.userWear)}</textarea>
       <div class="msgline" id="say">${esc(msg || '')}</div>
       <div class="btns"><button class="pri" id="me-new">${cur ? 'Draw a new me' : 'Draw me'}</button>${cur ? '<button id="me-wearit">Same face, these clothes</button>' : ''}</div>
-      ${list.length > 1 ? `<h3>All of them</h3><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">${list.map(p => `<div><img data-zoom="${p.id}" src="${p.thumb || p.src}" alt="" style="width:100%;border-radius:8px"><button data-mu="${p.id}" style="width:100%;padding:2px">${cur && cur.id === p.id ? '✓ In use' : 'Use'}</button><button data-mr="${p.id}" style="width:100%;padding:2px">🗑</button></div>`).join('')}</div>` : cur ? `<div class="btns"><button data-mr="${cur.id}">🗑 Delete</button></div>` : ''}`);
+      ${list.length > 1 ? `<h3>All of them</h3><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">${list.map(p => `<div><img ${zoomAttr(p)} src="${p.thumb || p.src}" alt="" style="width:100%;border-radius:8px"><button data-mu="${p.id}" style="width:100%;padding:2px">${cur && cur.id === p.id ? '✓ In use' : 'Use'}</button>${p === standard ? 'Default' : `<button data-mr="${p.id}" style="width:100%;padding:2px">🗑</button>`}</div>`).join('')}</div>` : cur && cur !== standard ? `<div class="btns"><button data-mr="${cur.id}">🗑 Delete</button></div>` : ''}`);
     $('x').onclick = () => { draft = null; U.photoSheet('group'); };
     const go = redress => drawMe(redress); $('me-new').onclick = () => go(false); if ($('me-wearit')) $('me-wearit').onclick = () => go(true);
     $('sheetbox').onclick = async e => { const t = e.target.closest('button'); if (!t) return; const d = t.dataset; if (d.mu) { U.st.meId = d.mu; U.saveSettings(); meSheet('This one is you now.'); } if (d.mr) { await PS().remove(d.mr); meSheet('Deleted.'); } };
@@ -42,7 +49,7 @@
     const cur = me(), needMe = who !== 'girls', { A } = pair();
     return `<label class="f">Who is in it</label><div class="btns">${opt.map(([v, l]) => `<button data-gw="${v}" class="${who === v ? 'pri' : ''}">${l}</button>`).join('')}</div>
       ${women().length > 1 && who !== 'trio' && who !== 'girls' ? `<p class="hint">With <b>${esc(A.name)}</b>: tap another portrait in the chat to change.</p>` : ''}${women().length < 2 ? '<p class="hint">For three, open a room (👥).</p>' : ''}
-      ${needMe ? `<div style="display:flex;gap:10px;align-items:center;margin:8px 0">${cur ? `<img data-zoom="${cur.id}" src="${cur.thumb || cur.src}" alt="" style="width:48px;height:72px;border-radius:8px;object-fit:cover">` : ''}<div style="flex:1">${cur ? 'You' : '<b>You are not drawn yet.</b>'}</div><button id="gr-me">${cur ? 'Change' : 'Draw me'}</button></div>` : ''}
+      ${needMe ? `<div style="display:flex;gap:10px;align-items:center;margin:8px 0">${cur ? `<img ${zoomAttr(cur)} src="${cur.thumb || cur.src}" alt="" style="width:48px;height:72px;border-radius:8px;object-fit:cover">` : ''}<div style="flex:1">${cur ? 'You' : '<b>You are not drawn yet.</b>'}</div><button id="gr-me">${cur ? 'Change' : 'Draw me'}</button></div>` : ''}
       <label class="f">What they do</label><div style="display:flex;gap:8px;align-items:center"><select id="gr-do" style="flex:1;min-width:0"><option value="chat" ${mode === 'chat' ? 'selected' : ''}>💬 As in the chat</option><optgroup label="Ready poses">${list.map(p => `<option value="p:${p.id}" ${mode === 'preset' && preset === p.id ? 'selected' : ''}>${p.name}</option>`).join('')}</optgroup><option value="own" ${mode === 'own' ? 'selected' : ''}>✏️ My words</option></select><button id="gr-pose" title="Take the pose from a picture">📎</button></div>
       ${mode === 'own' ? `<textarea id="gr-scene" rows="3" maxlength="600" placeholder="Who sits where, who holds what, who looks at whom. Use their names; for you say «he»">${esc(scene)}</textarea>` : ''}
       ${mode === 'chat' ? '' : `<label class="f">Where (optional)</label><input id="gr-place" maxlength="160" placeholder="${esc((mode === 'preset' && GroupPics.get(preset).place) || 'a cosy place, warm light')}" value="${esc(place)}">`}
