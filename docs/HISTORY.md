@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.26.11 — «Draw all missing» in the wardrobe
+- One button at the top of the slot list draws every slot that has no picture (Usual and, with 18+ and ComfyUI, Naked too): for slots queued while ComfyUI was off, or never drawn. One after another in the picture queue, with a counter; an error (e.g. ComfyUI off) stops it with the reason and loses nothing; the button counts what is left. Only slots with no picture: redrawing old poses stays a separate button.
+
 ## 0.26.10 — «#In bed» filled in for both twins
 - Owner: the sister too, and the section itself should be properly filled. Both cards share one full section (3-6 sentences of concrete touch; every reply moves on; she takes the lead as often as she follows; her own pleasure shows; a scene has a shape from undressing to lying close; no mood questions, stop words, «no hurry», no question at the end; both twins act together) plus a line of their own: Kira low and exact with soft orders, Lara eager and loud. The short 0.26.9 section in a saved card is replaced once (`migrateTwinText`). Real chat model, same prompt for both: Kira «look at me, do not finish without me», Lara «do not you dare stop».
 

@@ -10,6 +10,7 @@
   const save = (w, c) => ls.setItem(KEY(c), JSON.stringify(w));
   const okey = (o, c) => Pictures.outfitKey(PS().faceKey(c || U.card()), o.desc);
   const lookOf = (o, c) => (o.pic && PS().get(o.pic)) || Pictures.newestLook(PS().all(c), okey(o, c));
+  const missing = (w, c) => all(w, c).filter(o => !lookOf(o, c) && Pictures.outfitDraft(c || U.card(), o.desc, { explicit: Pictures.explicitOk(st()) }).ok);   // slots (Usual and Naked too) with no picture yet
   const oldOnes = (w, c) => all(w, c).filter(o => !o.lock && Pictures.oldPose(lookOf(o, c)) && Pictures.outfitDraft(c || U.card(), o.desc, { explicit: Pictures.explicitOk(st()) }).ok);   // drawn before the current default poses
   const reserved = who => { const c = who || U.card(), r = [{ id: 'usual', name: 'Usual', desc: c.appearance || '', reserved: true }]; if (Pictures.explicitOk(st())) r.push({ id: 'naked', name: 'Naked', desc: 'nothing, completely naked', reserved: true }); return r; };
   const all = (w, c) => reserved(c).concat(w.outfits);
@@ -94,6 +95,24 @@
     }
     msg = bad || 'All looks are in the new pose.'; redo = null; show();
   }
+  // 0.26.11: one button draws every slot that has no picture (Usual and Naked included), one after another, in the queue; leaving the page or an error loses nothing: the button counts what is left
+  async function drawMissing() {
+    const c = U.card(), id = c.id, list = missing(load(c), c); if (!list.length || redo) return;
+    const show = () => { if ($('w-redo') || ($('w-file') && !sel && !selItem)) render(true); };
+    redo = { n: 0, of: list.length, all: true }; msg = ''; render(true);
+    let bad = '';
+    for (const o of list) {
+      const why = !U.members().some(m => m.id === id) ? 'Another character is open.' : PS().check(true); if (why) { bad = why; break; }
+      const ref = PS().refOf(c), w = load(c); if (!ref) { bad = 'Make her face first (Faces and looks).'; break; }
+      if (lookOf(o, c)) { redo.n++; continue; }
+      const desc = await U.english(o.desc), d = Pictures.outfitDraft(c, desc, { explicit: Pictures.explicitOk(st()) }); if (!d.ok) { redo.n++; continue; }
+      const items = (o.items || []).map(x => w.items.find(i => i.id === x)).filter(i => i && i.pic).slice(0, 2);
+      const r = await paint(o, d.prompt + itemsLine(items), ref, items, d.nude, c);
+      if (r.err || r.gone) { bad = r.err || 'Stopped.'; break; }
+      redo.n++; show();
+    }
+    msg = bad || 'All slots have pictures.'; redo = null; show(); if ($('w-file') && !$('w-redo')) render(true, !!bad);
+  }
   // «She chooses»: one short chat call for a random outfit, saved in the next slot, worn and drawn
   async function choose() {
     const c = U.card(), s = st(), why = PS().check(true); if (why) return say(why, true);
@@ -149,10 +168,11 @@
     if (!sel && !selItem) { const list = U.worn().concat(w.outfits.flatMap(o => [o.name, o.desc]), w.items.flatMap(i => [i.name, i.desc]), reserved().map(o => o.name)); U.trFill(list).then(ch => { if (ch && !sel && !selItem && $('w-file')) render(true); }); }
   }
   function listView(w) {
-    const outs = all(w), now = wearNow(), c = U.card(), old = redo ? 1 : oldOnes(w).length;
+    const outs = all(w), now = wearNow(), c = U.card(), old = redo ? 1 : oldOnes(w).length, gap = redo && redo.all ? 1 : redo ? 0 : missing(w, c).length;
     const body = tab === 'outfits'
       ? `<p class="hint">Every new picture of her in new clothes becomes a slot here. Tap a slot to wear it, draw it or edit it.</p>
-         ${old ? `<div class="btns"><button id="w-redo" ${redo ? 'disabled' : ''}>${redo ? `Redrawing… ${redo.n} of ${redo.of}` : ask === 'redo' ? `Tap again: ${old} new pictures replace the old ones${Pictures.provider(st()).paid ? ' (~$' + (old * 0.02).toFixed(2) + ')' : ''}` : `🔄 Redraw ${old} old-pose looks`}</button></div>` : ''}
+         ${gap ? `<div class="btns"><button class="pri" id="w-fill" ${redo ? 'disabled' : ''}>${redo ? `Drawing… ${redo.n} of ${redo.of}` : `🖼 Draw all missing (${gap})`}</button></div>` : ''}
+         ${old && !(redo && redo.all) ? `<div class="btns"><button id="w-redo" ${redo ? 'disabled' : ''}>${redo ? `Redrawing… ${redo.n} of ${redo.of}` : ask === 'redo' ? `Tap again: ${old} new pictures replace the old ones${Pictures.provider(st()).paid ? ' (~$' + (old * 0.02).toFixed(2) + ')' : ''}` : `🔄 Redraw ${old} old-pose looks`}</button></div>` : ''}
          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">${outs.map(o => { const l = lookOf(o), on = o.desc === now || (o.id === 'usual' && !PS().wearNow());
            return `<div data-o="${o.id}" style="cursor:pointer">${thumb(l && l.src, on ? 'outline:2px solid #e0a96d;' : '')}<div class="hint" style="margin-top:2px">${esc(T(o.name))}${o.fav ? ' ★' : ''}${o.lock ? ' 🔒' : ''}${o.reserved ? ' ·' : ''}</div></div>`; }).join('')}</div>
          <div class="btns"><button class="pri" id="w-choose">👗 She chooses</button><button id="w-new-o">+ Empty slot</button></div><p class="hint">${w.outfits.length}/${MAXO} slots</p>`
@@ -196,6 +216,7 @@
       if (d.off !== undefined) { const a = U.worn().slice(); a.splice(+d.off, 1); U.setPieces(a); msg = 'Taken off.'; return render(true); }
       if (t.id === 'w-puton') { const v = $('w-on').value.trim(); if (!v || !Core.checkText(v).ok) { msg = 'That text is empty or not allowed.'; return render(true, true); } U.setPieces(Pictures.applyTags(U.worn(), { on: [v] })); msg = 'Put on.'; return render(true); }
       if (t.id === 'w-redo') { if (ask !== 'redo') { ask = 'redo'; return render(); } ask = ''; return redrawOld(); }
+      if (t.id === 'w-fill') return drawMissing();
       if (t.id === 'w-choose') return choose();
       if (t.id === 'w-new-o') { const o = { id: uid(), name: 'Slot ' + (ww.outfits.length + 1), desc: 'a simple outfit' }; ww.outfits.push(o); save(ww); sel = o.id; return render(); }
       if (t.id === 'w-new-i') { const i = { id: uid(), name: 'New item', cat: 'top', desc: '' }; ww.items.push(i); save(ww); selItem = i.id; return render(); }

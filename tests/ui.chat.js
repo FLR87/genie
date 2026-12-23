@@ -224,6 +224,10 @@ const assert = require('assert');
   await p.click('#bwar'); const todo = +(await p.textContent('#w-redo')).match(/\d+/)[0], n0 = n; assert(todo >= 2); await p.click('#w-redo'); assert(/Tap again/.test(await p.textContent('#w-redo'))); await p.click('#w-redo');
   await p.waitForFunction(() => !document.querySelector('#w-redo') && /new pose/.test(document.querySelector('#say').textContent), null, { timeout: 15000 });
   assert.strictEqual(n - n0, todo); const left = await p.evaluate(() => ({ old: GenieUI.pics.all().filter(Pictures.oldPose).filter(x => x.kind === 'look').length, usual: !!GenieUI.pics.get('oldusual') })); assert.deepStrictEqual(left, { old: 1, usual: false });
+  // 0.26.11: one button draws every slot with no picture one after another; with 18+ and ComfyUI Naked would be one more
+  const gap = +(await p.textContent('#w-fill')).match(/\d+/)[0], n1 = n; assert(gap >= 2); await p.click('#w-fill');
+  await p.waitForFunction(() => !document.querySelector('#w-fill') && /All slots have pictures/.test(document.querySelector('#say').textContent), null, { timeout: 20000 });
+  assert.strictEqual(n - n1, gap);
   // naked: a reserved slot, only with 18+ and a local provider
   await p.click('#x'); await p.evaluate(() => { GenieUI.st.adult = true; GenieUI.st.picProvider = 'comfy'; }); await p.click('#bwar'); assert.strictEqual(await p.locator('[data-o="naked"]').count(), 1);
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.wardrobe ok');
