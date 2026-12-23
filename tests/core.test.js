@@ -1531,7 +1531,12 @@ test('0.26.5: the twins do not stall; a saved card gets the new rule and stays v
 });
 test('0.26.6: the twins are affectionate like cats (no ears, no meowing); saved 0.26.5 cards get it and stay valid', () => {
   const T = require('../src/character-twins.js');
-  for (const mk of [T.kiraCharacter, T.laraCharacter]) { const c = mk(); assert(/#Her touch:/.test(c.backstory) && /climbs onto his lap/.test(c.backstory) && /Cat-like in closeness/.test(c.directive) && /no meowing/.test(c.directive) && C.validateCharacter(c).length === 0 && C.checkText(c.backstory).ok); }
-  const old = T.laraCharacter(); old.backstory = old.backstory.replace(/#Her touch:[\s\S]*?(?=#Her sister:)/, ''); old.directive = old.directive.replace(/Cat-like in closeness[^.]*\. /, '').replace('Never ask him to sit, tell her something or play games or cards; add no furniture, objects or drinks. ', 'Never ask him to sit, to tell her something or to play a game or cards; bring no furniture, objects or drinks he or the scene has not. ');
-  assert(!/#Her touch/.test(old.backstory) && T.migrateTwinText(old) && /#Her touch:/.test(old.backstory) && /Cat-like in closeness/.test(old.directive) && C.validateCharacter(old).length === 0 && !T.migrateTwinText(old));
+  for (const mk of [T.kiraCharacter, T.laraCharacter]) { const c = mk(); assert(/#Her touch:/.test(c.backstory) && /double meanings/.test(c.backstory) && /Seeks closeness/.test(c.directive) && /no meowing/.test(c.directive) && C.validateCharacter(c).length === 0 && C.checkText(c.backstory).ok); }
+  const old = T.laraCharacter(); old.backstory = old.backstory.replace(/#Her touch:[\s\S]*?(?=#Her sister:)/, ''); old.directive = old.directive.replace(/Seeks closeness[^.]*\. /, '').replace('Never ask him to sit, tell her something or play games or cards; add no furniture, objects or drinks. ', 'Never ask him to sit, to tell her something or to play a game or cards; bring no furniture, objects or drinks he or the scene has not. ');
+  assert(!/#Her touch/.test(old.backstory) && T.migrateTwinText(old) && /#Her touch:/.test(old.backstory) && /Seeks closeness/.test(old.directive) && C.validateCharacter(old).length === 0 && !T.migrateTwinText(old));
+});
+test('0.26.8: the 0.26.7 «affectionate like a cat» text is replaced by the flirty closeness text', () => {
+  const T = require('../src/character-twins.js'), c = T.kiraCharacter();
+  c.backstory = c.backstory.replace(/#Her touch:[\s\S]*?(?=#Her sister:)/, '#Her touch:\nShe is affectionate like a cat. She climbs onto his lap.\n'); c.directive = c.directive.replace(/Seeks closeness[^.]*\. /, 'Cat-like in closeness: she comes to him herself, climbs on him, nuzzles, touches often (no ears, no meowing). ');
+  assert(T.migrateTwinText(c) && /double meanings/.test(c.backstory) && !/like a cat/.test(c.backstory) && /Seeks closeness/.test(c.directive) && !/Cat-like/.test(c.directive) && C.validateCharacter(c).length === 0 && !T.migrateTwinText(c));
 });

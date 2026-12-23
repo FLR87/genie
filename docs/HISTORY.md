@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.26.8 — closeness, not cuddles
+- Owner clarified 0.26.7: «as cats» meant they seek closeness with the player, climb on him everywhere and talk in hints and double meanings, flirty, everything «in that direction» — not tender cat affection. «Her touch» and its directive line are rewritten: always on him, hands wandering, every harmless word has a second layer, any topic turned toward bed with a straight face; escalates when he answers in kind, keeps flirting when he does not; quieter when he is tired; still no ears, tail or meowing. A saved 0.26.7 card gets the new text once (`migrateTwinText`). Real chat model: Lara sits on his lap at «it is hot in here»; Kira steers the evening toward «one concrete idea».
+
 ## 0.26.7 — the twins are affectionate like cats
 - Owner: when they are playing around they should come to him themselves and show affection everywhere, so it is easy to be close to them. New backstory section «Her touch»: climbs onto his lap, leans on him, nuzzles, rubs against him, curls up on his chest, wraps her legs round him, keeps a hand on him; quieter when he is tired. A woman, not a pet: no ears, no tail, no meowing. One line in the directive. To fit the 1000-char limit the directive got shorter (small-talk length line, no-props line, closing line). Saved cards get both pieces once (`migrateTwinText`, appended only where it fits). Real chat model: Lara sits down close, head on his shoulder, hand on his chest.
 ## 0.26.6 — default player photo
