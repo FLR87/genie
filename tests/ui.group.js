@@ -19,10 +19,12 @@ const assert = require('assert');
   await p.goto('file://' + require('path').join(__dirname, '../dist/genie.html')); await p.waitForSelector('#bubble');
   red = Buffer.from((await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 832; c.height = 1248; const g = c.getContext('2d'); g.fillStyle = '#c86432'; g.fillRect(0, 0, 832, 1248); return c.toDataURL('image/png'); })).split(',')[1], 'base64');
   await p.evaluate(() => { localStorage.setItem('genie.settings', JSON.stringify(Object.assign({}, GenieUI.st, { provider: 'openrouter', stream: false, replyLang: 'en', picProvider: 'comfy', comfyUrl: 'http://127.0.0.1:8188', adult: true, outfitPics: 'off' }))); localStorage.setItem('genie.apikey', 'sk-test'); }); await p.reload(); await p.waitForSelector('#bubble');
-  // a solo chat offers only the two of us, and asks for his avatar first
-  await p.click('#bcam'); await p.click('[data-shot=group]'); assert.strictEqual(await p.locator('[data-gw]').count(), 1); await p.click('#ph-go'); await p.waitForSelector('#me-new');
+  // a solo chat offers only the two of us, with a built-in player photo
+  await p.click('#bcam'); await p.click('[data-shot=group]'); assert.strictEqual(await p.locator('[data-gw]').count(), 1); await p.click('#gr-me'); await p.waitForSelector('#me-new');
+  assert(await p.evaluate(() => document.querySelector('#sheetbox img[data-big]').src === PLAYER_REF));
+  assert.strictEqual(await p.locator('[data-mr]').count(), 0);
   await p.fill('#me-looks', 'a boy, 12 years old'); await p.click('#me-new'); await p.waitForTimeout(200); assert(/not allowed/.test(await p.textContent('#say'))); assert.strictEqual(sent.length, 0);
-  await p.fill('#me-looks', 'short dark buzz cut, clean-shaven'); await p.fill('#me-wear', 'a grey henley, jeans'); await p.click('#me-new'); await p.waitForSelector('#me-wearit', { timeout: 15000 }); assert(/buzz cut/.test(sent[0].pos.inputs.prompt) && !sent[0].pos.inputs.image1); await p.screenshot({ path: '/tmp/genie-me.png' });
+  await p.fill('#me-looks', 'short dark buzz cut, clean-shaven'); await p.fill('#me-wear', 'a grey henley, jeans'); await p.click('#me-new'); await p.waitForSelector('[data-mr]', { timeout: 15000 }); assert(/buzz cut/.test(sent[0].pos.inputs.prompt) && !sent[0].pos.inputs.image1); await p.screenshot({ path: '/tmp/genie-me.png' });
   await p.click('#x'); await p.click('#x');
   // a room of three
   await p.click('#bwho'); await p.check('.rm-pick[value=marisol]'); await p.check('.rm-pick[value=ruta]'); await p.click('#rm-new'); await p.waitForTimeout(500);

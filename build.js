@@ -7,7 +7,7 @@ for (const ph of ['/*AVATAR*/', '/*CORE*/', '/*UI*/']) if (!html.includes(ph)) t
 const core = R('src/character-jin.js') + '\n' + R('src/character-marisol.js') + '\n' + R('src/character-ruta.js') + '\n' + R('src/character-mia.js') + '\n' + R('src/character-twins.js') + '\n' + R('src/characters.js') + '\n' + R('src/shape.js') + '\n' + R('src/core.js') + '\n' + R('src/memory.js') + '\n' + R('src/pictures.js') + '\n' + R('src/pictures-group.js') + '\n' + R('src/books.js') + '\n' + R('src/rooms.js');
 const ui = R('src/chatlog.js') + '\n' + R('src/ui.js') + '\n' + R('src/ui-pics.js') + '\n' + R('src/ui-photo.js') + '\n' + R('src/ui-group.js') + '\n' + R('src/ui-wardrobe.js') + '\n' + R('src/ui-books.js') + '\n' + R('src/ui-zoom.js') + '\n' + R('src/ui-fix.js');
 const img = f => 'data:image/jpeg;base64,' + fs.readFileSync(path.join(__dirname, 'assets', f)).toString('base64');
-const avatar = 'const AVATARS = ' + JSON.stringify(Object.fromEntries(['jin', 'marisol', 'ruta', 'mia', 'kira', 'lara'].filter(id => fs.existsSync(path.join(__dirname, 'assets', id + '-face.jpg'))).map(id => [id, { ref: img(id + '-ref.jpg'), face: img(id + '-face.jpg') }]))) + ';';
+const avatar = 'const AVATARS = ' + JSON.stringify(Object.fromEntries(['jin', 'marisol', 'ruta', 'mia', 'kira', 'lara'].filter(id => fs.existsSync(path.join(__dirname, 'assets', id + '-face.jpg'))).map(id => [id, { ref: img(id + '-ref.jpg'), face: img(id + '-face.jpg') }]))) + '; const PLAYER_REF = ' + JSON.stringify(img('me-ref.jpg')) + ';';
 const build = (core.match(/BUILD = '([^']+)'/) || [])[1];
 if (!build) throw new Error('BUILD constant missing in core.js');
 const counterFile = path.join(__dirname, 'build-number.txt');
