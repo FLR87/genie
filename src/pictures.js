@@ -245,7 +245,7 @@ const Pictures = (function () {
     w: 832, h: 1248, sizes: { '1:1': [1024, 1024], '2:3': [832, 1248], '3:2': [1248, 832] }, poll: 1500, timeout: 15 * 60 * 1000,
     negative: 'child, teen, minor, extra limbs, extra fingers, deformed, blurry, text, watermark',
     dressed: 'nudity, nsfw, naked, topless, nipples',
-    installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat', anatomy: 1, anatomy2: 0.8, male: 0.9, withMale: 0.5, couple: 1, maleWith: 0.4,
+    installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat', anatomy: 1, anatomy2: 0.8, male: 0.9, withMale: 0.5, couple: 1, maleWith: 0.4, groupBody: 0.7, groupMale: 0.5,
   };
   function cbase(url) { return fixUrl(url, 'http://127.0.0.1:8188'); }
   async function cget(url, path) {
@@ -287,7 +287,9 @@ const Pictures = (function () {
       const lora = v2511 ? pick(loras, /2511.*lightning|lightning.*2511/i) : pick(loras.filter(x => !/2511/.test(x)), /edit.*lightning|lightning.*edit/i);
       const cfgnorm = (await cchoices(url, 'CFGNorm', 'strength')) !== null;
       // 0.13.10-0.13.11: optional 18+ LoRAs (the installer's «18+ LoRAs»), used only for explicit pictures
-      const anatomy = loras.filter(x => /nsfw|nud(e|ity)|sexgod/i.test(x) && !/lightning|penis|couple|hogtied/i.test(x));
+      const anat0 = loras.filter(x => /nsfw|nud(e|ity)|sexgod/i.test(x) && !/lightning|penis|couple|hogtied/i.test(x));
+      // 0.26.10: an older (2509) body LoRA beside a 2511 one fights it: three people came out painted, doubled and fused. 2511 ones alone when there are any
+      const anatomy = v2511 && anat0.some(x => /2511/.test(x)) ? anat0.filter(x => /2511/.test(x)) : anat0;
       // 0.15.3 fix (owner: «a man without manhood»): the male anatomy LoRA, only for a pair photo with a naked man
       const male = loras.find(x => /penis|male.?anatom/i.test(x) && !/female/i.test(x)) || null;
       const couple = loras.find(x => /couple/i.test(x)) || null;   // 0.15.3 fix (owner): two bodies joined, only for an explicit pair photo
@@ -338,7 +340,7 @@ const Pictures = (function () {
       // anatomy): with the male LoRA, the female-only one stays out and the general one is weaker
       const withMale = !!(nude && anatomy && male && d.male);
       const l18 = (nude && anatomy ? lorasOf(d) : []).filter(x => !withMale || group || !/female|sexgod/i.test(x)).concat(withMale ? [d.male] : [], withMale && d.couple && !solo && !group ? [d.couple] : []);   // 0.17.8: a man alone needs no couple LoRA
-      const pow = name => !withMale ? (l18.length > 1 ? COMFY.anatomy2 : COMFY.anatomy) : name === d.couple ? COMFY.couple : name === d.male ? (group || (d.couple && !solo) ? COMFY.maleWith : COMFY.male) : COMFY.withMale;
+      const pow = name => !withMale ? (l18.length > 1 ? COMFY.anatomy2 : COMFY.anatomy) : name === d.couple ? COMFY.couple : name === d.male ? (group ? COMFY.groupMale : (d.couple && !solo) ? COMFY.maleWith : COMFY.male) : (group ? COMFY.groupBody : COMFY.withMale);
       l18.forEach((name, i) => { const id = i ? 'lora18_' + i : 'lora18'; g[id] = { class_type: 'LoraLoaderModelOnly', inputs: { model, lora_name: name, strength_model: pow(name) } }; model = [id, 0]; });
       if (l18.length) prompt = 'nsfw, Nude. ' + prompt;   // their trigger words
       g.shift = { class_type: 'ModelSamplingAuraFlow', inputs: { model, shift: d.v2511 ? 3.1 : 3 } }; model = ['shift', 0];

@@ -1,5 +1,13 @@
 # HISTORY — Genie (newest first)
 
+## 0.26.12 — three adults in 18+: cleaner stack (branch exp/group-18-fix, not on main)
+- Found from the PNG metadata of the failed pictures (ComfyUI keeps the workflow in the file): Qwen Image Edit 2511 Q4_K_M + Lightning 8 + THREE body LoRAs (SEXGOD 2511 0.5, the old 2509 `qwen-image-edit-plus-nsfw-lora` 0.5, penis_v2 0.4). The 2509 LoRA fought the 2511 ones: painted skin, a doubled man, fused hands.
+- `comfyDetect`: when any body LoRA has «2511» in its name, only those are used (the old one stays on disk, untouched).
+- Strengths in a group with a man: body 0.7 (`COMFY.groupBody`), male 0.5 (`COMFY.groupMale`); pairs and solo unchanged.
+- Qwen group prompt (bare only; the dressed Klein prompt is unchanged): «Every person appears exactly once, nobody is copied or doubled; cat ears and a tail belong only to the person whose line names them.»
+- `sceneAsk`: «never a bare he or she, the man is the man» (the old scenes said «above he», «he's torso»).
+- Lab (ComfyUI, same seed, `output/genie-lab/g18_v1..v3`): v1 = old LoRA out only, v2 = + clean scene text, v3 = v2 without Lightning (24 steps, cfg 3). v2 was clean: three whole people, five fingers; one leak left (Mia's tail also on Marisol).
+
 ## 0.26.11 — «Draw all missing» in the wardrobe
 - One button at the top of the slot list draws every slot that has no picture (Usual and, with 18+ and ComfyUI, Naked too): for slots queued while ComfyUI was off, or never drawn. One after another in the picture queue, with a counter; an error (e.g. ComfyUI off) stops it with the reason and loses nothing; the button counts what is left. Only slots with no picture: redrawing old poses stays a separate button.
 

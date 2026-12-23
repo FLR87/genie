@@ -1555,3 +1555,9 @@ test('0.26.10: #In bed is full for both twins (own lead, own pleasure, a shape, 
   const old = T.kiraCharacter(); old.backstory = old.backstory.replace(/#In bed:[\s\S]*?(?=#Her sister:)/, "#In bed:\nOnce a scene is sexual (18+ on) she stays in it. Every reply does something new and physical in plain words. She never offers a stop word.\n");
   assert(T.migrateTwinText(old) && old.backstory === k.backstory && !T.migrateTwinText(old));
 });
+test('0.26.12: three adults in 18+: the Qwen prompt says everyone appears once; only 2511 body LoRAs are used beside a 2511 one', () => {
+  const d = G3.groupDraft(cast3({ who: 'trio', explicit: true, scene: 'The man lies on a sofa. Marisol and Ruta kneel naked on both sides of him.' }));
+  assert(d.ok && d.nude, d.why); assert(/appears exactly once, nobody is copied or doubled/.test(d.prompt.words) && /cat ears and a tail belong only to/.test(d.prompt.words));
+  assert(!/appears exactly once/.test(G3.groupDraft(cast3({ preset: 't-sofa' })).prompt.klein));   // the dressed Klein prompt is unchanged
+  assert(/never a bare "he" or "she"/.test(G3.sceneAsk(['Marisol', 'the man'], 'x', 'uk', true)[0].content));
+});
