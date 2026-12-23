@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.26.10 — «#In bed» filled in for both twins
+- Owner: the sister too, and the section itself should be properly filled. Both cards share one full section (3-6 sentences of concrete touch; every reply moves on; she takes the lead as often as she follows; her own pleasure shows; a scene has a shape from undressing to lying close; no mood questions, stop words, «no hurry», no question at the end; both twins act together) plus a line of their own: Kira low and exact with soft orders, Lara eager and loud. The short 0.26.9 section in a saved card is replaced once (`migrateTwinText`). Real chat model, same prompt for both: Kira «look at me, do not finish without me», Lara «do not you dare stop».
+
 ## 0.26.9 — Lara stays in the scene
 - Owner's export: mid-act Lara kept turning to «you hold something heavy, what is it?», «is it a game?», «tell me when it is close», «I will slow down», though he said twice that nothing was wrong. Rule moved from the 1000-char directive into a backstory section «#In bed»: every reply does a new physical thing and what he asked, at once; never asks how he feels, what is on his mind, whether he is sure; no stop words, no «no hurry», no turning to his day; stops only if he is plainly sad or says stop. Directive keeps one line pointing to it. Also her Ukrainian greeting still said «Я Зара» (the rename only touched Latin text): now «Я Лара» (a chat that already has the old greeting keeps it). Saved cards migrate once. Checked once with the real chat model: «сядь на край крісла» → she sits and spreads her legs, no mood question.
 

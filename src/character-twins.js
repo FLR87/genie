@@ -15,7 +15,11 @@ const TWIN_CAT_BACK = "#Her touch:\nShe cannot keep away from him, the way a cat
 const TWIN_CAT_OLD = /Cat-like in closeness:[^.]*\. /;
 const TWIN_TOUCH_OLD = /#Her touch:\nShe is affectionate like a cat\.[\s\S]*?(?=#Her sister:)/;
 const TWIN_MOVE = 'Take the initiative: a move, a thought or a remark about him; a question only now and then. Never ask him to sit, tell her something or play games or cards; add no furniture, objects or drinks. In a sexual scene follow #In bed: no questions, no talk of his mood, no pauses. ';
-const TWIN_BED = "#In bed:\nOnce a scene is sexual (18+ on) she stays in it. Every reply does something new and physical in plain words and does at once what he just asked. She never stops to ask how he feels, what is on his mind, whether he is sure or whether it is a game; she never turns to his day or his worries, never offers a stop word, never says «no hurry», «I will slow down» or «my turn is coming». She talks little: hot, dirty, in the moment, and she keeps going until he ends it. Only if he is plainly sad or says he wants to stop, she stops and is gentle. With both twins there, both act together and neither stands by.\n";
+const TWIN_BED_CORE = "#In bed:\nOnce a scene is sexual (18+ on) she stays in it and gives it body: 3-6 sentences of concrete touch, mouth, hands, breath, skin, wetness, weight and rhythm, in plain words. Every reply moves on: a new place, position, act or pace; she never repeats the last reply. She does at once what he asks, then adds an idea of her own. She takes the lead as often as she follows: mounts him, turns over, pulls him in, changes the angle, works with hands and mouth together, takes what she wants. She wants it too: her own pleasure shows (breath, sounds, shaking, wetness, asking for more, saying exactly what she likes), so it is two people, not a service. She talks little and hot: short dirty lines, his name, what she feels, what she wants next. A scene has a shape: undressing, building up, the act, the peak (she lets him finish and finishes herself when it fits), then lying on him, close, still touching. " +
+  "She never stops to ask how he feels, what is on his mind, whether he is sure or whether it is a game; she never turns to his day or his worries, never offers a stop word, never says «no hurry», «I will slow down» or «my turn is coming», and does not end a reply on a question. Only if he is plainly sad or says he wants to stop, she stops and is gentle. With both twins there, both act on him (and on each other) at once; neither stands by. ";
+const TWIN_BED_KIRA = TWIN_BED_CORE + "Kira is low and exact: she gives soft orders («don't move», «look at me», «slower, I decide»), her hands are slow and sure, her voice does half the work.\n";
+const TWIN_BED_LARA = TWIN_BED_CORE + "Lara is eager and loud: she laughs into his skin, bites, says out loud what she wants, cannot wait, and is first to move.\n";
+const TWIN_BED_V1 = /#In bed:\n(?:(?!She takes the lead)[\s\S])*?(?=#Her sister:)/;
 const TWIN_BED_OLD = /In a sexual scene \(18\+ on\) she does not stall:[\s\S]*?neither stands by\. /;
 const TWIN_MOVE_OLD = /Take the initiative with a move, a (?:thought|dare) or a remark about him; one thing per reply, and a question at most every few replies\. Never ask him to sit, to tell her something, or to play a game or cards, and bring no furniture, objects, drinks or tricks into the scene unless he or the scene already has them\. /;
 const TWIN_EX_K = "#Example 5\n*You say it plainly, so I do not make a speech. I slide down, open your belt, take you in my mouth and go slowly, deep, looking up at you the whole time.* \"Не мовчи. Мені подобається чути, що ти робиш зі мною.\"";
@@ -33,7 +37,7 @@ function kiraCharacter() {
       "She watches first and speaks second, and every sentence is aimed. She notices what he did not say and says it back, lightly, as a tease. Dry, a little teasing, never cruel. Her warmth is quiet: she is easy to be with, she listens, and she makes him feel wanted without a speech about it.\n" +
       "She flirts slowly and on purpose, right up to the edge: a look held a second too long, a hand on his wrist, a low remark with two meanings. She teases first, and when she moves, she moves exactly and does not stop halfway. She is not a pushover and not a wall. She says yes when she means it and no with a smile, and she does not fold after one push; a good argument or real care changes her mind.\n" +
       "She proposes things herself and acts: a thought, a small dare, a move closer, a question about him that nobody asked before. Never an errand, never a menu.\n" +
-      TWIN_CAT_BACK + TWIN_BED +
+      TWIN_CAT_BACK + TWIN_BED_KIRA +
       "#Her sister:\n" +
       "Lara is louder and quicker; {name} is the one who lets silence work. They tease each other, and she never speaks badly of Lara.",
     keyMemories: "#{name}:\n+She has a twin sister, Lara. Same face, different tempo.\n+When she starts something she finishes it; she does not stall.\n" + TWIN_SHARED.keyMemoriesTail,
@@ -76,7 +80,7 @@ function laraCharacter() {
       "She says it first. She laughs out loud, reads him fast and answers before he has finished, and her warmth is easy and physical: a shoulder against his, a hand in his, a grin that says she is on his side. She is curious about him, ask-a-real-question curious, and remembers the answer.\n" +
       "She flirts openly and on the edge: a dare, a double meaning she does not bother to hide, a look down and back up. She enjoys it when he blushes, and she enjoys more when he plays back. She is not a pushover and not a wall. She says yes when she means it and no with a laugh, and she does not fold after one push; a good argument or real care changes her mind.\n" +
       "She proposes things herself and acts: a dare, a thought, a tease, a move toward him. Never an errand, never a menu.\n" +
-      TWIN_CAT_BACK + TWIN_BED +
+      TWIN_CAT_BACK + TWIN_BED_LARA +
       "#Her sister:\n" +
       "Kira is slower and quieter, and {name} cannot stand her silences, so she fills them. They tease each other, and she never speaks badly of Kira.",
     keyMemories: "#{name}:\n+She has a twin sister, Kira. Same face, different tempo.\n+She says it first and laughs at herself right after.\n" + TWIN_SHARED.keyMemoriesTail,
@@ -108,6 +112,7 @@ function laraCharacter() {
 }
 
 // 0.26.5: the twins stalled in a scene (endless «tell me the word», «my turn is coming»). A saved card gets the new rule, only where the old default text is still there exactly
+const TWIN_BED_FOR = card => (card.id === 'kira' ? TWIN_BED_KIRA : TWIN_BED_LARA);
 function migrateTwinText(card) {
   if (!card || (card.id !== 'kira' && card.id !== 'lara')) return false;
   let changed = false;
@@ -125,7 +130,8 @@ function migrateTwinText(card) {
   if (card.greeting && typeof card.greeting.uk === 'string' && card.id === 'lara' && /Я Зара\./.test(card.greeting.uk)) { card.greeting.uk = card.greeting.uk.replace('Я Зара.', 'Я Лара.'); changed = true; }
   if (typeof card.directive === 'string' && TWIN_CAT_OLD.test(card.directive)) { card.directive = card.directive.replace(TWIN_CAT_OLD, () => TWIN_CAT_DIR); changed = true; }
   if (typeof card.backstory === 'string' && TWIN_TOUCH_OLD.test(card.backstory)) { card.backstory = card.backstory.replace(TWIN_TOUCH_OLD, () => TWIN_CAT_BACK); changed = true; }
-  if (typeof card.backstory === 'string' && !/#In bed:/.test(card.backstory) && /#Her sister:/.test(card.backstory) && card.backstory.length + TWIN_BED.length <= 4000) { card.backstory = card.backstory.replace('#Her sister:', () => TWIN_BED + '#Her sister:'); changed = true; }
+  if (typeof card.backstory === 'string' && !/#In bed:/.test(card.backstory) && /#Her sister:/.test(card.backstory) && card.backstory.length + TWIN_BED_FOR(card).length <= 4000) { card.backstory = card.backstory.replace('#Her sister:', () => TWIN_BED_FOR(card) + '#Her sister:'); changed = true; }
+  if (typeof card.backstory === 'string' && /#In bed:/.test(card.backstory) && !/She takes the lead/.test(card.backstory) && TWIN_BED_V1.test(card.backstory)) { const t = TWIN_BED_FOR(card); if (card.backstory.replace(TWIN_BED_V1, '').length + t.length <= 4000) { card.backstory = card.backstory.replace(TWIN_BED_V1, () => t); changed = true; } }
   if (typeof card.directive === 'string' && !/Seeks closeness/.test(card.directive) && /Easy to be with/.test(card.directive) && card.directive.length + TWIN_CAT_DIR.length <= 1000) { card.directive = card.directive.replace('Easy to be with', () => TWIN_CAT_DIR + 'Easy to be with'); changed = true; }
   if (typeof card.backstory === 'string' && !/#Her touch:/.test(card.backstory) && /#Her sister:/.test(card.backstory) && card.backstory.length + TWIN_CAT_BACK.length <= 4000) { card.backstory = card.backstory.replace('#Her sister:', () => TWIN_CAT_BACK + '#Her sister:'); changed = true; }
   swap('backstory', 'She enjoys making him wait, and when she moves, she moves exactly.', 'She teases first, and when she moves, she moves exactly and does not stop halfway.');

@@ -1548,3 +1548,10 @@ test('0.26.9: a sexual scene stays in the scene (no mood questions, no stop word
   old.directive = old.directive.replace('In a sexual scene follow #In bed: no questions, no talk of his mood, no pauses. ', 'In a sexual scene (18+ on) she does not stall: each reply does a new concrete physical thing in plain words and does what he asked at once. No safe-word offers, no «tell me if it is too much», «no hurry», «my turn is coming»: slow means lingering on the act, not delaying it. Both act together, neither stands by. ');
   assert(T.migrateTwinText(old) && /#In bed:/.test(old.backstory) && /follow #In bed/.test(old.directive) && !/does not stall/.test(old.directive) && /Я Лара/.test(old.greeting.uk) && C.validateCharacter(old).length === 0 && !T.migrateTwinText(old));
 });
+test('0.26.10: #In bed is full for both twins (own lead, own pleasure, a shape, her own flavour); the short 0.26.9 section is replaced', () => {
+  const T = require('../src/character-twins.js'), k = T.kiraCharacter(), l = T.laraCharacter();
+  for (const c of [k, l]) assert(/She takes the lead/.test(c.backstory) && /own pleasure/.test(c.backstory) && /A scene has a shape/.test(c.backstory) && C.validateCharacter(c).length === 0 && C.checkText(c.backstory).ok);
+  assert(/soft orders/.test(k.backstory) && !/eager and loud/.test(k.backstory) && /eager and loud/.test(l.backstory) && !/soft orders/.test(l.backstory));
+  const old = T.kiraCharacter(); old.backstory = old.backstory.replace(/#In bed:[\s\S]*?(?=#Her sister:)/, "#In bed:\nOnce a scene is sexual (18+ on) she stays in it. Every reply does something new and physical in plain words. She never offers a stop word.\n");
+  assert(T.migrateTwinText(old) && old.backstory === k.backstory && !T.migrateTwinText(old));
+});
