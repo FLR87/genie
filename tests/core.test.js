@@ -1529,3 +1529,9 @@ test('0.26.5: the twins do not stall; a saved card gets the new rule and stays v
   old.example = old.example.replace(/\n#Example 5\n[\s\S]*$/, ''); old.keyMemories = old.keyMemories.replace('+When she starts something she finishes it; she does not stall.\n', '+She likes to make him wait, a little.\n');
   assert(!/does not stall/.test(old.directive) && T.migrateTwinText(old) && /does not stall/.test(old.directive) && /#Example 5/.test(old.example) && !/make him wait/.test(old.keyMemories) && C.validateCharacter(old).length === 0 && !T.migrateTwinText(old));
 });
+test('0.26.6: the twins are affectionate like cats (no ears, no meowing); saved 0.26.5 cards get it and stay valid', () => {
+  const T = require('../src/character-twins.js');
+  for (const mk of [T.kiraCharacter, T.laraCharacter]) { const c = mk(); assert(/#Her touch:/.test(c.backstory) && /climbs onto his lap/.test(c.backstory) && /Cat-like in closeness/.test(c.directive) && /no meowing/.test(c.directive) && C.validateCharacter(c).length === 0 && C.checkText(c.backstory).ok); }
+  const old = T.laraCharacter(); old.backstory = old.backstory.replace(/#Her touch:[\s\S]*?(?=#Her sister:)/, ''); old.directive = old.directive.replace(/Cat-like in closeness[^.]*\. /, '').replace('Never ask him to sit, tell her something or play games or cards; add no furniture, objects or drinks. ', 'Never ask him to sit, to tell her something or to play a game or cards; bring no furniture, objects or drinks he or the scene has not. ');
+  assert(!/#Her touch/.test(old.backstory) && T.migrateTwinText(old) && /#Her touch:/.test(old.backstory) && /Cat-like in closeness/.test(old.directive) && C.validateCharacter(old).length === 0 && !T.migrateTwinText(old));
+});
