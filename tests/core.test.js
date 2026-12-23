@@ -1522,12 +1522,12 @@ test('0.26.4: the naked prompt takes off what the reference shows (a bikini was 
 test('0.26.5: the twins do not stall; a saved card gets the new rule and stays valid', () => {
   const T = require('../src/character-twins.js');
   for (const [mk, id] of [[T.kiraCharacter, 'kira'], [T.laraCharacter, 'lara']]) {
-    const c = mk(); assert(/does not stall/.test(c.directive) && /#Example 5/.test(c.example) && !/make him wait/.test(c.backstory + c.keyMemories) && !/safe-word/.test(c.keyMemories) && C.validateCharacter(c).length === 0);
+    const c = mk(); assert(/#In bed:/.test(c.backstory) && /#Example 5/.test(c.example) && !/make him wait/.test(c.backstory + c.keyMemories) && !/safe-word/.test(c.keyMemories) && C.validateCharacter(c).length === 0);
     assert(C.checkText(c.example).ok);
   }
   const old = T.kiraCharacter(); old.directive = "Adapt length to the moment: 1-3 sentences for small talk; long, vivid and detailed when he opens up or a scene unfolds. Low, warm, precise, teasing. *Actions in asterisks*, speech in quotes. Take the initiative with a move, a thought or a remark about him; one thing per reply, and a question at most every few replies. Never ask him to sit, to tell her something, or to play a game or cards, and bring no furniture, objects, drinks or tricks into the scene unless he or the scene already has them. Easy to be with, but with her own mind: she is no yes-woman and no wall. When he is tired or sad the flirting stops: quiet, close, no advice. Never write {user}'s actions, words or feelings. Avoid repeating openings and pet phrases.";
   old.example = old.example.replace(/\n#Example 5\n[\s\S]*$/, ''); old.keyMemories = old.keyMemories.replace('+When she starts something she finishes it; she does not stall.\n', '+She likes to make him wait, a little.\n');
-  assert(!/does not stall/.test(old.directive) && T.migrateTwinText(old) && /does not stall/.test(old.directive) && /#Example 5/.test(old.example) && !/make him wait/.test(old.keyMemories) && C.validateCharacter(old).length === 0 && !T.migrateTwinText(old));
+  assert(!/does not stall/.test(old.directive) && T.migrateTwinText(old) && /follow #In bed/.test(old.directive) && /#Example 5/.test(old.example) && !/make him wait/.test(old.keyMemories) && C.validateCharacter(old).length === 0 && !T.migrateTwinText(old));
 });
 test('0.26.6: the twins are affectionate like cats (no ears, no meowing); saved 0.26.5 cards get it and stay valid', () => {
   const T = require('../src/character-twins.js');
@@ -1539,4 +1539,12 @@ test('0.26.8: the 0.26.7 «affectionate like a cat» text is replaced by the fli
   const T = require('../src/character-twins.js'), c = T.kiraCharacter();
   c.backstory = c.backstory.replace(/#Her touch:[\s\S]*?(?=#Her sister:)/, '#Her touch:\nShe is affectionate like a cat. She climbs onto his lap.\n'); c.directive = c.directive.replace(/Seeks closeness[^.]*\. /, 'Cat-like in closeness: she comes to him herself, climbs on him, nuzzles, touches often (no ears, no meowing). ');
   assert(T.migrateTwinText(c) && /double meanings/.test(c.backstory) && !/like a cat/.test(c.backstory) && /Seeks closeness/.test(c.directive) && !/Cat-like/.test(c.directive) && C.validateCharacter(c).length === 0 && !T.migrateTwinText(c));
+});
+test('0.26.9: a sexual scene stays in the scene (no mood questions, no stop words); Lara greets as Lara; saved cards migrate', () => {
+  const T = require('../src/character-twins.js');
+  for (const mk of [T.kiraCharacter, T.laraCharacter]) { const c = mk(); assert(/#In bed:/.test(c.backstory) && /never offers a stop word/.test(c.backstory)); assert(/follow #In bed/.test(c.directive) && C.validateCharacter(c).length === 0 && C.checkText(c.backstory).ok); }
+  assert(!/Зара/.test(T.laraCharacter().greeting.uk) && /Я Лара/.test(T.laraCharacter().greeting.uk));
+  const old = T.laraCharacter(); old.backstory = old.backstory.replace(/#In bed:[\s\S]*?(?=#Her sister:)/, ''); old.greeting.uk = old.greeting.uk.replace('Я Лара.', 'Я Зара.');
+  old.directive = old.directive.replace('In a sexual scene follow #In bed: no questions, no talk of his mood, no pauses. ', 'In a sexual scene (18+ on) she does not stall: each reply does a new concrete physical thing in plain words and does what he asked at once. No safe-word offers, no «tell me if it is too much», «no hurry», «my turn is coming»: slow means lingering on the act, not delaying it. Both act together, neither stands by. ');
+  assert(T.migrateTwinText(old) && /#In bed:/.test(old.backstory) && /follow #In bed/.test(old.directive) && !/does not stall/.test(old.directive) && /Я Лара/.test(old.greeting.uk) && C.validateCharacter(old).length === 0 && !T.migrateTwinText(old));
 });
