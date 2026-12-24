@@ -3,21 +3,32 @@
   'use strict';
   const U = window.GenieUI, { $, esc, ls } = U, PS = () => U.pics, ME = { id: 'me' }, say = (t, bad) => U.say(t, bad);
   const mine = () => PS().all(ME).filter(p => p.kind === 'me').sort((a, b) => b.t - a.t);
-  const standard = { id: 'me-default', src: PLAYER_REF, wear: GroupPics.ME.wear };
-  const choices = () => U.st.userSex === 'woman' ? mine() : mine().concat(standard);
+  const standard = { id: 'me-default', src: PLAYER_REF, sex: 'man', looks: 'athletic adult man, shaved head, clean-shaven, friendly smile, broad shoulders', wear: GroupPics.ME.wear };
+  const choices = () => [standard, ...mine()];
   function me() {
-    const list = choices();
-    return list.find(p => p.id === U.st.meId) || list[0] || null;
+    return mine().find(p => p.id === U.st.meId) || standard;
   }
+  function selectPlayer(p) {
+    draft = null;
+    Object.assign(U.st, { meId: p.id, userSex: p.sex || U.st.userSex, userLooks: p.looks || '', userWear: p.wear || '' });
+    U.saveSettings();
+  }
+  U.player = () => {
+    const p = me();
+    return { standard: p === standard, userSex: p.sex || U.st.userSex, userLooks: p.looks || U.st.userLooks, userWear: p.wear || U.st.userWear };
+  };
+  // Old deleted ids resolve to the standard avatar. Keep intentional text-only profiles.
+  U.momentPlayer = () => !U.st.meId && (U.st.userLooks || U.st.userSex === 'woman') ? U.st : U.player();
   const zoomAttr = p => p === standard ? 'data-big' : 'data-zoom="' + p.id + '"';
   let mode = 'preset', who = '', preset = '', place = '', scene = '', draft = null, once = {};   // once: clothes for the next picture only, by card id ('me': his)
 
   // ---------- his avatar ----------
   function meSheet(msg) {
-    const st = U.st, cur = me(), list = choices(), f = draft || { userSex: st.userSex || 'man', userLooks: st.userLooks || '', userWear: st.userWear || '' };
+    const st = U.st, cur = me(), list = choices(), f = draft || U.momentPlayer();
     U.sheet(`<div class="btns"><button id="x">← Back</button></div><h3>Your avatar</h3>
       <p class="hint">This photo represents you in Together. You can draw a new avatar from your description.${U.st.picProvider === 'openrouter' ? ' About $0.02 a picture.' : ''}</p>
       ${cur ? `<div style="max-width:220px;margin:0 auto"><img ${zoomAttr(cur)} src="${cur.src}" alt="" style="width:100%;border-radius:10px"></div>` : ''}
+      <button id="me-default">Use default avatar</button>
       <select id="me-sex"><option value="man" ${f.userSex !== 'woman' ? 'selected' : ''}>Man</option><option value="woman" ${f.userSex === 'woman' ? 'selected' : ''}>Woman</option></select>
       <label class="f">Looks</label><textarea id="me-looks" rows="2" placeholder="short dark buzz cut, clean-shaven, grey eyes, athletic build…">${esc(f.userLooks)}</textarea>
       <label class="f">Clothes</label><textarea id="me-wear" rows="2" placeholder="${esc(GroupPics.ME.wear)}">${esc(f.userWear)}</textarea>
@@ -26,17 +37,25 @@
       ${list.length > 1 ? `<h3>All of them</h3><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">${list.map(p => `<div><img ${zoomAttr(p)} src="${p.thumb || p.src}" alt="" style="width:100%;border-radius:8px"><button data-mu="${p.id}" style="width:100%;padding:2px">${cur && cur.id === p.id ? '✓ In use' : 'Use'}</button>${p === standard ? 'Default' : `<button data-mr="${p.id}" style="width:100%;padding:2px">🗑</button>`}</div>`).join('')}</div>` : cur && cur !== standard ? `<div class="btns"><button data-mr="${cur.id}">🗑 Delete</button></div>` : ''}`);
     $('x').onclick = () => { draft = null; U.photoSheet('group'); };
     const go = redress => drawMe(redress); $('me-new').onclick = () => go(false); if ($('me-wearit')) $('me-wearit').onclick = () => go(true);
-    $('sheetbox').onclick = async e => { const t = e.target.closest('button'); if (!t) return; const d = t.dataset; if (d.mu) { U.st.meId = d.mu; U.saveSettings(); meSheet('This one is you now.'); } if (d.mr) { await PS().remove(d.mr); meSheet('Deleted.'); } };
+    $('sheetbox').onclick = async e => { const t = e.target.closest('button'); if (!t) return; const d = t.dataset; if (t.id === 'me-default' || d.mu) {
+      const selected = choices().find(p => p.id === (d.mu || standard.id));
+      if (selected) { selectPlayer(selected); meSheet('This one is you now.'); }
+    }
+    if (d.mr && d.mr !== standard.id && mine().some(p => p.id === d.mr)) {
+      await PS().remove(d.mr);
+      if (U.st.meId === d.mr) selectPlayer(standard);
+      meSheet('Deleted.');
+    } };
   }
   async function drawMe(redress) {
     const st = U.st, why = PS().check(!!redress); if (why) return say(why, true);
     draft = { userSex: $('me-sex').value, userLooks: $('me-looks').value.trim().slice(0, 400), userWear: $('me-wear').value.trim().slice(0, 250) };
     const en = await U.toEnglish([draft.userLooks, draft.userWear]); if (en.some(Pictures.hasCyr)) return say('Write it in English, or let the chat model translate it (its key or limit is missing).', true);
     draft.userLooks = en[0]; draft.userWear = en[1]; const d = GroupPics.meDraft(draft, redress); if (!d.ok) return say(d.why, true);
-    Object.assign(st, draft); U.saveSettings(); const old = me(); say(PS().busy() ? 'Added to the queue (🖼 at the top right).' : 'Drawing… this can take a while.'); let err = '', gone = false;
+    const old = me(), sex = draft.userSex; say(PS().busy() ? 'Added to the queue (🖼 at the top right).' : 'Drawing… this can take a while.'); let err = '', gone = false;
     await PS().run(async j => { try {
       const r = await PS().draw(d.prompt, redress && old ? [old.src] : null); if (j.cancelled) { gone = true; return; }
-      const src = await U.shrink(r.src, 1248, 0.92), p = { id: PS().uid(), card: 'me', kind: 'me', src, thumb: await U.shrink(src, 300, 0.8), wear: d.wear, t: Date.now() }; await PS().add(p); st.meId = p.id; U.saveSettings();
+      const src = await U.shrink(r.src, 1248, 0.92), p = { id: PS().uid(), card: 'me', kind: 'me', src, thumb: await U.shrink(src, 300, 0.8), wear: d.wear, sex, looks: d.looks, t: Date.now() }; await PS().add(p); selectPlayer(p);
     } catch (e) { err = e.message; } }, 'Your avatar', { key: 'me' });
     if ($('me-new')) { meSheet(err || (gone ? 'Removed.' : 'Done. Not you? Draw again.')); if (err) say(err, true); }
   }
@@ -74,7 +93,7 @@
     if (!/^image\//.test(file.type)) return say('This file is not a picture.', true);
     if (st.provider === 'openrouter' && !U.getKey()) return say('Add your OpenRouter key in Settings first.', true);
     if (!Core.canSpend(ls, st)) return say('Daily spending limit reached.', true);
-    const { A, B } = pair(), keys = GroupPics.WHO[who], sex = U.st.userSex === 'woman' ? 'woman' : 'man';
+    const { A, B } = pair(), keys = GroupPics.WHO[who], sex = U.player().userSex === 'woman' ? 'woman' : 'man';
     say('Reading the pose…');
     try {
       const src = await U.shrink(await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(file); }), Pictures.EYES.side, 0.8);
@@ -108,15 +127,15 @@
   const cardBy = id => U.cards().find(c => c.id === id);
   function build(g) {
     const A = cardBy(g.cast.A), B = cardBy(g.cast.B); if (!A || (g.who !== 'duo' && !B)) return { ok: false, why: 'One of them is no longer in the list.' };
-    const cur = me(), st = U.st, o = g.wear || {}, M = { userSex: st.userSex, userLooks: st.userLooks, userWear: o.M || (cur && cur.wear) || st.userWear, set: !!o.M };
+    const cur = me(), st = U.st, o = g.wear || {}, M = { userSex: cur.sex || st.userSex, userLooks: cur.looks || st.userLooks, userWear: o.M || (cur && cur.wear) || st.userWear, set: !!o.M };
     return GroupPics.groupDraft({ explicit: Pictures.explicitOk(st), preset: g.preset, who: g.who, scene: g.scene, place: g.place, A: { c: A, wear: o.A || wearOf(A), set: !!o.A }, B: B && { c: B, wear: o.B || wearOf(B), set: !!o.B }, M });
   }
   // him in other clothes for one picture: drawn once from the avatar in use and kept, the avatar itself stays
   async function meIn(cur, wear, job, step) {
-    if (!wear) return cur.src; const st = U.st, d = GroupPics.meDraft({ userSex: st.userSex, userLooks: st.userLooks, userWear: wear }, true); if (!d.ok) throw new Error(d.why);
+    if (!wear) return cur.src; const st = U.st, d = GroupPics.meDraft({ userSex: cur.sex || st.userSex, userLooks: cur.looks || st.userLooks, userWear: wear }, true); if (!d.ok) throw new Error(d.why);
     const base = cur.base || cur.id, had = mine().find(p => p.wear === d.wear && (p.base || p.id) === base); if (had) return had.src;
     if (!st.meId) { st.meId = cur.id; U.saveSettings(); } step('Dressing you first…'); const r = await PS().draw(d.prompt, [cur.src]); if (job.cancelled) return '';
-    const src = await U.shrink(r.src, 1248, 0.92); await PS().add({ id: PS().uid(), card: 'me', kind: 'me', base, src, thumb: await U.shrink(src, 300, 0.8), wear: d.wear, t: Date.now() }); return src;
+    const src = await U.shrink(r.src, 1248, 0.92); await PS().add({ id: PS().uid(), card: 'me', kind: 'me', base, src, sex: cur.sex || st.userSex, looks: cur.looks || st.userLooks, thumb: await U.shrink(src, 300, 0.8), wear: d.wear, t: Date.now() }); return src;
   }
   // an intimate picture: the references are only faces (head and shoulders), or the model copies their pose and clothes
   const portrait = src => new Promise(ok => { const im = new Image(); im.onload = () => { try { const w = im.width, h = im.height, sz = Math.round(Math.min(w * 0.55, h * 0.27)), cv = document.createElement('canvas'); cv.width = cv.height = 512; cv.getContext('2d').drawImage(im, Math.round((w - sz) / 2), Math.round(h * 0.01), sz, sz, 0, 0, 512, 512); ok(cv.toDataURL('image/jpeg', 0.9)); } catch (e) { ok(src); } }; im.onerror = () => ok(src); im.src = src; });

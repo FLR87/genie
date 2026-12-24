@@ -52,5 +52,21 @@ const assert = require('assert');
   await p.click('#bcam'); await p.click('[data-shot=group]'); await p.click('[data-gw=trio]');   // 0.25.7: the pose from a picture goes into «My words»
   { const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#gr-pose')]); await fc.setFiles({ name: 'pose.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }); }
   await p.waitForFunction(() => { const t = document.querySelector('#gr-scene'); return t && /window/.test(t.value); }, null, { timeout: 8000 }); const sc = await p.inputValue('#gr-scene'); assert(/Marisol/.test(sc) && /he stands behind/.test(sc) && !/\{/.test(sc), sc); assert(/Reading the pose|window/.test(chat) || true); await p.click('#x');
+  // The default survives deleting the active player. A stale id cannot revive old looks.
+  await p.click('#bcam'); await p.click('#gr-me');
+  const customId = await p.evaluate(() => GenieUI.st.meId);
+  await p.click('#me-default');
+  assert(/shaved head/.test(await p.inputValue('#me-looks')));
+  await p.click('[data-mu="' + customId + '"]');
+  assert(/buzz cut/.test(await p.inputValue('#me-looks')));
+  await p.click('[data-mr="' + customId + '"]');
+  await p.waitForFunction(() => GenieUI.st.meId === 'me-default');
+  assert.strictEqual(await p.locator('[data-mr="me-default"]').count(), 0);
+  assert(await p.evaluate(() => document.querySelector('#sheetbox img[data-big]').src === PLAYER_REF));
+  assert(await p.evaluate(() => {
+    Object.assign(GenieUI.st, { meId: 'deleted', userLooks: 'old looks', userWear: 'old clothes' });
+    const m = GenieUI.momentPlayer();
+    return m.standard && /shaved head/.test(m.userLooks) && /henley/.test(m.userWear);
+  }));
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.group ok');
 })().catch(e => { console.error(e); process.exit(1); });

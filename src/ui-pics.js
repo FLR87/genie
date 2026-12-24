@@ -337,8 +337,13 @@
     $('x').onclick = U.closeSheet;
     const read = () => ({ picProvider: $('ps-prov').value, imageModel: $('ps-model').value.trim() || Pictures.PIC.model, comfyUrl: $('ps-curl').value.trim() || 'http://127.0.0.1:8188', comfyEngine: $('ps-eng').value, picUrl: $('ps-purl').value.trim(), picPreset: $('ps-pset').value, autoSelfie: $('ps-self').value, selfiesPerDay: Math.min(20, Math.max(1, Number($('ps-selfday').value) || 3)), outfitPics: $('ps-outfit').value, outfitInitiative: $('ps-init').value, showPics: $('ps-show').value, picRes: $('ps-res').value, seriesLower: $('ps-serlow').value, userSex: $('ps-usex').value, userLooks: $('ps-ulooks').value.trim().slice(0, 400), eyesModel: $('ps-eyes').value.trim() });
     $('ps-prov').onchange = () => { const v = $('ps-prov').value; $('ps-or').hidden = v !== 'openrouter'; $('ps-cf').hidden = v !== 'comfy'; $('ps-kb').hidden = v !== 'kobold'; };
-    $('ps-save').onclick = () => { Object.assign(U.st, read()); U.saveSettings(); say('Saved.'); };
-    $('ps-me').onclick = () => { Object.assign(U.st, read()); U.saveSettings(); U.meSheet(); };
+    function savePictureFields() {
+      const fields = read();
+      if (fields.userLooks !== U.st.userLooks || fields.userSex !== U.st.userSex) fields.meId = '';
+      Object.assign(U.st, fields);
+    }
+    $('ps-save').onclick = () => { savePictureFields(); U.saveSettings(); say('Saved.'); };
+    $('ps-me').onclick = () => { savePictureFields(); U.saveSettings(); U.meSheet(); };
     $('ps-inst').onclick = () => window.open(Pictures.COMFY.installer, '_blank');
     $('ps-ccheck').onclick = async () => { say('Asking ComfyUI…'); try { say('ComfyUI is ready: ' + Pictures.comfyName(await Pictures.comfyDetect($('ps-curl').value.trim() || 'http://127.0.0.1:8188', true))); } catch (e) { say(e.message, true); } };
     $('ps-kcheck').onclick = async () => { say('Asking KoboldCpp…'); try { const n = await Pictures.koboldImageModel($('ps-purl').value.trim() || U.st.localUrl || 'http://localhost:5001'); say(n ? 'KoboldCpp has the image model: ' + n : 'KoboldCpp answers, but no image model is loaded.', !n); } catch (e) { say(e.message, true); } };
