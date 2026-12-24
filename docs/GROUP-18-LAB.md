@@ -70,3 +70,7 @@ Measured on the owner's base picture `g18_v2` (three standing or kneeling adults
 - Colour match and feather width at the paste seam.
 - Whether SAM 3.1 separates three people in contact well enough to use as masks. Standing and kneeling side by side: yes (3.3). Tangled contact: not tried.
 - Qwen Lightning makes a painterly, oversaturated look; v3 (24 steps, no Lightning) took over 8 minutes and looked more photographic. Not decided.
+
+## 7. Crop pass in the app (0.26.16)
+
+The man's pass now runs on a crop of his groin lifted to 1024 px (`src/pictures-crop.js`): zone mask by SAM 3.1 → square crop (×1.8, ≥288 px) → one male pass with colour match (`reinhard_lab`) → scaled back, pasted through the feathered zone mask on a canvas. `wavelet` colour stays rejected (ghost of the old member). Orientation finding stays in `ZONE.sayMan` (camera at waist height, member on top of the scrotum, back of the shaft to the camera). Open: the «difference zone» for a member drawn far from the groin is not in the crop path; the pose-reference rod and the smudge on Mia's thigh at 45° are not touched by this step.

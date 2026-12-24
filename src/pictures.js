@@ -537,6 +537,8 @@ const Pictures = (function () {
     const shown = tag => [(o.color ? 'cm_' : 'dec_') + tag, 0];
     if (wantW) pass('F', o.fem, ZONE.sayWomen, ZONE.noWomen, ZONE.strength);
     if (wantM) pass('M', o.male, ZONE.sayMan, ZONE.noMan, ZONE.strengthMan);
+    // 0.26.16: a crop of the groin (src/pictures-crop.js): only the man's colour-matched pass is wanted, the paste is done there through its own mask
+    if (o.crop) { g.save = { class_type: 'SaveImage', inputs: { images: shown('M'), filename_prefix: 'genie' } }; return g; }
     // SAM 3.1: the people and the groin spots, on the drawn picture and on each pass (the new anatomy may reach a little beyond the old)
     g.ck = { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: o.sam } };
     const word = (k, text) => { g['t_' + k] = { class_type: 'CLIPTextEncode', inputs: { clip: ['ck', 1], text } }; };
@@ -587,11 +589,18 @@ const Pictures = (function () {
     for (const [n, i] of [['SAM3_Detect', 'threshold'], ['MaskComposite', 'operation'], ['GrowMask', 'expand'], ['ImageBlur', 'blur_radius'], ['ImageCompositeMasked', 'x'], ['ImageToMask', 'channel'], ['MaskToImage', 'mask']]) if ((await cchoices(url, n, i)) === null) return null;
     const color = ((await cchoices(url, 'ColorTransfer', 'method')) || []).includes(ZONE.colorMethod), diff = ((await cchoices(url, 'ImageBlend', 'blend_mode')) || []).includes('difference') && (await cchoices(url, 'ThresholdMask', 'value')) !== null;
     const fem = o.women ? pick(lorasOf(d), /sexgod|female/i) || lorasOf(d)[0] || '' : '', male = o.man && d.male ? d.male : '';
-    const base = cbase(url), image = await comfyUpload(base, src), graph = zoneWorkflow(d, { image, w: size.w, h: size.h, seed: o.seed, sam, fem, male, color, diff }); if (!graph) return null;
-    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, graph), client_id: 'genie' }) });
-    if (!r.ok) throw await readError(r, 'ComfyUI');
-    const id = (await r.json()).prompt_id; if (o.onQueued) o.onQueued(id);
-    const res = await comfyResult(url, id, o.seed); return { src: res.src, seed: res.seed };
+    // 0.26.16: the man on a crop of his groin lifted to ~1024 px (browser only, after the women's pass); without that, or when no zone is found, he is fixed by the one-graph pass as before
+    const crop = !!male && typeof GroinCrop !== 'undefined' && GroinCrop.can(), base = cbase(url);
+    const run = async (pic, f, m) => {
+      const graph = zoneWorkflow(d, { image: await comfyUpload(base, pic), w: size.w, h: size.h, seed: o.seed, sam, fem: f, male: m, color, diff }); if (!graph) return null;
+      const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, graph), client_id: 'genie' }) });
+      if (!r.ok) throw await readError(r, 'ComfyUI');
+      const id = (await r.json()).prompt_id; if (o.onQueued) o.onQueued(id);
+      return comfyResult(url, id, o.seed);
+    };
+    let res = await run(src, fem, crop ? '' : male);
+    if (crop) { const m = await GroinCrop.manPass(url, d, res ? res.src : src, { sam, male, color, seed: o.seed, onQueued: o.onQueued }); res = m ? { src: m.src, seed: o.seed } : await run(res ? res.src : src, '', male) || res; }
+    return res ? { src: res.src, seed: res.seed } : null;
   }
   // wait for a queued ComfyUI prompt and fetch its picture: { src, cost, seed }
   async function comfyResult(url, id, seed) {
@@ -887,6 +896,6 @@ const Pictures = (function () {
   // does this provider keep her face when she changes clothes (takes a reference picture)?
   const takesRef = st => st.picProvider === 'openrouter' || st.picProvider === 'comfy' || (st.picProvider === 'kobold' && (KPIC.presets[st.picPreset || 'kontext'] || {}).ref !== false);
 
-  return { engineOf, kleinWorkflow, ZONE, pngSize, zoneWorkflow, comfyAnatomyPass, PHOTO_SIZES, EYES, photoAsk, parsePhoto, traitLine, fixDraft, FIX, comfySpots, samWorkflow, parseBoxes, improveSpots, photoDraft, selfieDraft, showDraft, showAsk, parseShow, SHOW_REQ, SERIES_REQ, seriesCount, seriesAsk, parseSeries, seriesDraft, camera, RES, resScale, scaled, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, POSE_V, ARMS, outfitKey, newestLook, oldPose, nearestLook, provider, takesRef, explicitOk, nudity, trAsk, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, roomClothesAsk, parseRoomClothes, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
+  return { engineOf, kleinWorkflow, ZONE, cbase, comfyUpload, comfyComplete, pngSize, zoneWorkflow, comfyAnatomyPass, PHOTO_SIZES, EYES, photoAsk, parsePhoto, traitLine, fixDraft, FIX, comfySpots, samWorkflow, parseBoxes, improveSpots, photoDraft, selfieDraft, showDraft, showAsk, parseShow, SHOW_REQ, SERIES_REQ, seriesCount, seriesAsk, parseSeries, seriesDraft, camera, RES, resScale, scaled, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, POSE_V, ARMS, outfitKey, newestLook, oldPose, nearestLook, provider, takesRef, explicitOk, nudity, trAsk, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, roomClothesAsk, parseRoomClothes, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Pictures;

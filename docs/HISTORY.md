@@ -1,5 +1,12 @@
 # HISTORY — Genie (newest first)
 
+## 0.26.16 — the man's groin redrawn on a crop lifted to ~1024 px (branch exp/group-18-fix, not on main)
+- Lab finding (docs/GROUP-18-LAB.md): a crop of the groin lifted 4x gives clearly better skin and anatomy than a pass over the whole picture. Now in the app: `src/pictures-crop.js` (`GroinCrop`).
+- Flow of `Pictures.comfyAnatomyPass` with a man: the women's pass as before (one graph, SEXGOD only) → `GroinCrop.manPass`: SAM 3.1 marks the man's groin zone (`zoneMaskWorkflow`: his crotch/penis spots inside his own mask minus the women, breasts and nipples out, grown and feathered like the zone pass) → the box of that mask, made square (×1.8, at least 288 px, kept inside the picture), is cut out and lifted to 1024 → one male pass (`zoneWorkflow` with `crop: true`: Qwen edit + his LoRA 0.7, 8 steps, colours matched to the crop) → scaled back and pasted on a canvas through the same feathered mask, so every pixel outside the zone stays as drawn.
+- Falls back to the old one-graph man's pass when there is no canvas (Node) or no zone was found. Not done in the crop: the «difference zone» (a member drawn far from the groin is not replaced by this path).
+- Not tried on a real picture yet (no ComfyUI in the build session): to test on the owner's PC with the 0.26.16 test build.
+- Tests 204/204 (new: mask graph, crop graph, box and square).
+
 ## 0.26.15 — the man's member drawn «as the camera sees it» + a wider feather (branch exp/group-18-fix, not on main)
 - Owner's diagnosis of the failed drawings: the model draws the member as if viewed from BELOW, turned 180° around its axis (glans seen from the wrong side) and hanging under the scrotum. `ZONE.sayMan` now names the camera (waist height, never below), the order of the parts (the penis lies in front of the scrotum, on top of it, starting at the pubic hair) and the side that faces the camera (back of the shaft; glans a smooth dome, no underside, no frenulum). `ZONE.noMan` lists the opposite wording.
 - Lab (groin crop 256→1024, male LoRA 0.7): the old «hanging in front» wording put the member under the scrotum in 3 of 4 seeds; the new one in front of/on the scrotum in 4 of 4. On the side-by-side picture the app graph now gives a short member on top of the scrotum, normal proportions; the glans is still sometimes odd (a split-looking slit).

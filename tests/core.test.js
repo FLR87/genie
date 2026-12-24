@@ -1617,3 +1617,25 @@ test('0.26.13: pngSize reads the size of a ComfyUI picture from its header, noth
   assert.deepStrictEqual(P.pngSize(hdr(1248, 832)), { w: 1248, h: 832 }); assert.deepStrictEqual(P.pngSize(hdr(832, 1248)), { w: 832, h: 1248 });
   assert.strictEqual(P.pngSize('data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/'), null); assert.strictEqual(P.pngSize(''), null); assert.strictEqual(P.pngSize(null), null);
 });
+test('0.26.16: the man\'s groin on a crop lifted to ~1024: the mask graph, the box and the square, the crop graph is one colour-matched male pass', () => {
+  const P = require('../src/pictures.js'), GC = require('../src/pictures-crop.js'), d = { kind: 'qwen', unet: 'u.gguf', clip: 'c.safetensors', vae: 'v.safetensors', lora: 'light.safetensors', cfgnorm: true, v2511: true };
+  // the mask graph: SAM only (no model, no sampler), his spots inside his own mask minus the women, breasts out, grown and feathered as in the zone pass; the result is node «save»
+  const m = GC.zoneMaskWorkflow({ image: 'a.png', sam: 'sam3.safetensors' });
+  for (const [k, nd] of Object.entries(m)) for (const v of Object.values(nd.inputs)) if (Array.isArray(v)) assert(m[v[0]], k + ' points at a missing node ' + v[0]);
+  assert(!Object.values(m).some(x => /Unet|KSampler|Lora|CLIPLoader/.test(x.class_type))); assert.deepStrictEqual(m.save.inputs.images, ['bl2_M', 0]);
+  assert.strictEqual(m.zg_M.inputs.expand, P.ZONE.grow); assert.deepStrictEqual(m.zb_M.inputs.source, ['bm', 0]); assert.strictEqual(m.pe_M.inputs.operation, 'subtract'); assert.deepStrictEqual(m.pe_M.inputs.source, ['d_W', 0]);
+  assert.strictEqual(m.bl2_M.inputs.blur_radius, P.ZONE.blur2); assert.strictEqual(m.bl2_M.inputs.sigma, P.ZONE.sigma2);
+  // the crop graph: the man's pass alone, colour matched to the crop itself, saved right after; no SAM, no women
+  const c = P.zoneWorkflow(d, { image: 'crop.png', w: 1024, h: 1024, seed: 3, male: 'M.safetensors', color: true, crop: true });
+  for (const [k, nd] of Object.entries(c)) for (const v of Object.values(nd.inputs)) if (Array.isArray(v)) assert(c[v[0]], k + ' points at a missing node ' + v[0]);
+  assert.deepStrictEqual(c.save.inputs.images, ['cm_M', 0]); assert.deepStrictEqual(c.cm_M.inputs.image_ref, ['img', 0]); assert.strictEqual(c.lat.inputs.width, 1024); assert.strictEqual(c.l_M.inputs.strength_model, P.ZONE.strengthMan);
+  assert(!c.ck && !c.l_F && !c.c_M && !Object.values(c).some(x => x.class_type === 'SAM3_Detect')); assert.strictEqual(c.ks_M.inputs.steps, 8);
+  assert(GC.CROP.out % 16 === 0 && GC.CROP.out === 1024);
+  // the box of a mask (red channel of RGBA), none when empty
+  const w = 10, h = 8, px = new Uint8Array(w * h * 4); for (const [x, y] of [[2, 3], [5, 4], [4, 6]]) px[(y * w + x) * 4] = 200; px[(0 * w + 0) * 4] = 100;
+  assert.deepStrictEqual(GC.maskBox(px, w, h, 128), { x: 2, y: 3, w: 4, h: 4 }); assert.strictEqual(GC.maskBox(new Uint8Array(w * h * 4), w, h, 128), null);
+  // the square: padded, at least CROP.least, never outside the picture, never larger than its shorter side
+  const q = GC.square({ x: 600, y: 500, w: 100, h: 60 }, 1248, 832); assert.strictEqual(q.s, Math.max(GC.CROP.least, 180)); assert(q.x >= 0 && q.y >= 0 && q.x + q.s <= 1248 && q.y + q.s <= 832);
+  const e = GC.square({ x: 1200, y: 800, w: 48, h: 32 }, 1248, 832); assert.strictEqual(e.s, GC.CROP.least); assert(e.x + e.s === 1248 && e.y + e.s === 832);
+  assert.strictEqual(GC.square({ x: 0, y: 0, w: 2000, h: 2000 }, 1248, 832).s, 832);
+});
