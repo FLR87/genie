@@ -1,6 +1,6 @@
 # GROUP-18-LAB: findings on 18+ pictures of three adults (lab notes, 2026-12-23/24)
 
-Written after a night of experiments in the owner's own ComfyUI (Qwen Image Edit 2511 Q4_K_M, GGUF). Nothing here is on `main`; the code side is only the 0.26.12 stack clean-up on branch `exp/group-18-fix`. This file is the plan for the next step (the masked per-person pass) and the record of what did and did not work, so nobody repeats the dead ends.
+Written after a night of experiments in the owner's own ComfyUI (Qwen Image Edit 2511 Q4_K_M, GGUF). Nothing here is on `main`; the code side is on branch `exp/group-18-fix`: the 0.26.12 stack clean-up and, since 0.26.13, the masked per-person anatomy pass (section 3.3). This file is the record of what did and did not work, so nobody repeats the dead ends, and the plan for what is left.
 
 Pictures stay on the owner's PC and are **not** committed. They are in ComfyUI `output/genie-lab/` (names below). Do not add pictures or prompts with explicit wording to the repo.
 
@@ -40,6 +40,15 @@ The mirror pass for women is expected to be the same with only SEXGOD. **Not tes
 - Colour-coded mannequins give automatic per-person masks by hue (`mask_hard_mia/marisol/man.png` in ComfyUI `input`). Grey mannequins do not.
 - The face reference must be a collage of faces only (crop the top of each reference), or clothing leaks.
 
+### 3.3 SAM 3.1 finds the people and the groin zones (2026-12-24, in the app since 0.26.13)
+Measured on the owner's base picture `g18_v2` (three standing or kneeling adults, 1248x832):
+- Text prompts per person work: `woman:3` returns exactly the two women (scores 0.91, 0.91), `man:3` the man, with disjoint masks (IoU 0). `man:3` returns the same man twice (IoU 0.99), so use the union (`individual_masks: false`), not a count. `person:5` returns five overlapping boxes: do not use it.
+- Zones by text: `crotch:6` (0.80 and 0.46) and `penis:3` (0.63, 0.55) both land on the man's groin. `genitals` finds nothing, `groin` hits women's hips and the whole image: do not use those two. `vulva` found the (female-looking) mix on the base picture at 0.72, but it is the same spot, so it is not needed.
+- Small false spots appear on nipples and breasts (scores 0.26 to 0.63, higher on a pass output). They are removed by taking the other people out of each person's mask (`mask - neighbours`), not by a threshold: raising the threshold would also drop the new anatomy of the pass (its penis box scored only 0.45).
+- An empty detection returns an all-zero mask of the picture's size (`GrowMask` and the rest accept it), so a graph that finds nothing pastes nothing and does not fail.
+- Order of the graph: Qwen pass for the women (female LoRA only), Qwen pass for the man (male LoRA only), both from the drawn picture; SAM on the drawn picture and on each pass output; zone = spots of the picture and of the pass inside that person's mask, grown 36 px, blurred (radius 14), pasted women first and then the man. Result on the base picture: 2.9 % of the frame changed, a whole man's groin and nothing above the waist; with the whole body as the mask instead the torso was repainted smoother and halos showed around the women (`g18_pp1`, do not use). Lab files: `g18_pp1_*` (whole-body mask), `g18_pp2_zone` (zones), `g18_code1`, `g18_code2_zone` (graph built by the app code).
+- The women's pass did nothing visible here: in this pose their groin is hidden, SAM found no spot on them, nothing was pasted. It is still **not proven** on a picture where it matters.
+
 ## 4. What did not work (do not retry as is)
 
 - A tangled contact pose of three in a single pass (`contact_a`, `contact_b`, `contact_c`): either the model invents its own composition, or the pose holds with duplicated heads, knotted hands, lost faces and an unreadable contact zone. Strength and end-percent sweeps between 0.5 and 1.0, with and without the couple LoRA, did not fix it. It is a limit of the model, not of the parameters.
@@ -49,14 +58,14 @@ The mirror pass for women is expected to be the same with only SEXGOD. **Not tes
 
 ## 5. Plan (in order)
 
-1. **Masked per-person pass in the app.** After the group picture: SAM 3.1 finds each person (reuse `comfySpots` / `samWorkflow`, text prompts per person), then one edit pass per person with only the LoRA for that person's sex, then a feathered paste-back into the original. Order: women first, then the man, each limited to its own mask so a later pass cannot touch an earlier fix. Skip or warn when two masks overlap strongly (contact): there is no safe per-person split there yet. This is `docs/GROUP.md` step B2.
+1. **Masked per-person pass in the app. DONE in 0.26.13 for pictures of three** (`Pictures.comfyAnatomyPass`, see 3.3). Still to check on real pictures: women's groin visible, people overlapping strongly (masks may merge: then a zone can land on a neighbour; consider skipping when `woman` and `man` masks overlap by more than a few percent), colour match at the seam, whether pairs (her and him) should get it too (they work today, so left alone).
 2. **Faces-only reference collage** for three-person pictures; keep «exactly N people, each once» in the Qwen prompt.
 3. **Optional, later:** depth ControlNet (`qwen_image_depth_diffsynth_controlnet`, from the same Comfy-Org repository as the canny one) with a depth pass exported from the owner's 3D scene, which should give cleaner limbs than canny; and staged pictures: a pair first (works already), the third person added by a masked pass with a control picture limited to that region.
 4. **Not now:** tangled three-person contact poses in one pass.
 
 ## 6. Open questions
 
-- Does the women-only pass (SEXGOD only) fix the female side as cleanly as the male pass fixed the male side? Needs a test on a picture where the mix shows on a woman (a penis on Marisol appeared once, `pose_hard`).
+- Does the women-only pass (SEXGOD only) fix the female side as cleanly as the male pass fixed the male side? Needs a test on a picture where a woman's groin is visible and wrong (a penis on Marisol appeared once, `pose_hard`). In the app the pass is in place but unproven for them.
 - Colour match and feather width at the paste seam.
-- Whether SAM 3.1 separates three people in contact well enough to use as masks. The `contact_canny_*` edge pictures suggest the bodies are readable, but masks were not tried.
+- Whether SAM 3.1 separates three people in contact well enough to use as masks. Standing and kneeling side by side: yes (3.3). Tangled contact: not tried.
 - Qwen Lightning makes a painterly, oversaturated look; v3 (24 steps, no Lightning) took over 8 minutes and looked more photographic. Not decided.

@@ -92,6 +92,12 @@
     if (r.cost) Core.addSpend(ls, r.cost, 'picture'); else if (P.paid) Core.addSpend(ls, 0.02, 'picture');
     return r;
   }
+  // 0.26.13: the anatomy of a finished explicit picture of two or three, fixed one person at a time on his own ComfyUI (docs/GROUP-18-LAB.md). → { src } or null (it cannot here): the picture stays as drawn
+  async function anatomy(src, o) {
+    if (U.st.picProvider !== 'comfy' || !Pictures.explicitOk(U.st)) return null;
+    const j = job;
+    return Pictures.comfyAnatomyPass(U.st.comfyUrl, src, Object.assign({}, o, { onQueued: id => { if (j) j.comfyId = id; if (o && o.onQueued) o.onQueued(id); } }));
+  }
   const cancel = async () => { if (!job) return; job.cancelled = true; if (job.comfyId) { try { await Pictures.comfyCancel(U.st.comfyUrl, job.comfyId); } catch (e) {} } };
 
   // ---------- the bubble ----------
@@ -345,7 +351,7 @@
   }
 
   U.paintBubble = () => { if (bub) paintBubble(); };
-  U.pics = { all: c => own(c), get: id => pics.find(p => p.id === id), add: async p => { pics.push(p); await put(p); if (p.kind === 'look') repaint(); }, save: async p => { cropCache.delete(p.id); await put(p); if (p.kind === 'look') repaint(); }, remove: U.onPicDelete, refOf, wearNow, check, draw, uid, faceKey, crop, busy: () => queue.length > 0, run, dequeue, queueLength: () => queue.length };
+  U.pics = { all: c => own(c), get: id => pics.find(p => p.id === id), add: async p => { pics.push(p); await put(p); if (p.kind === 'look') repaint(); }, save: async p => { cropCache.delete(p.id); await put(p); if (p.kind === 'look') repaint(); }, remove: U.onPicDelete, refOf, wearNow, check, draw, anatomy, uid, faceKey, crop, busy: () => queue.length > 0, run, dequeue, queueLength: () => queue.length };
   U.reloadPics = async () => { variants = []; await load(); paintBubble(); };
   U.wipePics = id => tx('readwrite', st => { const r = st.index('card').getAllKeys(id); r.onsuccess = () => r.result.forEach(k => st.delete(k)); });
   U.picView = () => picView(); U.facesSheet = () => facesSheet(); U.picSettings = () => picSettings();

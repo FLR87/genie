@@ -487,6 +487,93 @@ const Pictures = (function () {
     // 0.23.10: her hands are left alone: on the owner's PC a redraw gave them wrinkles or, gentler, only less detail than they had. «Fix a spot» still does one on demand
     return (o && o.hands ? hands : []).concat(face ? [at(face, 'face', 1.35)] : []).filter(s => s.share <= 0.5);
   }
+  // 0.26.13 (docs/GROUP-18-LAB.md): the anatomy of a picture of two or three adults, fixed one person at a time. The 18+ LoRAs act on the whole image, so the female and the male
+  // concept bleed onto every body (a woman's mound above a man's penis). Two edit passes of the finished picture, the women with the female LoRA alone and the man with the male LoRA alone,
+  // and then only the small zone of each one's groin is pasted back, so every other pixel (faces, hands, hair) stays exactly as it was drawn. SAM 3.1 finds the people and the zones, all inside one ComfyUI graph
+  const ZONE = {
+    strength: 0.9, grow: 36, blur: 14, sigma: 7, edge: 8, person: 0.4, spot: 0.3,
+    ask: { women: 'woman:3', man: 'man:3', crotch: 'crotch:6', penis: 'penis:3' },
+    sayWomen: 'Edit this photo. Change only the groin area of the women, keep everything else exactly the same: their faces, hair, cat ears and tails, the other people, the room, the pose. The women have natural female anatomy only, with a small neat patch of pubic hair, and no male parts. Photorealistic skin.',
+    sayMan: 'Edit this photo. Change only the groin of the man, keep everything else exactly the same: his face, the women, the room, the pose. The man has normal male anatomy only: a natural penis hanging over a natural scrotum, with a small patch of pubic hair at the base. Remove the female-shaped hairy mound and any vulva or labia from his body. Photorealistic skin.',
+    noWomen: 'penis, male genitals on a woman, scrotum, ', noMan: 'vulva, labia, female genitals on a man, female pubic mound, ',
+  };
+  // width and height of a PNG data URL (ComfyUI saves PNG), or null
+  function pngSize(src) {
+    const m = /^data:image\/png;base64,([A-Za-z0-9+/]{40})/.exec(src || ''); if (!m) return null;
+    const b = atob(m[1]); if (b.charCodeAt(1) !== 80 || b.charCodeAt(2) !== 78) return null;
+    const u = i => b.charCodeAt(i) * 16777216 + (b.charCodeAt(i + 1) << 16) + (b.charCodeAt(i + 2) << 8) + b.charCodeAt(i + 3);
+    return { w: u(16), h: u(20) };
+  }
+  // o: { image (uploaded name), w, h (multiples of 16), seed, sam (checkpoint), fem (female LoRA name or ''), male (male LoRA name or '') } → the API graph, or null when nobody is to be fixed. The result is the node «save»
+  function zoneWorkflow(d, o) {
+    const wantW = !!o.fem, wantM = !!o.male; if (!wantW && !wantM) return null;
+    const g = {}, sd = o.seed != null ? o.seed : Math.floor(Math.random() * 1e9), neg0 = COMFY.negative;
+    g.unet = { class_type: 'UnetLoaderGGUF', inputs: { unet_name: d.unet } };
+    g.vae = { class_type: 'VAELoader', inputs: { vae_name: d.vae } };
+    g.lat = { class_type: 'EmptySD3LatentImage', inputs: { width: o.w, height: o.h, batch_size: 1 } };
+    g.img = { class_type: 'LoadImage', inputs: { image: o.image } };
+    g.clip = { class_type: 'CLIPLoader', inputs: { clip_name: d.clip, type: 'qwen_image', device: 'default' } };
+    let base = ['unet', 0]; if (d.lora) { g.lora = { class_type: 'LoraLoaderModelOnly', inputs: { model: base, lora_name: d.lora, strength_model: 1 } }; base = ['lora', 0]; }
+    const pass = (tag, lora, say, bad) => {
+      g['l_' + tag] = { class_type: 'LoraLoaderModelOnly', inputs: { model: base, lora_name: lora, strength_model: ZONE.strength } };
+      g['sh_' + tag] = { class_type: 'ModelSamplingAuraFlow', inputs: { model: ['l_' + tag, 0], shift: d.v2511 ? 3.1 : 3 } };
+      let model = ['sh_' + tag, 0]; if (d.cfgnorm) { g['no_' + tag] = { class_type: 'CFGNorm', inputs: { model, strength: 1 } }; model = ['no_' + tag, 0]; }
+      const enc = t => ({ class_type: 'TextEncodeQwenImageEditPlus', inputs: { clip: ['clip', 0], prompt: t, vae: ['vae', 0], image1: ['img', 0] } });
+      g['p_' + tag] = enc(say); g['n_' + tag] = enc(bad + neg0);
+      let pos = ['p_' + tag, 0], ng = ['n_' + tag, 0];
+      if (d.refMethod) {
+        g['pm_' + tag] = { class_type: 'FluxKontextMultiReferenceLatentMethod', inputs: { conditioning: pos, [d.refMethod.name]: d.refMethod.value } };
+        g['nm_' + tag] = { class_type: 'FluxKontextMultiReferenceLatentMethod', inputs: { conditioning: ng, [d.refMethod.name]: d.refMethod.value } };
+        pos = ['pm_' + tag, 0]; ng = ['nm_' + tag, 0];
+      }
+      g['ks_' + tag] = { class_type: 'KSampler', inputs: { model, positive: pos, negative: ng, latent_image: ['lat', 0], seed: sd, steps: d.lora ? 8 : d.v2511 ? 40 : 20, cfg: d.lora ? 1 : d.v2511 ? 3 : 2.5, sampler_name: 'euler', scheduler: 'simple', denoise: 1 } };
+      g['dec_' + tag] = { class_type: 'VAEDecode', inputs: { samples: ['ks_' + tag, 0], vae: ['vae', 0] } };
+    };
+    if (wantW) pass('F', o.fem, ZONE.sayWomen, ZONE.noWomen);
+    if (wantM) pass('M', o.male, ZONE.sayMan, ZONE.noMan);
+    // SAM 3.1: the people and the groin spots, on the drawn picture and on each pass (the new anatomy may reach a little beyond the old)
+    g.ck = { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: o.sam } };
+    const word = (k, text) => { g['t_' + k] = { class_type: 'CLIPTextEncode', inputs: { clip: ['ck', 1], text } }; };
+    const see = (k, w, im, th) => { g['d_' + k] = { class_type: 'SAM3_Detect', inputs: { model: ['ck', 0], image: [im, 0], conditioning: ['t_' + w, 0], threshold: th, refine_iterations: 0, individual_masks: false } }; };
+    const mix = (id, op, a, b) => { g[id] = { class_type: 'MaskComposite', inputs: { destination: a, source: b, x: 0, y: 0, operation: op } }; return [id, 0]; };
+    const grow = (id, m, n) => { g[id] = { class_type: 'GrowMask', inputs: { mask: m, expand: n, tapered_corners: true } }; return [id, 0]; };
+    word('crotch', ZONE.ask.crotch); see('C0', 'crotch', 'img', ZONE.spot);
+    let out = ['img', 0];
+    const paste = (k, passId, zone) => {
+      g['mi_' + k] = { class_type: 'MaskToImage', inputs: { mask: grow('zg_' + k, zone, ZONE.grow) } };
+      g['bl_' + k] = { class_type: 'ImageBlur', inputs: { image: ['mi_' + k, 0], blur_radius: ZONE.blur, sigma: ZONE.sigma } };
+      g['mb_' + k] = { class_type: 'ImageToMask', inputs: { image: ['bl_' + k, 0], channel: 'red' } };
+      g['c_' + k] = { class_type: 'ImageCompositeMasked', inputs: { destination: out, source: [passId, 0], x: 0, y: 0, resize_source: false, mask: ['mb_' + k, 0] } };
+      out = ['c_' + k, 0];
+    };
+    // a person's own mask has the other people taken out (SAM's masks run a little into a neighbour), so a spot on somebody else's breast or hand is never pasted
+    word('women', ZONE.ask.women); word('man', ZONE.ask.man); see('W', 'women', 'img', ZONE.person); see('M', 'man', 'img', ZONE.person);
+    if (wantW) {
+      see('CF', 'crotch', 'dec_F', ZONE.spot);
+      paste('W', 'dec_F', mix('z_W', 'multiply', mix('zo_W', 'or', ['d_C0', 0], ['d_CF', 0]), mix('pe_W', 'subtract', grow('pg_W', ['d_W', 0], ZONE.edge), ['d_M', 0])));
+    }
+    if (wantM) {
+      word('penis', ZONE.ask.penis); see('P0', 'penis', 'img', ZONE.spot); see('CM', 'crotch', 'dec_M', ZONE.spot); see('PM', 'penis', 'dec_M', ZONE.spot);
+      const spots = mix('zo3_M', 'or', mix('zo2_M', 'or', mix('zo1_M', 'or', ['d_C0', 0], ['d_P0', 0]), ['d_CM', 0]), ['d_PM', 0]);
+      paste('M', 'dec_M', mix('z_M', 'multiply', spots, mix('pe_M', 'subtract', grow('pg_M', ['d_M', 0], ZONE.edge), ['d_W', 0])));
+    }
+    g.save = { class_type: 'SaveImage', inputs: { images: out, filename_prefix: 'genie' } };
+    return g;
+  }
+  // the finished group picture (a data URL) → { src } with the anatomy fixed, or null when this ComfyUI cannot (no SAM 3.1, no LoRA, a size that is not a multiple of 16). Never throws for a missing piece
+  async function comfyAnatomyPass(url, src, o) {
+    o = o || {};
+    const d = await comfyDetect(url); if (d.kind !== 'qwen') return null;
+    const size = pngSize(src); if (!size || size.w % 16 || size.h % 16 || size.w < 256 || size.h < 256) return null;
+    const sam = pick(await cchoices(url, 'CheckpointLoaderSimple', 'ckpt_name'), /sam3/i); if (!sam) return null;
+    for (const [n, i] of [['SAM3_Detect', 'threshold'], ['MaskComposite', 'operation'], ['GrowMask', 'expand'], ['ImageBlur', 'blur_radius'], ['ImageCompositeMasked', 'x'], ['ImageToMask', 'channel'], ['MaskToImage', 'mask']]) if ((await cchoices(url, n, i)) === null) return null;
+    const fem = o.women ? pick(lorasOf(d), /sexgod|female/i) || lorasOf(d)[0] || '' : '', male = o.man && d.male ? d.male : '';
+    const base = cbase(url), image = await comfyUpload(base, src), graph = zoneWorkflow(d, { image, w: size.w, h: size.h, seed: o.seed, sam, fem, male }); if (!graph) return null;
+    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, graph), client_id: 'genie' }) });
+    if (!r.ok) throw await readError(r, 'ComfyUI');
+    const id = (await r.json()).prompt_id; if (o.onQueued) o.onQueued(id);
+    const res = await comfyResult(url, id, o.seed); return { src: res.src, seed: res.seed };
+  }
   // wait for a queued ComfyUI prompt and fetch its picture: { src, cost, seed }
   async function comfyResult(url, id, seed) {
     const base = cbase(url), t0 = Date.now();
@@ -781,6 +868,6 @@ const Pictures = (function () {
   // does this provider keep her face when she changes clothes (takes a reference picture)?
   const takesRef = st => st.picProvider === 'openrouter' || st.picProvider === 'comfy' || (st.picProvider === 'kobold' && (KPIC.presets[st.picPreset || 'kontext'] || {}).ref !== false);
 
-  return { engineOf, kleinWorkflow, PHOTO_SIZES, EYES, photoAsk, parsePhoto, traitLine, fixDraft, FIX, comfySpots, samWorkflow, parseBoxes, improveSpots, photoDraft, selfieDraft, showDraft, showAsk, parseShow, SHOW_REQ, SERIES_REQ, seriesCount, seriesAsk, parseSeries, seriesDraft, camera, RES, resScale, scaled, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, POSE_V, ARMS, outfitKey, newestLook, oldPose, nearestLook, provider, takesRef, explicitOk, nudity, trAsk, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, roomClothesAsk, parseRoomClothes, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
+  return { engineOf, kleinWorkflow, ZONE, pngSize, zoneWorkflow, comfyAnatomyPass, PHOTO_SIZES, EYES, photoAsk, parsePhoto, traitLine, fixDraft, FIX, comfySpots, samWorkflow, parseBoxes, improveSpots, photoDraft, selfieDraft, showDraft, showAsk, parseShow, SHOW_REQ, SERIES_REQ, seriesCount, seriesAsk, parseSeries, seriesDraft, camera, RES, resScale, scaled, selfieAllowed, selfieNote, selfieState, eyesPrompt, parseEyes, eyesOk, picLine, PIC, KPIC, COMFY, faceDraft, outfitDraft, POSE_V, ARMS, outfitKey, newestLook, oldPose, nearestLook, provider, takesRef, explicitOk, nudity, trAsk, hasCyr, translateAsk, parseTranslation, clothesCheckAsk, parseClothesCheck, roomClothesAsk, parseRoomClothes, parsePieces, bareState, piecesText, applyTags, pickCats, chooseAsk, parseChoice, CATS, clothesPrompt, parseClothes, imageGen, koboldImageGen, koboldImageModel, comfyDetect, comfyName, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, ageLook };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Pictures;

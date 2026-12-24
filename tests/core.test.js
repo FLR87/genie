@@ -1561,3 +1561,35 @@ test('0.26.12: three adults in 18+: the Qwen prompt says everyone appears once; 
   assert(!/appears exactly once/.test(G3.groupDraft(cast3({ preset: 't-sofa' })).prompt.klein));   // the dressed Klein prompt is unchanged
   assert(/never a bare "he" or "she"/.test(G3.sceneAsk(['Marisol', 'the man'], 'x', 'uk', true)[0].content));
 });
+test('0.26.13: the anatomy pass of a group picture: one graph, each sex its own LoRA, only a groin zone of each is pasted back', () => {
+  const P = require('../src/pictures.js'), d = { kind: 'qwen', unet: 'u.gguf', clip: 'c.safetensors', vae: 'v.safetensors', lora: 'light.safetensors', cfgnorm: true, v2511: true, refMethod: { name: 'reference_latents_method', value: 'index_timestep_zero' } };
+  const o = { image: 'a.png', w: 1248, h: 832, seed: 5, sam: 'sam3.safetensors', fem: 'SEXGOD_2511.safetensors', male: 'penis_2511.safetensors' };
+  const g = P.zoneWorkflow(d, o);
+  for (const [k, nd] of Object.entries(g)) for (const v of Object.values(nd.inputs)) if (Array.isArray(v)) assert(g[v[0]], k + ' points at a missing node ' + v[0]);   // no dangling links
+  const loras = key => Object.values(g).filter(x => x.class_type === 'LoraLoaderModelOnly' && x.inputs.model[0] === key).map(x => x.inputs.lora_name);
+  assert.deepStrictEqual(loras('lora'), ['SEXGOD_2511.safetensors', 'penis_2511.safetensors']);   // each pass takes one body LoRA on top of Lightning, never both
+  assert.strictEqual(g.l_F.inputs.lora_name, 'SEXGOD_2511.safetensors'); assert.strictEqual(g.l_M.inputs.lora_name, 'penis_2511.safetensors');
+  assert(/women/.test(g.p_F.inputs.prompt) && !/penis hanging/.test(g.p_F.inputs.prompt) && /penis, male genitals on a woman/.test(g.n_F.inputs.prompt));
+  assert(/natural penis/.test(g.p_M.inputs.prompt) && /vulva, labia/.test(g.n_M.inputs.prompt));
+  assert.strictEqual(g.ks_F.inputs.steps, 8); assert.strictEqual(g.ks_F.inputs.cfg, 1); assert.strictEqual(g.lat.inputs.width, 1248);
+  // the picture is only touched where a mask says so: women first, then the man on top of that, the result is node «save»
+  assert.deepStrictEqual(g.c_W.inputs.destination, ['img', 0]); assert.deepStrictEqual(g.c_M.inputs.destination, ['c_W', 0]); assert.deepStrictEqual(g.save.inputs.images, ['c_M', 0]);
+  assert.strictEqual(g.c_W.inputs.resize_source, false); assert.strictEqual(g.zg_M.inputs.expand, P.ZONE.grow); assert(P.ZONE.grow <= 60, 'a zone is small, not a whole body');
+  // each zone is the groin spots (the drawn picture and the pass) inside that person's own mask
+  assert.strictEqual(g.z_M.inputs.operation, 'multiply'); assert.deepStrictEqual(g.z_M.inputs.source, ['pe_M', 0]); assert.deepStrictEqual(g.pg_M.inputs.mask, ['d_M', 0]); assert.deepStrictEqual(g.pg_W.inputs.mask, ['d_W', 0]);
+  // the other people are taken out of a person's mask: the man's mask minus the women, the women's minus the man
+  assert.strictEqual(g.pe_M.inputs.operation, 'subtract'); assert.deepStrictEqual(g.pe_M.inputs.source, ['d_W', 0]); assert.strictEqual(g.pe_W.inputs.operation, 'subtract'); assert.deepStrictEqual(g.pe_W.inputs.source, ['d_M', 0]);
+  assert.strictEqual(g.t_women.inputs.text, 'woman:3'); assert.strictEqual(g.t_man.inputs.text, 'man:3');
+  // women only / man only / nobody
+  const w = P.zoneWorkflow(d, Object.assign({}, o, { male: '' })), m = P.zoneWorkflow(d, Object.assign({}, o, { fem: '' }));
+  assert(w.c_W && !w.c_M && !w.l_M && !w.ks_M && w.save.inputs.images[0] === 'c_W'); assert(m.c_M && !m.c_W && !m.l_F && !m.ks_F && m.c_M.inputs.destination[0] === 'img');
+  assert.strictEqual(P.zoneWorkflow(d, Object.assign({}, o, { fem: '', male: '' })), null);
+  // no Lightning, no CFGNorm, an older ComfyUI: the plain settings of the model
+  const plain = P.zoneWorkflow({ kind: 'qwen', unet: 'u', clip: 'c', vae: 'v', v2511: true }, o);
+  assert(!plain.lora && !plain.no_F && plain.ks_F.inputs.steps === 40 && plain.ks_F.inputs.cfg === 3 && !plain.pm_F && plain.p_F.inputs.image1[0] === 'img' && plain.ks_F.inputs.model[0] === 'sh_F' && plain.sh_F.inputs.model[0] === 'l_F' && plain.l_F.inputs.model[0] === 'unet');
+});
+test('0.26.13: pngSize reads the size of a ComfyUI picture from its header, nothing else', () => {
+  const P = require('../src/pictures.js'), hdr = (w, h) => { const b = Buffer.alloc(33); Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]).copy(b); b.write('IHDR', 12); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return 'data:image/png;base64,' + b.toString('base64'); };
+  assert.deepStrictEqual(P.pngSize(hdr(1248, 832)), { w: 1248, h: 832 }); assert.deepStrictEqual(P.pngSize(hdr(832, 1248)), { w: 832, h: 1248 });
+  assert.strictEqual(P.pngSize('data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/'), null); assert.strictEqual(P.pngSize(''), null); assert.strictEqual(P.pngSize(null), null);
+});
