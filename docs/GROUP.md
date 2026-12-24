@@ -130,7 +130,7 @@ Score each 0–2: people count, faces, clothes on the right person, hands and li
 | A3 ✅ 0.24.0 | Room memory, `between`, privacy of solo chats | Test: a secret told to Ruta alone is absent from every Marisol prompt |
 | B0 ✅ by hand, 2026-12-20 (no lab page) | `tools/lab.html`: runs the six scenes on Engine 1 and Engine 2, shows a grid, he scores by tapping, exports a table | He has picked the engine per preset by looking at the pictures |
 | B1 ✅ 0.25.0 (12 presets; his wardrobe is one text) | Player's avatar and outfits; `pictures-group.js`: plan, references, presets duo and trio-loose | Scenes 1, 4, 5 reach 3 of 4 |
-| B2 | Trio-close, people count, silent retries, face repair | Scenes 2, 3 reach 3 of 4 |
+| B2 | Trio-close, people count, silent retries, face repair, **per-person masked pass for 18+ anatomy** (see `docs/GROUP-18-LAB.md`) | Scenes 2, 3 reach 3 of 4 |
 | B3 | Close-ups with `who`, crop-and-redraw, series in a room, 18+ LoRA column | Scene 6 reaches 3 of 4; explicit pictures proven to make no cloud request (test) |
 
 ### What B0 showed (owner's RTX 4070 12 GB, one seed per scene, dressed)

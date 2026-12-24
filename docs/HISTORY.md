@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 2026-12-24 — lab notes: three adults in 18+ (branch exp/group-18-fix, docs only)
+- New `docs/GROUP-18-LAB.md`: root causes (stacked LoRAs, bare pronouns, LoRAs acting on the whole image, reference leaks), the working per-person pass with a paste-back, ControlNet (canny) for pose, what failed, and the plan for B2. No code change, no build bump.
+
 ## 0.26.12 — three adults in 18+: cleaner stack (branch exp/group-18-fix, not on main)
 - Found from the PNG metadata of the failed pictures (ComfyUI keeps the workflow in the file): Qwen Image Edit 2511 Q4_K_M + Lightning 8 + THREE body LoRAs (SEXGOD 2511 0.5, the old 2509 `qwen-image-edit-plus-nsfw-lora` 0.5, penis_v2 0.4). The 2509 LoRA fought the 2511 ones: painted skin, a doubled man, fused hands.
 - `comfyDetect`: when any body LoRA has «2511» in its name, only those are used (the old one stays on disk, untouched).
