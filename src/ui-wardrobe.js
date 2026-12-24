@@ -9,7 +9,17 @@
   const load = c => { try { const j = JSON.parse(ls.getItem(KEY(c))) || {}; return { items: j.items || [], outfits: j.outfits || [] }; } catch (e) { return { items: [], outfits: [] }; } };
   const save = (w, c) => ls.setItem(KEY(c), JSON.stringify(w));
   const okey = (o, c) => Pictures.outfitKey(PS().faceKey(c || U.card()), o.desc);
-  const lookOf = (o, c) => (o.pic && PS().get(o.pic)) || Pictures.newestLook(PS().all(c), okey(o, c));
+  // Read-only fallback for untouched Astra slots. Player images always win.
+  function starterLook(o, c = U.card()) {
+    if (c.id !== 'astra' || c.faceId || o.id === 'naked' || typeof ASTRA_OUTFITS === 'undefined') return null;
+    const original = BUILTIN.astra();
+    const i = original.outfits.findIndex((_, n) => o.id === 'start' + n);
+    const usual = o.id === 'usual';
+    if ((!usual && i < 0) || o.desc !== (usual ? original.appearance : original.outfits[i][1])) return null;
+    const src = usual ? AVATARS.astra.ref : ASTRA_OUTFITS[i];
+    return src ? { src, pv: Pictures.POSE_V, starter: true } : null;
+  }
+  const lookOf = (o, c) => (o.pic && PS().get(o.pic)) || Pictures.newestLook(PS().all(c), okey(o, c)) || starterLook(o, c);
   const missing = (w, c) => all(w, c).filter(o => !lookOf(o, c) && Pictures.outfitDraft(c || U.card(), o.desc, { explicit: Pictures.explicitOk(st()) }).ok);   // slots (Usual and Naked too) with no picture yet
   const oldOnes = (w, c) => all(w, c).filter(o => !o.lock && Pictures.oldPose(lookOf(o, c)) && Pictures.outfitDraft(c || U.card(), o.desc, { explicit: Pictures.explicitOk(st()) }).ok);   // drawn before the current default poses
   const reserved = who => { const c = who || U.card(), r = [{ id: 'usual', name: 'Usual', desc: c.appearance || '', reserved: true }]; if (Pictures.explicitOk(st())) r.push({ id: 'naked', name: 'Naked', desc: 'nothing, completely naked', reserved: true }); return r; };
@@ -149,7 +159,7 @@
   }
 
   // ---------- screens ----------
-  const thumb = (src, extra, big) => src ? `<img ${big ? `data-zoom="${big}" ` : ''}loading="lazy" decoding="async" src="${src}" alt="" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;display:block;${extra || ''}">`
+  const thumb = (src, extra, big) => src ? `<img ${big ? `data-zoom="${big}" ` : big === null ? 'data-big ' : ''}loading="lazy" decoding="async" src="${src}" alt="" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;display:block;${extra || ''}">`
     : `<div style="width:100%;aspect-ratio:2/3;border-radius:10px;border:1px dashed #6d5a8a;display:flex;align-items:center;justify-content:center;color:#8a7da8;font-size:12px;${extra || ''}">no picture</div>`;
   // in a room: whose wardrobe this is, one tap to switch
   const whoRow = () => U.members().length < 2 ? '' : `<div class="btns">${U.members().map(c => { const f = U.faceOf(c); return `<button data-whose="${esc(c.id)}" class="${c.id === U.card().id ? 'pri' : ''}" style="display:inline-flex;align-items:center;gap:8px">${f ? `<img src="${f}" alt="" style="width:32px;height:32px;border-radius:8px;object-fit:cover">` : ''}${esc(c.name)}</button>`; }).join('')}</div>`;
@@ -186,7 +196,7 @@
   function outfitView(w, o) {
     if (!o) { sel = null; return listView(w); }
     const l = lookOf(o), stale = l && o.drawn && o.drawn !== o.desc, ex = Pictures.explicitOk(st());
-    return head(true) + `<div style="max-width:260px;margin:0 auto">${thumb(l && l.src, 'cursor:zoom-in', l && l.id)}</div>${stale ? '<p class="hint">The description changed since this picture: draw her again.</p>' : ''}
+    return head(true) + `<div style="max-width:260px;margin:0 auto">${thumb(l && l.src, 'cursor:zoom-in', l && l.starter ? null : l && l.id)}</div>${stale ? '<p class="hint">The description changed since this picture: draw her again.</p>' : ''}
       <label class="f">Name</label><input id="o-name" value="${esc(o.name)}" ${o.reserved ? 'disabled' : ''}>
       <label class="f">What she wears (English: the picture model reads it)</label><textarea id="o-desc" rows="3" ${o.reserved ? 'disabled' : ''}>${esc(o.desc)}</textarea>${U.lang() && T(o.desc) !== o.desc ? `<p class="hint">${esc(T(o.desc))}</p>` : ''}
       <div class="btns"><button class="pri" data-oa="wear">Wear now</button><button data-oa="draw">${l ? 'Draw again' : 'Draw her in this'}</button></div>
