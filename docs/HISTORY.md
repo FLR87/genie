@@ -1,5 +1,11 @@
 # HISTORY — Genie (newest first)
 
+## 0.26.18 — the crop pass is a repair on request (branch exp/group-18-fix, not on main)
+- Lab (docs/GROUP-18-LAB.md section 8): the crop pass redraws, it does not repair, and it spoiled a good picture. So `Pictures.comfyAnatomyPass` runs it only with `o.repair`; the automatic pass after a picture of three stays the one-graph man's pass of 0.26.13.
+- New button «🔧 Fix the groin» in the full-screen viewer (`src/ui-fix.js`), only for a group picture with a naked man and 18+ on ComfyUI: the picture is made a PNG with sides of 16, `comfyAnatomyPass` with `{ man: true, repair: true }` (about three minutes), the result replaces the picture; «↩ As it was» takes it back, pressing again gives another try (new seed).
+- Next (0.26.19): the neutral pose picture as image1 plus a face collage as image2, the first pass with the male LoRA at 0.5 (lab: a clean trio 2 of 2). Open: a clean mannequin source for the public repo (Blender).
+- Tests 205/205; `tests/ui.fix.js` ok (new: the button shows only with 18+ and a naked man in a group).
+
 ## 0.26.17 — crop pass: paste mask fixed, zone stretched upwards (branch exp/group-18-fix, not on main)
 - Real bug found on the owner's picture (ComfyUI `prompt_id` of a crop pass): the redraw was good, but the paste mask came from the OLD drawing, so a new member reaching beyond it was cut (a glans on top, the shaft missing). Now the zone is also found on the NEW crop with the same SAM graph, and the two masks are united (`GroinCrop.manPass`).
 - Owner's eye: a man's member root sits at the women's mound level, above where his legs part, and SAM marks the lower part. The zone (box and mask) is stretched upwards by `CROP.up` = 25 % of its height (`GroinCrop.stretchUp`). Not proven to help on its own.

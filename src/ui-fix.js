@@ -12,7 +12,7 @@
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; return [c, g]; };
 
   function paint() {
-    const p = pic(), can = p && KINDS.includes(p.kind) && !p.group && U.st.picProvider === 'comfy'; ring.hidden = !(on && at); box.classList.toggle('fix', !!(can && on && !busy.has(p.id))); bar.hidden = !can; if (!can) return;
+    const p = pic(), can = p && KINDS.includes(p.kind) && !p.group && U.st.picProvider === 'comfy', grp = !can && p && p.group && p.nude && p.male && U.st.picProvider === 'comfy' && Pictures.explicitOk(U.st); ring.hidden = !(on && at); box.classList.toggle('fix', !!(can && on && !busy.has(p.id))); bar.hidden = !(can || grp); if (grp) return paintGroin(p); if (!can) return;
     if (busy.has(p.id)) { on = false; ring.hidden = true; bar.innerHTML = `<p class="hint">🔧 ${esc(busy.get(p.id))}</p>`; return; }
     const back = p.prev ? '<button data-fx="undo">↩ As it was</button>' : '', line = msg ? `<p class="hint">${esc(msg)}</p>` : '';
     if (!on) bar.innerHTML = `${line}<div class="btns"><button class="pri" data-fx="auto">✨ Improve</button><button data-fx="on">🔧 Fix a spot</button>${back}</div>`;
@@ -21,6 +21,27 @@
       ${part ? `<input id="fx-w" maxlength="300" placeholder="${part === 'other' ? 'What is it? For example: a bare foot on the floor' : 'In your own words, if you like'}" value="${esc(words)}">` : '<p class="hint">What is in the circle?</p>'}
       <div class="btns"><button data-fx="less" aria-label="Smaller circle">−</button><button data-fx="more" aria-label="Larger circle">+</button>${part ? `<button data-fx="strong" class="${strong ? 'pri' : ''}">Stronger</button><button class="pri" data-fx="go">Redraw</button>` : ''}<button data-fx="off">Cancel</button></div>`;
     place();
+  }
+  // 0.26.17: a picture of three with a naked man: «Fix the groin» redraws his groin on a crop lifted to ~1024 px (GroinCrop); it is a repair on request, not automatic
+  function paintGroin(p) {
+    if (busy.has(p.id)) { bar.innerHTML = `<p class="hint">🔧 ${esc(busy.get(p.id))}</p>`; return; }
+    const back = p.prev ? '<button data-fx="undo">↩ As it was</button>' : '', line = msg ? `<p class="hint">${esc(msg)}</p>` : '';
+    bar.innerHTML = `${line}<div class="btns"><button class="pri" data-fx="groin">🔧 Fix the groin</button>${back}</div>`;
+  }
+  // the picture as a PNG whose sides are multiples of 16 (the anatomy pass wants that); a few pixels of resampling
+  async function asPng16(src) { const i = await image(src), w = Math.round(i.width / 16) * 16, h = Math.round(i.height / 16) * 16, [cv, g] = canvas(w, h); g.drawImage(i, 0, 0, w, h); return cv.toDataURL('image/png'); }
+  async function groin(p) {
+    if (!p || busy.has(p.id)) return; const tell = tellOf(p); let err = '', good = '';
+    tell(PS().busy() ? 'In the queue…' : 'Redrawing his groin: about three minutes…');
+    await PS().run(async j => {
+      try {
+        if (j.cancelled) return; tell('Redrawing his groin: about three minutes…');
+        const src = p.src, fx = await Pictures.comfyAnatomyPass(U.st.comfyUrl, await asPng16(src), { man: true, repair: true, seed: Math.floor(Math.random() * 2e9), onQueued: id => { j.comfyId = id; } }); if (j.cancelled) return;
+        if (!fx || !fx.src) throw new Error('No zone found, or ComfyUI cannot do it here (it needs the male LoRA and sam3.1_multiplex_fp16.safetensors). The picture is as it was.');
+        p.prev = src; p.imp = ''; await store(p, await U.shrink(fx.src, 1280, 0.92)); good = 'Done. Not better? «As it was», or press again for another try.';
+      } catch (e) { if (!j.cancelled) err = e.message; }
+    }, 'Fix the groin');
+    finish(p, err, good || 'Stopped.');
   }
   function place() {
     if (!on || !at) return; const r = im.getBoundingClientRect(), d = size() * Math.min(r.width, r.height);
@@ -45,6 +66,7 @@
     if (a === 'strong') strong = !strong;
     if (a === 'undo') return undo(pic());
     if (a === 'go') return go(pic());
+    if (a === 'groin') { const why = PS().check(); if (why) msg = why; else return groin(pic()); }
     if (a === 'auto') { const why = PS().check(); if (why) msg = why; else return improve(pic()); }
     paint();
   });

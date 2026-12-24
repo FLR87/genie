@@ -50,6 +50,11 @@ const assert = require('assert'), fs = require('fs');
   // a tap past the picture while picking does not close the viewer; a stopped text and a nude picture without 18+ never reach ComfyUI
   const n = sent.length; await p.click('[data-fx=on]'); await tap(0.5, 0.5); await p.click('[data-part=other]'); await p.fill('#fx-w', 'a naked body'); await p.click('[data-fx=go]'); await p.waitForTimeout(300); assert(/18\+/.test(await bar()), await bar());
   await p.click('#zoom > button'); assert(!(await p.evaluate(() => document.getElementById('zoom').classList.contains('on')))); await open('pn'); await p.click('[data-fx=on]'); await tap(0.5, 0.5); await p.click('[data-part=hand]'); await p.click('[data-fx=go]'); await p.waitForTimeout(300); assert(/18\+/.test(await bar())); assert.strictEqual(sent.length, n);
+  // 0.26.17: «Fix the groin» only for a group picture with a naked man and 18+ on; the other fixes stay hidden there
+  await add('pg', { group: true, nude: true, male: true, solo: true }); await p.click('#zoom > button'); await open('pg'); assert(!(await p.isVisible('#fixbar')), '18+ off: no bar');
+  await p.evaluate(() => { GenieUI.st.adult = true; }); await p.click('#zoom > button'); await open('pg'); await p.waitForTimeout(200);
+  assert(/Fix the groin/.test(await bar()) && !/Fix a spot|Improve/.test(await bar()), await bar());
+  await p.evaluate(() => { GenieUI.st.adult = false; }); await p.click('#zoom > button');
   await p.evaluate(() => { GenieUI.zoom(AVATARS.mia.ref); }); assert(!(await p.isVisible('#fixbar')));   // a built-in picture is not stored: nothing to fix
   // the photo sheet: a close-up and a series by taps, no words to guess
   await p.click('#zoom > button'); const n2 = sent.length; let asked = '';

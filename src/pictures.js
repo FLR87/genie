@@ -590,7 +590,8 @@ const Pictures = (function () {
     const color = ((await cchoices(url, 'ColorTransfer', 'method')) || []).includes(ZONE.colorMethod), diff = ((await cchoices(url, 'ImageBlend', 'blend_mode')) || []).includes('difference') && (await cchoices(url, 'ThresholdMask', 'value')) !== null;
     const fem = o.women ? pick(lorasOf(d), /sexgod|female/i) || lorasOf(d)[0] || '' : '', male = o.man && d.male ? d.male : '';
     // 0.26.16: the man on a crop of his groin lifted to ~1024 px (browser only, after the women's pass); without that, or when no zone is found, he is fixed by the one-graph pass as before
-    const crop = !!male && typeof GroinCrop !== 'undefined' && GroinCrop.can(), base = cbase(url);
+    // 0.26.17 (lab, docs/GROUP-18-LAB.md section 8): the crop pass redraws, it does not repair, and it spoiled a good picture: only on request (o.repair, the «Fix the groin» button), never automatically
+    const crop = !!male && !!o.repair && typeof GroinCrop !== 'undefined' && GroinCrop.can(), base = cbase(url);
     const run = async (pic, f, m) => {
       const graph = zoneWorkflow(d, { image: await comfyUpload(base, pic), w: size.w, h: size.h, seed: o.seed, sam, fem: f, male: m, color, diff }); if (!graph) return null;
       const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, graph), client_id: 'genie' }) });
