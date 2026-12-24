@@ -1,5 +1,11 @@
 # HISTORY — Genie (newest first)
 
+## 0.26.17 — crop pass: paste mask fixed, zone stretched upwards (branch exp/group-18-fix, not on main)
+- Real bug found on the owner's picture (ComfyUI `prompt_id` of a crop pass): the redraw was good, but the paste mask came from the OLD drawing, so a new member reaching beyond it was cut (a glans on top, the shaft missing). Now the zone is also found on the NEW crop with the same SAM graph, and the two masks are united (`GroinCrop.manPass`).
+- Owner's eye: a man's member root sits at the women's mound level, above where his legs part, and SAM marks the lower part. The zone (box and mask) is stretched upwards by `CROP.up` = 25 % of its height (`GroinCrop.stretchUp`). Not proven to help on its own.
+- Lab result, 3 pictures, one seed each (docs/GROUP-18-LAB.md section 8): the crop pass does not repair, it redraws. On a good first pass (`r25_A_s2`, short relaxed member) it made things WORSE (half-erect, shifted); on the hard picture it gave a round bulb with a small tip. So it should not run on a good first pass; the first pass on a neutral pose picture with the male LoRA at 0.5 gave a clean trio 2 of 2.
+- Tests 205/205 (new: `stretchUp`).
+
 ## 0.26.16 — the man's groin redrawn on a crop lifted to ~1024 px (branch exp/group-18-fix, not on main)
 - Lab finding (docs/GROUP-18-LAB.md): a crop of the groin lifted 4x gives clearly better skin and anatomy than a pass over the whole picture. Now in the app: `src/pictures-crop.js` (`GroinCrop`).
 - Flow of `Pictures.comfyAnatomyPass` with a man: the women's pass as before (one graph, SEXGOD only) → `GroinCrop.manPass`: SAM 3.1 marks the man's groin zone (`zoneMaskWorkflow`: his crotch/penis spots inside his own mask minus the women, breasts and nipples out, grown and feathered like the zone pass) → the box of that mask, made square (×1.8, at least 288 px, kept inside the picture), is cut out and lifted to 1024 → one male pass (`zoneWorkflow` with `crop: true`: Qwen edit + his LoRA 0.7, 8 steps, colours matched to the crop) → scaled back and pasted on a canvas through the same feathered mask, so every pixel outside the zone stays as drawn.

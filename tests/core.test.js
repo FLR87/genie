@@ -1639,3 +1639,12 @@ test('0.26.16: the man\'s groin on a crop lifted to ~1024: the mask graph, the b
   const e = GC.square({ x: 1200, y: 800, w: 48, h: 32 }, 1248, 832); assert.strictEqual(e.s, GC.CROP.least); assert(e.x + e.s === 1248 && e.y + e.s === 832);
   assert.strictEqual(GC.square({ x: 0, y: 0, w: 2000, h: 2000 }, 1248, 832).s, 832);
 });
+
+test('0.26.17: the groin zone is stretched upwards (the root of his member sits at the women\'s mound level)', () => {
+  const GC = require('../src/pictures-crop.js');
+  const w = 8, h = 8, px = new Uint8ClampedArray(w * h * 4); for (let y = 4; y < 6; y++) for (let x = 2; x < 4; x++) px[(y * w + x) * 4] = 255;
+  const up = GC.stretchUp(px, w, h, 2);
+  assert.strictEqual(up[2 * w + 2], 255); assert.strictEqual(up[3 * w + 3], 255); assert.strictEqual(up[5 * w + 2], 255); assert.strictEqual(up[1 * w + 2], 0); assert.strictEqual(up[7 * w + 2], 0);
+  assert.deepStrictEqual(Array.from(GC.stretchUp(px, w, h, 0)).filter(v => v).length, 4);
+  assert(GC.CROP.up > 0 && GC.CROP.up < 0.5);
+});

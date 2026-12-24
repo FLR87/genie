@@ -74,3 +74,11 @@ Measured on the owner's base picture `g18_v2` (three standing or kneeling adults
 ## 7. Crop pass in the app (0.26.16)
 
 The man's pass now runs on a crop of his groin lifted to 1024 px (`src/pictures-crop.js`): zone mask by SAM 3.1 → square crop (×1.8, ≥288 px) → one male pass with colour match (`reinhard_lab`) → scaled back, pasted through the feathered zone mask on a canvas. `wavelet` colour stays rejected (ghost of the old member). Orientation finding stays in `ZONE.sayMan` (camera at waist height, member on top of the scrotum, back of the shaft to the camera). Open: the «difference zone» for a member drawn far from the groin is not in the crop path; the pose-reference rod and the smudge on Mia's thigh at 45° are not touched by this step.
+
+## 8. Neutral pose foundation, and what the crop pass does to a good picture (0.26.17)
+
+- Pose picture as image1 (a neutral colour-coded mannequin trio, turned ~25°, cleaned of its member and scrotum; `pose25_s5`) plus a face collage as image2, the first pass with 18+ LoRAs. Qwen builds the picture on image1, so without a pose picture a face-only reference gives a close, dressed portrait.
+- First pass, male LoRA strength (two seeds each, `r25_*`): **0.5** gave a clean full-length trio 2 of 2 (one natural short relaxed member, no stray parts on the women); **0** gave a blank or woman-shaped groin on the man (seed 2: a cleft, the female LoRA bleeds onto him) and drifted to a closer framing in seed 1; **0.25** drifted or stayed blank. So «make everybody female, then draw the member» does not hold: the female LoRA feminizes his groin. Keep 0.5.
+- Crop pass on top (this build: paste mask old ∪ new, zone stretched up 25 %): on the good `r25_A_s2` it made the member half-erect and shifted (worse); on the hard `g18lab_sbs` seed 12 it gave a round bulb with a small tip. The mask bug is gone (nothing is cut, no seam), the problem is the redraw itself. One seed each: a hypothesis, not statistics.
+- Conclusion for the next step: the first pass on the pose foundation is the main path; the crop pass becomes a repair that is not run on a good result (a button, not automatic), or is dropped. The 45° button stays out. The source of the mannequin (found by the owner in low quality, then cleaned and rotated by Qwen) is not clean for a public repo: a mannequin made in Blender would be.
+
