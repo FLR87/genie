@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.27.4';
+const BUILD = '0.27.5';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -315,9 +315,26 @@ const askedLength = msgs => ReplyShape.wants((msgs || []).filter(m => m.role ===
 const wantsLong = (st, msgs) => st.length === 'detailed' || ((st.length || 'auto') === 'auto' && (st.asked != null ? st.asked : askedLength(msgs)) === 'long');
 // he is opening up about something hard (Shape.heart): her impulses, whims, unfinished threads and story debts wait
 const heartOf = (st, msgs) => (st && st.mode === 'story' ? false : st && st.heart != null ? st.heart : ReplyShape.heart((msgs || []).filter(m => m.role === 'user' && !m.who && !m.pic && !m.pending).map(textOf)));
+// In ordinary Astra chat, depth follows the subject. Do not give Flash a compulsory plot.
+const astraChat = (c, st) => c.id === 'astra' && ['talk', 'companion'].includes(st.mode);
+function astraHalf(t) {
+  const m = /^\s*(emerge|unfold)[.!…\s]*$/i.exec(t);
+  return m && m[1].toLowerCase();
+}
+function astraGreeting(hist) {
+  const last = hist[hist.length - 1], prev = hist[hist.length - 2];
+  if (!last || last.role !== 'user' || last.who || last.pic) return '';
+  const half = astraHalf(textOf(last));
+  if (!half) return '';
+  const other = half === 'emerge' ? 'Unfold…' : 'Emerge…';
+  return prev && prev.role === 'assistant' && astraHalf(textOf(prev)) === astraHalf(other) ? 'complete' : other;
+}
 function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
   const d = now ? new Date(now) : new Date();
-  const lines = [memText || '', wear ? `Right now you are wearing exactly: ${String(wear).slice(0, 400)}. Nothing else; stay consistent with it until you change clothes.` : '', wardrobe || '', mood || '', impulse || '', closeScene(st, msgs) ? CLOSE_LINE : '', whimLine(c, st, msgs, now), MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, lengthLine(st, msgs),
+  const conversational = astraChat(c, st) && !closeScene(st, msgs);
+  const greeting = conversational && astraGreeting(msgs || []);
+  const brief = conversational && st.length === 'detailed';
+  const lines = [memText || '', wear ? `Right now you are wearing exactly: ${String(wear).slice(0, 400)}. Nothing else; stay consistent with it until you change clothes.` : '', wardrobe || '', mood || '', conversational ? '' : impulse || '', closeScene(st, msgs) ? CLOSE_LINE : '', whimLine(c, st, msgs, now), conversational && st.mode === 'companion' ? 'Mode: COMPANION. Familiar, playful and affectionate. Follow his lead on closeness. Use callbacks only when grounded in what he actually said.' : MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, brief ? 'Length: give full detail for substantial questions or requested scenes. For casual remarks use one or two natural sentences.' : lengthLine(st, msgs),
     st.adult ? 'Adult content (18+): ON. Explicit content between adults is allowed in Companion, Roleplay and Story when the moment calls for it. The hard limits still hold.'
       : 'Adult content (18+): OFF. Keep it tender; let intimacy fade to black. Nothing explicit.',
     (st.showPics || 'auto') !== 'off' && SERIES_WORDS.test(textOf((msgs || []).filter(m => m.role === 'user').slice(-1)[0] || {})) ? 'He asked for a series of pictures: the app draws the frames from your reply. Write ONE flowing passage of what she does and says (3 to 5 sentences). Do not number, label or list the frames, and never write "first shot", "frame 1" and so on.' : '',
@@ -337,10 +354,15 @@ function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
     if (!close) lines.push(...ReplyShape.habits(said.filter(m => m.role === 'assistant' && !m.pic && !m.who).slice(-6).map(m => stripInner(textOf(m))), heart || ReplyShape.toldLately(said.filter(m => m.role === 'user' && !m.who).map(textOf))));
     if (heart) lines.push(ReplyShape.HEART);
     const hisAll = st.his || said.filter(m => m.role === 'user' && !m.who).map(textOf);
-    lines.push(...[ReplyShape.closed(hisAll), ReplyShape.told(hisAll), heart ? '' : ReplyShape.silly(hisAll), heart ? '' : ReplyShape.door(said.filter(m => m.role === 'assistant' && !m.pic).map(m => stripInner(textOf(m)))), ReplyShape.trade(said.filter(m => m.role === 'assistant' && !m.pic).map(m => stripInner(textOf(m)))), ReplyShape.SENSE].filter(Boolean));
+    lines.push(...[ReplyShape.closed(hisAll), ReplyShape.told(hisAll), heart ? '' : ReplyShape.silly(hisAll), heart ? '' : ReplyShape.door(said.filter(m => m.role === 'assistant' && !m.pic).map(m => stripInner(textOf(m)))), ReplyShape.trade(said.filter(m => m.role === 'assistant' && !m.pic).map(m => stripInner(textOf(m)))), conversational ? '' : ReplyShape.SENSE].filter(Boolean));
     const wheel = ReplyShape.wheel(said.filter(m => m.role === 'user' && !m.who).map(textOf)); if (wheel && !heart) lines.push(wheel);
     if (close) lines.push(PLACES); else if (last && last.role === 'assistant') lines.push(ReplyShape.GOON);
     else if (heart) lines.push(ReplyShape.lineHeart);
+    else if (conversational && him && last === him) {
+      lines.push('Reply to his actual meaning. Silently read through typos. If he changes topics, follow immediately. Treat your own earlier speculation as unconfirmed. No invented distress, time jumps, stage business or compulsory follow-up question.');
+      if (greeting === 'complete') lines.push('Greeting complete. One short warm line only. No repeated greeting, scene or question.');
+      else if (greeting) lines.push('Answer only: ' + greeting);
+    }
     else if (wantsLong(st, msgs)) lines.push(ReplyShape.lineLong);
     else lines.push(ReplyShape.line(said.filter(m => m.role === 'assistant' || m.who).slice(-2).map(m => (m.role === 'assistant' ? textOf(m) : textOf(m).replace(/^[^:\n]{1,40}: /, ''))), hash32('shape:' + c.id + (lu.id || textOf(lu)))));
   }
@@ -664,6 +686,10 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   if (mode === 'regen' && lastMsg && lastMsg.role === 'assistant') hist.pop();
   const lastUser = lastOf(hist, 'user');
   if (lastUser && (mode === 'send') && !checkText(textOf(lastUser)).ok) return { text: blockedLine(), cost: 0, blocked: true };
+  if (!room && astraChat(card, st) && (mode === 'send' || mode === 'regen')) {
+    const half = astraGreeting(hist);
+    if (half && half !== 'complete') return { text: half, cost: 0 };
+  }
   const mood = moodOf(hist);   // from the whole chat, not from the trimmed window
   const sceneModel = st.adult && st.sceneModel && st.provider === 'openrouter' && closeScene(st, hist) ? st.sceneModel : undefined;   // only while an intimate scene is going on, judged by the whole chat
   const impulse = lastUser && mode !== 'open' ? impulseLine(card, st, hist) : '';   // from the whole chat, not from the trimmed window

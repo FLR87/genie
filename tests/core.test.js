@@ -1567,3 +1567,26 @@ test('0.27.0: Astra has an independent card, greeting, prompt and drawable wardr
   a.outfits.pop();
   assert.strictEqual(BUILTIN.astra().outfits.length, 5);
 });
+test('Astra: detailed companion does not force a scene after a greeting', async () => {
+  const card = require('../src/character-astra.js').astraCharacter();
+  const st = { mode: 'companion', adult: true, length: 'detailed', replyLang: 'uk' };
+  const msgs = [C.newMsg('assistant', 'Emerge…'), C.newMsg('user', 'Unfold...')];
+  const tail = C.buildMessages(card, st, msgs, { impulse: 'unrelated event' }).at(-1).content;
+  assert(/Greeting complete/.test(tail) && !/Several rich paragraphs|unrelated event|heap of things/.test(tail));
+  assert(!/cinema|screenplay|subtitles/.test(C.opening(card, 'Alex')));
+  assert(C.buildMessages(card, {...st, mode: 'story'}, msgs).at(-1).content.includes('Several rich paragraphs'));
+  for (const [word, answer] of [['Emerge...', 'Unfold…'], ['unfold', 'Emerge…']]) {
+    const r = await C.generate({ card, st, msgs: [C.newMsg('user', word)] });
+    assert.strictEqual(r.text, answer);
+  }
+});
+test('Astra: upgrade only unchanged defaults once', () => {
+  const A = require('../src/character-astra.js');
+  const c = {id:'astra', tag:'a midnight reader with a wicked margin note', directive:'custom', keyMemories:'private'};
+  assert(A.migrateAstraText(c, C.hash32));
+  assert.strictEqual(c.tag, A.astraCharacter().tag);
+  assert.strictEqual(c.directive, 'custom');
+  assert.strictEqual(c.keyMemories, 'private');
+  assert(!A.migrateAstraText(c, C.hash32));
+  assert(!A.migrateAstraText({id:'mia'}, C.hash32));
+});
