@@ -82,3 +82,7 @@ The man's pass now runs on a crop of his groin lifted to 1024 px (`src/pictures-
 - Crop pass on top (this build: paste mask old ∪ new, zone stretched up 25 %): on the good `r25_A_s2` it made the member half-erect and shifted (worse); on the hard `g18lab_sbs` seed 12 it gave a round bulb with a small tip. The mask bug is gone (nothing is cut, no seam), the problem is the redraw itself. One seed each: a hypothesis, not statistics.
 - Conclusion for the next step: the first pass on the pose foundation is the main path; the crop pass becomes a repair that is not run on a good result (a button, not automatic), or is dropped. The 45° button stays out. The source of the mannequin (found by the owner in low quality, then cleaned and rotated by Qwen) is not clean for a public repo: a mannequin made in Blender would be.
 
+## 9. Own mannequin from Blender (after 0.26.18)
+
+`assets/pose-trio.png`: a stylized trio built in Blender (Skin modifier + subdivision, glossy flat colours, 85 mm camera, group turned 25°). It replaces the mannequin the owner found, which has no clear licence and was cleaned by Qwen. Result with the male LoRA 0.5 at the first pass, two seeds each: no framing sentence → 1 clean (but too close) and 1 with male parts on both women; with the full-length framing sentence (see HISTORY) → 2 clean full-length trios. A stylized figure steers composition less than the old realistic mannequin, so the framing sentence is part of the recipe. Not yet in the app.
+

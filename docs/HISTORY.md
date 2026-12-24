@@ -1,5 +1,9 @@
 # HISTORY — Genie (newest first)
 
+## Lab note (no build change): own mannequin trio from Blender
+- `assets/pose-trio.png` (1024×1024, made in Blender 5.3 from primitives with the Skin modifier, so no licence question; the owner's `.blend` is `genie-pose-trio.blend` in his `genie-lab-out`): three stylized colour-coded figures, the man (blue) in the middle, Marisol (pink) left, Mia (green) right, the group turned ~25°, arms behind or at the sides, nothing in front of the bodies.
+- Used as image1 with a face collage as image2 (the `iso45` graph with the camera text changed to 25°), male LoRA 0.5. Without a framing sentence: seed 1 fine but too close, seed 2 had male parts on both women. With the sentence «Full-length photo: the whole bodies of all three, from the head to the bare feet, are inside the frame, and each person has exactly the same size and position in the frame as her or his mannequin, with empty space around them.» both seeds gave a clean full-length trio (`mq3F_A_s1`, `mq3F_A_s2`). Two seeds: a hypothesis. Next (0.26.19): the app builds the collage and sends pose + collage + this prompt as the first pass.
+
 ## 0.26.18 — the crop pass is a repair on request (branch exp/group-18-fix, not on main)
 - Lab (docs/GROUP-18-LAB.md section 8): the crop pass redraws, it does not repair, and it spoiled a good picture. So `Pictures.comfyAnatomyPass` runs it only with `o.repair`; the automatic pass after a picture of three stays the one-graph man's pass of 0.26.13.
 - New button «🔧 Fix the groin» in the full-screen viewer (`src/ui-fix.js`), only for a group picture with a naked man and 18+ on ComfyUI: the picture is made a PNG with sides of 16, `comfyAnatomyPass` with `{ man: true, repair: true }` (about three minutes), the result replaces the picture; «↩ As it was» takes it back, pressing again gives another try (new seed).
