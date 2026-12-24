@@ -1,5 +1,13 @@
 # HISTORY — Genie (newest first)
 
+## 0.26.14 — the anatomy pass at an angle: no zone on breasts, colours match, a stray member is replaced (branch exp/group-18-fix, not on main)
+- Found on a three-quarter (about 45°) trio rendered on the owner's PC from a mannequin pose turned by Qwen: at an angle the model draws the man's member far from the groin (a brown rod over a neighbour's hip, or a rounded mound with nothing) and the first anatomy pass left a ghost of the rod, repainted a woman's breast (SAM's «crotch» landed on it) and pasted a member whose pink was out of tune with the skin.
+- Breasts and nipples (SAM «breast:6», «nipple:6» on the drawn picture, grown 12 px) are subtracted from both zones (`bm`, `zb_W`, `zb_M`).
+- Colour: each pass goes through core `ColorTransfer` (`reinhard_lab`, reference = the drawn picture) before it is pasted (`cm_F`, `cm_M`). `wavelet` was tried first and rejected: it copies the old member's colour into the new zone as a ghost. Off when ComfyUI has no such node.
+- The man's zone also takes what the new drawing changed near the groin spots: `|old − new|` (ImageBlend difference → red channel → threshold 0.08 → eroded 4 → grown 28) times the groin spots grown by 240 px (`df_M … chg_M`, `zu_M`). That replaces a member drawn outside the groin zone. Off when ComfyUI lacks `ImageBlend` «difference» or `ThresholdMask`.
+- Tests 203/203 (new: breast subtraction, colour nodes, difference zone, variants without extras).
+- Still open: the member the pose reference draws erect while the prompt asks for a flaccid one; strongly overlapping bodies; a faint edge of the old member can stay at the border of the difference zone.
+
 ## 0.26.13 — three adults in 18+: anatomy fixed one person at a time (branch exp/group-18-fix, not on main)
 - After an explicit picture of THREE adults is drawn on the owner's ComfyUI, `Pictures.comfyAnatomyPass` runs one more graph (`zoneWorkflow`): an edit pass for the women with only the female LoRA, an edit pass for the man with only the male LoRA (both 0.9, same Qwen Image Edit 2511 + Lightning), and then only the small groin zone of each is pasted back. Every other pixel (faces, hands, hair, tails) stays exactly as it was drawn; on the owner's test picture 2.9 % of the frame changed and nothing above the waist.
 - Why: the body LoRAs act on the whole image, so the female and the male concept bleed onto every body (a woman's mound above a man's penis). A full-image repair pass fixes the groin but redraws every face (tried, rejected). See `docs/GROUP-18-LAB.md`.

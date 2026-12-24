@@ -1588,6 +1588,30 @@ test('0.26.13: the anatomy pass of a group picture: one graph, each sex its own 
   const plain = P.zoneWorkflow({ kind: 'qwen', unet: 'u', clip: 'c', vae: 'v', v2511: true }, o);
   assert(!plain.lora && !plain.no_F && plain.ks_F.inputs.steps === 40 && plain.ks_F.inputs.cfg === 3 && !plain.pm_F && plain.p_F.inputs.image1[0] === 'img' && plain.ks_F.inputs.model[0] === 'sh_F' && plain.sh_F.inputs.model[0] === 'l_F' && plain.l_F.inputs.model[0] === 'unet');
 });
+test('0.26.14: breasts are cut out of every zone, the pass follows the colours of the drawn picture, the man\'s zone also takes what the new drawing changed near the groin', () => {
+  const P = require('../src/pictures.js'), d = { kind: 'qwen', unet: 'u.gguf', clip: 'c.safetensors', vae: 'v.safetensors', lora: 'light.safetensors', cfgnorm: true, v2511: true };
+  const o = { image: 'a.png', w: 1024, h: 1024, seed: 5, sam: 'sam3.safetensors', fem: 'F.safetensors', male: 'M.safetensors' };
+  const plain = P.zoneWorkflow(d, o), g = P.zoneWorkflow(d, Object.assign({}, o, { color: true, diff: true }));
+  for (const gr of [plain, g]) for (const [k, nd] of Object.entries(gr)) for (const v of Object.values(nd.inputs)) if (Array.isArray(v)) assert(gr[v[0]], k + ' points at a missing node ' + v[0]);
+  // breasts and nipples (the drawn picture) are taken out of both zones, with or without the extras
+  for (const gr of [plain, g]) {
+    assert.strictEqual(gr.t_breast.inputs.text, 'breast:6'); assert.strictEqual(gr.t_nipple.inputs.text, 'nipple:6'); assert.strictEqual(gr.d_B0.inputs.image[0], 'img'); assert.strictEqual(gr.bm.inputs.expand, P.ZONE.bmGrow);
+    assert.strictEqual(gr.zb_W.inputs.operation, 'subtract'); assert.deepStrictEqual(gr.zb_W.inputs.source, ['bm', 0]); assert.strictEqual(gr.zb_M.inputs.operation, 'subtract'); assert.deepStrictEqual(gr.zb_M.inputs.source, ['bm', 0]);
+    assert.deepStrictEqual(gr.zg_W.inputs.mask, ['zb_W', 0]); assert.deepStrictEqual(gr.zg_M.inputs.mask, ['zb_M', 0]);
+  }
+  // colours: each pass is matched to the drawn picture before it is pasted; off when ComfyUI lacks the node
+  assert(!plain.cm_F && !plain.cm_M && plain.c_W.inputs.source[0] === 'dec_F' && plain.c_M.inputs.source[0] === 'dec_M');
+  assert.strictEqual(g.cm_F.inputs.method, 'reinhard_lab'); assert.deepStrictEqual(g.cm_M.inputs.image_ref, ['img', 0]); assert.deepStrictEqual(g.cm_M.inputs.image_target, ['dec_M', 0]); assert.deepStrictEqual(g.c_W.inputs.source, ['cm_F', 0]); assert.deepStrictEqual(g.c_M.inputs.source, ['cm_M', 0]);
+  // the SAM spots of the new drawing still come from the raw pass, not from the colour-matched one
+  assert.strictEqual(g.d_CM.inputs.image[0], 'dec_M'); assert.strictEqual(g.d_CF.inputs.image[0], 'dec_F');
+  // the difference zone (man only): old vs new drawing, near the groin spots, added to the man's zone before the breasts come out
+  assert(!plain.df_M && !plain.chg_M);
+  assert.strictEqual(g.df_M.inputs.blend_mode, 'difference'); assert.deepStrictEqual(g.df_M.inputs.image1, ['img', 0]); assert.deepStrictEqual(g.df_M.inputs.image2, ['dec_M', 0]); assert.strictEqual(g.th_M.inputs.value, P.ZONE.diffTh);
+  assert.strictEqual(g.nr_M.inputs.expand, P.ZONE.diffNear); assert.strictEqual(g.chg_M.inputs.operation, 'multiply'); assert.strictEqual(g.zu_M.inputs.operation, 'or'); assert.deepStrictEqual(g.zb_M.inputs.destination, ['zu_M', 0]);
+  assert(P.ZONE.diffNear <= 300 && P.ZONE.diffTh >= 0.05, 'the difference zone stays near the groin and ignores small drift');
+  // a women-only picture has no difference zone
+  const w = P.zoneWorkflow(d, Object.assign({}, o, { male: '', color: true, diff: true })); assert(!w.df_M && w.cm_F && !w.cm_M);
+});
 test('0.26.13: pngSize reads the size of a ComfyUI picture from its header, nothing else', () => {
   const P = require('../src/pictures.js'), hdr = (w, h) => { const b = Buffer.alloc(33); Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]).copy(b); b.write('IHDR', 12); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return 'data:image/png;base64,' + b.toString('base64'); };
   assert.deepStrictEqual(P.pngSize(hdr(1248, 832)), { w: 1248, h: 832 }); assert.deepStrictEqual(P.pngSize(hdr(832, 1248)), { w: 832, h: 1248 });

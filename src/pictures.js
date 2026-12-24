@@ -492,7 +492,9 @@ const Pictures = (function () {
   // and then only the small zone of each one's groin is pasted back, so every other pixel (faces, hands, hair) stays exactly as it was drawn. SAM 3.1 finds the people and the zones, all inside one ComfyUI graph
   const ZONE = {
     strength: 0.9, strengthMan: 0.7, grow: 36, blur: 14, sigma: 7, edge: 8, person: 0.4, spot: 0.3,
-    ask: { women: 'woman:3', man: 'man:3', crotch: 'crotch:6', penis: 'penis:3' },
+    // 0.26.14: breasts and nipples are cut out of every zone (SAM's «crotch» sometimes lands on them); where the new drawing differs from the old one near the groin spots (diffTh = the size of the difference, diffNear px around the spots) is added to the man's zone, so a member drawn far from the groin (a stray rod over a neighbour's hip) is replaced as well
+    colorMethod: 'reinhard_lab', bmGrow: 12, diffTh: 0.08, diffNear: 240, diffErode: -4, diffBack: 28,
+    ask: { women: 'woman:3', man: 'man:3', crotch: 'crotch:6', penis: 'penis:3', breast: 'breast:6', nipple: 'nipple:6' },
     sayWomen: 'Edit this photo. Change only the groin area of the women, keep everything else exactly the same: their faces, hair, cat ears and tails, the other people, the room, the pose. The women have natural female anatomy only, with a small neat patch of pubic hair, and no male parts. Photorealistic skin.',
     sayMan: 'Edit this photo. Change only the groin of the man, keep everything else exactly the same: his face, the women, the room, the pose. The man has exactly one flaccid penis hanging straight down in front of his scrotum: one shaft and one head are visible, the scrotum below it, a small patch of pubic hair above its base. Remove any female-shaped mound, vulva or labia. Photorealistic skin.',
     noWomen: 'penis, male genitals on a woman, scrotum, ', noMan: 'two penises, double penis, extra penis, duplicated genitals, vulva, labia, female genitals on a man, female pubic mound, ',
@@ -528,7 +530,10 @@ const Pictures = (function () {
       }
       g['ks_' + tag] = { class_type: 'KSampler', inputs: { model, positive: pos, negative: ng, latent_image: ['lat', 0], seed: sd, steps: d.lora ? 8 : d.v2511 ? 40 : 20, cfg: d.lora ? 1 : d.v2511 ? 3 : 2.5, sampler_name: 'euler', scheduler: 'simple', denoise: 1 } };
       g['dec_' + tag] = { class_type: 'VAEDecode', inputs: { samples: ['ks_' + tag, 0], vae: ['vae', 0] } };
+      // 0.26.14: the pass's colours follow the drawn picture (Lab mean and spread), so the pasted zone has the same skin tone. «wavelet» was tried and rejected: it copies the old wrong member's colour into the new zone as a ghost
+      if (o.color) g['cm_' + tag] = { class_type: 'ColorTransfer', inputs: { image_target: ['dec_' + tag, 0], image_ref: ['img', 0], method: ZONE.colorMethod, source_stats: 'per_frame', strength: 1 } };
     };
+    const shown = tag => [(o.color ? 'cm_' : 'dec_') + tag, 0];
     if (wantW) pass('F', o.fem, ZONE.sayWomen, ZONE.noWomen, ZONE.strength);
     if (wantM) pass('M', o.male, ZONE.sayMan, ZONE.noMan, ZONE.strengthMan);
     // SAM 3.1: the people and the groin spots, on the drawn picture and on each pass (the new anatomy may reach a little beyond the old)
@@ -543,19 +548,30 @@ const Pictures = (function () {
       g['mi_' + k] = { class_type: 'MaskToImage', inputs: { mask: grow('zg_' + k, zone, ZONE.grow) } };
       g['bl_' + k] = { class_type: 'ImageBlur', inputs: { image: ['mi_' + k, 0], blur_radius: ZONE.blur, sigma: ZONE.sigma } };
       g['mb_' + k] = { class_type: 'ImageToMask', inputs: { image: ['bl_' + k, 0], channel: 'red' } };
-      g['c_' + k] = { class_type: 'ImageCompositeMasked', inputs: { destination: out, source: [passId, 0], x: 0, y: 0, resize_source: false, mask: ['mb_' + k, 0] } };
+      g['c_' + k] = { class_type: 'ImageCompositeMasked', inputs: { destination: out, source: passId, x: 0, y: 0, resize_source: false, mask: ['mb_' + k, 0] } };
       out = ['c_' + k, 0];
     };
     // a person's own mask has the other people taken out (SAM's masks run a little into a neighbour), so a spot on somebody else's breast or hand is never pasted
     word('women', ZONE.ask.women); word('man', ZONE.ask.man); see('W', 'women', 'img', ZONE.person); see('M', 'man', 'img', ZONE.person);
+    // breasts and nipples of everybody are never part of a zone
+    word('breast', ZONE.ask.breast); word('nipple', ZONE.ask.nipple); see('B0', 'breast', 'img', ZONE.spot); see('N0', 'nipple', 'img', ZONE.spot);
+    const bm = grow('bm', mix('bm_or', 'or', ['d_B0', 0], ['d_N0', 0]), ZONE.bmGrow);
     if (wantW) {
       see('CF', 'crotch', 'dec_F', ZONE.spot);
-      paste('W', 'dec_F', mix('z_W', 'multiply', mix('zo_W', 'or', ['d_C0', 0], ['d_CF', 0]), mix('pe_W', 'subtract', grow('pg_W', ['d_W', 0], ZONE.edge), ['d_M', 0])));
+      paste('W', shown('F'), mix('zb_W', 'subtract', mix('z_W', 'multiply', mix('zo_W', 'or', ['d_C0', 0], ['d_CF', 0]), mix('pe_W', 'subtract', grow('pg_W', ['d_W', 0], ZONE.edge), ['d_M', 0])), bm));
     }
     if (wantM) {
       word('penis', ZONE.ask.penis); see('P0', 'penis', 'img', ZONE.spot); see('CM', 'crotch', 'dec_M', ZONE.spot); see('PM', 'penis', 'dec_M', ZONE.spot);
       const spots = mix('zo3_M', 'or', mix('zo2_M', 'or', mix('zo1_M', 'or', ['d_C0', 0], ['d_P0', 0]), ['d_CM', 0]), ['d_PM', 0]);
-      paste('M', 'dec_M', mix('z_M', 'multiply', spots, mix('pe_M', 'subtract', grow('pg_M', ['d_M', 0], ZONE.edge), ['d_W', 0])));
+      let zone = mix('z_M', 'multiply', spots, mix('pe_M', 'subtract', grow('pg_M', ['d_M', 0], ZONE.edge), ['d_W', 0]));
+      if (o.diff) {   // where the new drawing differs from the old one near the groin spots
+        g.df_M = { class_type: 'ImageBlend', inputs: { image1: ['img', 0], image2: ['dec_M', 0], blend_factor: 1, blend_mode: 'difference' } };
+        g.dm_M = { class_type: 'ImageToMask', inputs: { image: ['df_M', 0], channel: 'red' } };
+        g.th_M = { class_type: 'ThresholdMask', inputs: { mask: ['dm_M', 0], value: ZONE.diffTh } };
+        const back = grow('bk_M', grow('er_M', ['th_M', 0], ZONE.diffErode), ZONE.diffBack), near = grow('nr_M', spots, ZONE.diffNear);
+        zone = mix('zu_M', 'or', zone, mix('chg_M', 'multiply', back, near));
+      }
+      paste('M', shown('M'), mix('zb_M', 'subtract', zone, bm));
     }
     g.save = { class_type: 'SaveImage', inputs: { images: out, filename_prefix: 'genie' } };
     return g;
@@ -567,8 +583,9 @@ const Pictures = (function () {
     const size = pngSize(src); if (!size || size.w % 16 || size.h % 16 || size.w < 256 || size.h < 256) return null;
     const sam = pick(await cchoices(url, 'CheckpointLoaderSimple', 'ckpt_name'), /sam3/i); if (!sam) return null;
     for (const [n, i] of [['SAM3_Detect', 'threshold'], ['MaskComposite', 'operation'], ['GrowMask', 'expand'], ['ImageBlur', 'blur_radius'], ['ImageCompositeMasked', 'x'], ['ImageToMask', 'channel'], ['MaskToImage', 'mask']]) if ((await cchoices(url, n, i)) === null) return null;
+    const color = ((await cchoices(url, 'ColorTransfer', 'method')) || []).includes(ZONE.colorMethod), diff = ((await cchoices(url, 'ImageBlend', 'blend_mode')) || []).includes('difference') && (await cchoices(url, 'ThresholdMask', 'value')) !== null;
     const fem = o.women ? pick(lorasOf(d), /sexgod|female/i) || lorasOf(d)[0] || '' : '', male = o.man && d.male ? d.male : '';
-    const base = cbase(url), image = await comfyUpload(base, src), graph = zoneWorkflow(d, { image, w: size.w, h: size.h, seed: o.seed, sam, fem, male }); if (!graph) return null;
+    const base = cbase(url), image = await comfyUpload(base, src), graph = zoneWorkflow(d, { image, w: size.w, h: size.h, seed: o.seed, sam, fem, male, color, diff }); if (!graph) return null;
     const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, graph), client_id: 'genie' }) });
     if (!r.ok) throw await readError(r, 'ComfyUI');
     const id = (await r.json()).prompt_id; if (o.onQueued) o.onQueued(id);
