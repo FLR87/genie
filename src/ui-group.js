@@ -120,6 +120,8 @@
   }
   // an intimate picture: the references are only faces (head and shoulders), or the model copies their pose and clothes
   const portrait = src => new Promise(ok => { const im = new Image(); im.onload = () => { try { const w = im.width, h = im.height, sz = Math.round(Math.min(w * 0.55, h * 0.27)), cv = document.createElement('canvas'); cv.width = cv.height = 512; cv.getContext('2d').drawImage(im, Math.round((w - sz) / 2), Math.round(h * 0.01), sz, sz, 0, 0, 512, 512); ok(cv.toDataURL('image/jpeg', 0.9)); } catch (e) { ok(src); } }; im.onerror = () => ok(src); im.src = src; });
+  // the faces side by side on one sheet (512 px each), left to right in the order given
+  const faceSheet = async srcs => { const ims = await Promise.all(srcs.map(x => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = x; }))), cv = document.createElement('canvas'); cv.width = 512 * ims.length; cv.height = 512; const g = cv.getContext('2d'); ims.forEach((im, i) => { if (im) g.drawImage(im, i * 512, 0, 512, 512); }); return cv.toDataURL('image/jpeg', 0.9); };
   // called from inside the picture queue: the scene (one call for «as in the chat»), then a dressed reference of everybody → { refs } and fills p.prompt, p.caption, p.aspect
   U.groupReady = async (p, job, step) => {
     const g = p.group, st = U.st, keys = GroupPics.WHO[g.who];
@@ -136,7 +138,11 @@
       const r = await PS().draw(o.prompt, [PS().refOf(c)]); if (job.cancelled) return null;
       const look = { id: PS().uid(), card: c.id, kind: 'look', pv: Pictures.POSE_V, src: r.src, key, wear: w, t: Date.now() }; await PS().add(look); if (U.onLook) U.onLook(look); refs.push(r.src);
     }
-    return { refs: d.nude ? await Promise.all(refs.map(portrait)) : refs };
+    if (!d.nude) return { refs };
+    const faces = await Promise.all(refs.map(portrait));
+    // 0.26.19: a naked trio side by side: image 1 is the neutral pose picture, image 2 one sheet of their three faces, left to right as the mannequins stand
+    if (d.pose && typeof POSES !== 'undefined' && POSES[d.pose] && d.sheet) { const by = {}; keys.forEach((k, i) => { by[k] = faces[i]; }); p.posed = true; return { refs: [POSES[d.pose], await faceSheet(d.sheet.map(k => by[k]))] }; }
+    return { refs: faces };
   };
   U.groupAgain = p => { const A = cardBy(p.group.cast.A) || U.card(), m = U.placeholder(A, { kind: 'photo', aspect: p.aspect, pair: p.pair, ex: false, group: Object.assign({}, p.group), caption: p.caption, step: 'Drawing it again…' }); U.renderAll(); return U.runPending(m); };
   U.groupEdit = p => { who = p.group.who; mode = 'own'; const pr = p.group.preset && GroupPics.get(p.group.preset), A = cardBy(p.group.cast.A), B = cardBy(p.group.cast.B); scene = p.group.scene || (pr ? pr.text.replace(/\{A\}/g, A ? A.name : 'she').replace(/\{B\}/g, B ? B.name : 'she').replace(/\{M\}/g, 'he') : ''); place = p.group.place || ''; const w = p.group.wear || {}; once = { me: w.M || '', [p.group.cast.A]: w.A || '', [p.group.cast.B]: w.B || '' }; U.photoSheet('group'); };

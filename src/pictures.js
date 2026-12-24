@@ -245,7 +245,7 @@ const Pictures = (function () {
     w: 832, h: 1248, sizes: { '1:1': [1024, 1024], '2:3': [832, 1248], '3:2': [1248, 832] }, poll: 1500, timeout: 15 * 60 * 1000,
     negative: 'child, teen, minor, extra limbs, extra fingers, deformed, blurry, text, watermark',
     dressed: 'nudity, nsfw, naked, topless, nipples',
-    installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat', anatomy: 1, anatomy2: 0.8, male: 0.9, withMale: 0.5, couple: 1, maleWith: 0.4, groupBody: 0.7, groupMale: 0.5,
+    installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat', anatomy: 1, anatomy2: 0.8, male: 0.9, withMale: 0.5, couple: 1, maleWith: 0.4, groupBody: 0.7, groupMale: 0.5, poseBody: 0.6,
   };
   function cbase(url) { return fixUrl(url, 'http://127.0.0.1:8188'); }
   async function cget(url, path) {
@@ -321,10 +321,10 @@ const Pictures = (function () {
   // the workflow in ComfyUI's API format; image: the uploaded reference's name, or none (the four variants)
   // anatomy: an explicit picture (18+ on the player's PC): the 18+ anatomy LoRA joins in, with its trigger word
   // start (a spot redrawn larger): the picture begins from this one instead of noise and changes as much as `denoise` says
-  function comfyWorkflow(d, { prompt, seed, image, images, nude, anatomy, aspect, male, solo, scale, start, denoise, group }) {
+  function comfyWorkflow(d, { prompt, seed, image, images, nude, anatomy, aspect, male, solo, scale, start, denoise, group, posed }) {
     const more = (images || []).slice(0, COMFY.moreRefs);   // 0.19.2: pictures 2, 3 (things to wear)
     const wh = scaled(COMFY.sizes[aspect] || [COMFY.w, COMFY.h], scale || 1);
-    const neg = COMFY.negative + (nude ? '' : ', ' + COMFY.dressed), W = wh[0], H = wh[1], sd = seed != null ? seed : Math.floor(Math.random() * 1e9);
+    const neg = COMFY.negative + (nude ? '' : ', ' + COMFY.dressed) + (posed ? ', mannequin, plastic, colored skin' : ''), W = wh[0], H = wh[1], sd = seed != null ? seed : Math.floor(Math.random() * 1e9);
     const g = {}, out = { save: { class_type: 'SaveImage', inputs: { images: ['dec', 0], filename_prefix: 'genie' } } };
     g.unet = { class_type: 'UnetLoaderGGUF', inputs: { unet_name: d.unet } };
     g.vae = { class_type: 'VAELoader', inputs: { vae_name: d.vae } };
@@ -340,7 +340,7 @@ const Pictures = (function () {
       // anatomy): with the male LoRA, the female-only one stays out and the general one is weaker
       const withMale = !!(nude && anatomy && male && d.male);
       const l18 = (nude && anatomy ? lorasOf(d) : []).filter(x => !withMale || group || !/female|sexgod/i.test(x)).concat(withMale ? [d.male] : [], withMale && d.couple && !solo && !group ? [d.couple] : []);   // 0.17.8: a man alone needs no couple LoRA
-      const pow = name => !withMale ? (l18.length > 1 ? COMFY.anatomy2 : COMFY.anatomy) : name === d.couple ? COMFY.couple : name === d.male ? (group ? COMFY.groupMale : (d.couple && !solo) ? COMFY.maleWith : COMFY.male) : (group ? COMFY.groupBody : COMFY.withMale);
+      const pow = name => !withMale ? (l18.length > 1 ? COMFY.anatomy2 : COMFY.anatomy) : name === d.couple ? COMFY.couple : name === d.male ? (group ? COMFY.groupMale : (d.couple && !solo) ? COMFY.maleWith : COMFY.male) : (group ? (posed ? COMFY.poseBody : COMFY.groupBody) : COMFY.withMale);
       l18.forEach((name, i) => { const id = i ? 'lora18_' + i : 'lora18'; g[id] = { class_type: 'LoraLoaderModelOnly', inputs: { model, lora_name: name, strength_model: pow(name) } }; model = [id, 0]; });
       if (l18.length) prompt = 'nsfw, Nude. ' + prompt;   // their trigger words
       g.shift = { class_type: 'ModelSamplingAuraFlow', inputs: { model, shift: d.v2511 ? 3.1 : 3 } }; model = ['shift', 0];
@@ -433,7 +433,7 @@ const Pictures = (function () {
     if (!r.ok) throw await readError(r, 'ComfyUI upload');
     const j = await r.json(); return (j.subfolder ? j.subfolder + '/' : '') + j.name;
   }
-  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect, male, solo, scale, onQueued, start, denoise, engine, group }) {
+  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect, male, solo, scale, onQueued, start, denoise, engine, group, posed }) {
     const d = await comfyDetect(url), base = cbase(url);
     const useK = !nude && !anatomy && !start && d.klein && (engine === 'klein' || d.kind === 'klein');   // an undressed picture and a fixed spot never go to Klein
     if (d.kind === 'klein' && !useK) throw new Error('This picture needs Qwen Image Edit in ComfyUI: FLUX 3 Klein draws only ordinary, dressed pictures here.');
@@ -444,7 +444,7 @@ const Pictures = (function () {
     let image = '';
     const images = [];
     if (refs && refs[0]) { image = await up(refs[0]); for (const x of refs.slice(1, 1 + COMFY.moreRefs)) images.push(await up(x)); }   // 0.19.2
-    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, useK ? kleinWorkflow(d.klein, { prompt, seed, aspect, scale, images: [image].concat(images).filter(Boolean) }) : comfyWorkflow(d, { prompt, seed, image, images, nude, anatomy, aspect, male, solo, scale, start, denoise, group })), client_id: 'genie' }) });
+    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, useK ? kleinWorkflow(d.klein, { prompt, seed, aspect, scale, images: [image].concat(images).filter(Boolean) }) : comfyWorkflow(d, { prompt, seed, image, images, nude, anatomy, aspect, male, solo, scale, start, denoise, group, posed })), client_id: 'genie' }) });
     if (!r.ok) {
       let msg = 'ComfyUI error ' + r.status;
       try { const j = await r.json(); if (j.error) msg += ': ' + (j.error.message || '') + (j.node_errors ? ' ' + JSON.stringify(j.node_errors).slice(0, 300) : ''); } catch (e) {}
@@ -886,7 +886,7 @@ const Pictures = (function () {
       async draw(opt, keys) {
         const words = opt.prompt && typeof opt.prompt === 'object' ? opt.prompt.words : opt.prompt;
         if (p === 'openrouter') return imageGen({ key: keys.key, model: st.imageModel || PIC.model, prompt: words, refs: opt.refs, seed: opt.seed, aspect: opt.aspect });
-        if (p === 'comfy') return comfyImageGen({ url: st.comfyUrl, prompt: opt.prompt, refs: opt.refs, seed: opt.seed, aspect: opt.aspect, scale: opt.scale, onQueued: opt.onQueued, nude: !!opt.nude, anatomy: !!opt.nude, male: !!opt.male, solo: opt.solo !== false, group: !!opt.group, start: opt.start, denoise: opt.denoise, engine: opt.engine });
+        if (p === 'comfy') return comfyImageGen({ url: st.comfyUrl, prompt: opt.prompt, refs: opt.refs, seed: opt.seed, aspect: opt.aspect, scale: opt.scale, onQueued: opt.onQueued, nude: !!opt.nude, anatomy: !!opt.nude, male: !!opt.male, solo: opt.solo !== false, group: !!opt.group, posed: !!opt.posed, start: opt.start, denoise: opt.denoise, engine: opt.engine });
         if (p === 'kobold') return koboldImageGen({ url: st.picUrl || st.localUrl, preset: st.picPreset || 'kontext', prompt: words, refs: opt.refs, seed: opt.seed, aspect: opt.aspect, scale: opt.scale, nude: !!opt.nude });
         throw new Error('Pictures are off: pick a picture provider in Settings → Pictures.');
       },

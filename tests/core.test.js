@@ -1648,3 +1648,22 @@ test('0.26.17: the groin zone is stretched upwards (the root of his member sits 
   assert.deepStrictEqual(Array.from(GC.stretchUp(px, w, h, 0)).filter(v => v).length, 4);
   assert(GC.CROP.up > 0 && GC.CROP.up < 0.5);
 });
+
+test('0.26.19: «Side by side» naked is drawn on the neutral pose picture plus one face sheet; dressed it is an ordinary preset', () => {
+  const bare = { explicit: true, preset: 't-line', A: { c: mar3, wear: 'nothing, completely naked' }, B: { c: mia3, wear: 'nothing, completely naked' }, M: { userSex: 'man', userLooks: 'short dark buzz cut', userWear: 'nothing' } };
+  const d = G3.groupDraft(bare); assert(d.ok && d.nude && d.male && d.solo === true, d.why);
+  assert.strictEqual(d.pose, 'trio'); assert.deepStrictEqual(d.sheet, ['A', 'M', 'B']); assert.strictEqual(d.aspect, '1:1');
+  const w = d.prompt.words; assert(/Redraw image 1 as a real photograph/.test(w) && /from the head to the bare feet, are inside the frame/.test(w) && /pink mannequin is Marisol \(left\)/.test(w) && /green mannequin is Mia \(right\)/.test(w) && /left to right: Marisol \(/.test(w) && /; the man \(/.test(w) && /; Mia \(/.test(w) && /cat ears[^)]*cat tail/.test(w));
+  assert(/women have female anatomy only, the man has male anatomy only/.test(w) && !/^nsfw/i.test(w) && C.checkText(w).ok);
+  // not a naked picture: no pose picture, the ordinary preset text on both engines
+  const dressed = G3.groupDraft(cast3({ preset: 't-line' })); assert(dressed.ok && !dressed.nude && !dressed.pose && !dressed.sheet && /Standing close together/.test(dressed.prompt.klein));
+  // another preset, even naked, keeps its own prompt
+  const other = G3.groupDraft(Object.assign({}, bare, { preset: 't-sofa' })); assert(other.ok && !other.pose && !/mannequin/.test(other.prompt.words));
+  // the first pass on the pose picture: the female LoRA at the lab's 0.6, the male one at 0.5, the mannequin words in the negative
+  const dq = { kind: 'qwen', unet: 'q.gguf', clip: 'c', vae: 'v', lora: 'l8', male: 'male.safetensors', anatomy: ['SEXGOD_female.safetensors'], v2511: true, cfgnorm: true };
+  const g = P.comfyWorkflow(dq, { prompt: 'x', seed: 1, image: 'pose', images: ['sheet'], nude: true, anatomy: true, male: true, solo: true, group: true, posed: true, aspect: '1:1' });
+  assert(Object.values(g).some(n => n.class_type === 'LoraLoaderModelOnly' && /male/.test(n.inputs.lora_name) && n.inputs.strength_model === 0.5));
+  assert(/mannequin, plastic, colored skin/.test(g.neg.inputs.prompt)); assert.deepStrictEqual([g.lat.inputs.width, g.lat.inputs.height], [1024, 1024]);
+  const f = Object.values(g).find(n => n.class_type === 'LoraLoaderModelOnly' && /SEXGOD/.test(n.inputs.lora_name)); assert(f && f.inputs.strength_model === 0.6, JSON.stringify(f));
+  const plain = P.comfyWorkflow(dq, { prompt: 'x', seed: 1, image: 'a', nude: true, anatomy: true, male: true, solo: true, group: true, aspect: '1:1' }); assert(!/mannequin/.test(plain.neg.inputs.prompt));
+});

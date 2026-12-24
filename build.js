@@ -8,13 +8,14 @@ const core = R('src/character-jin.js') + '\n' + R('src/character-marisol.js') + 
 const ui = R('src/chatlog.js') + '\n' + R('src/ui.js') + '\n' + R('src/ui-pics.js') + '\n' + R('src/ui-photo.js') + '\n' + R('src/ui-group.js') + '\n' + R('src/ui-wardrobe.js') + '\n' + R('src/ui-books.js') + '\n' + R('src/ui-zoom.js') + '\n' + R('src/ui-fix.js');
 const img = f => 'data:image/jpeg;base64,' + fs.readFileSync(path.join(__dirname, 'assets', f)).toString('base64');
 const avatar = 'const AVATARS = ' + JSON.stringify(Object.fromEntries(['jin', 'marisol', 'ruta', 'mia', 'kira', 'lara'].filter(id => fs.existsSync(path.join(__dirname, 'assets', id + '-face.jpg'))).map(id => [id, { ref: img(id + '-ref.jpg'), face: img(id + '-face.jpg') }]))) + '; const PLAYER_REF = ' + JSON.stringify(img('me-ref.jpg')) + ';';
+const poses = 'const POSES = ' + JSON.stringify({ trio: img('pose-trio.jpg') }) + ';';
 const build = (core.match(/BUILD = '([^']+)'/) || [])[1];
 if (!build) throw new Error('BUILD constant missing in core.js');
 const counterFile = path.join(__dirname, 'build-number.txt');
 const n = (parseInt(fs.existsSync(counterFile) ? fs.readFileSync(counterFile, 'utf8') : '0', 10) || 0) + 1;
 fs.writeFileSync(counterFile, String(n));
 const full = `${build}.${n}`;
-const out = html.replace('/*AVATAR*/', () => avatar).replace('/*CORE*/', () => core).replace('/*UI*/', () => ui).replace(`BUILD = '${build}'`, `BUILD = '${full}'`);
+const out = html.replace('/*AVATAR*/', () => avatar + ' ' + poses).replace('/*CORE*/', () => core).replace('/*UI*/', () => ui).replace(`BUILD = '${build}'`, `BUILD = '${full}'`);
 fs.mkdirSync(path.join(__dirname, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(__dirname, 'dist', `genie-v${build}.html`), out);
 for (const f of fs.readdirSync(path.join(__dirname, 'dist'))) if (/^genie-v[\d.]+\.html$/.test(f) && f !== `genie-v${build}.html`) fs.unlinkSync(path.join(__dirname, 'dist', f));   // only the current versioned file stays (older ones are in git)

@@ -25,6 +25,8 @@ const GroupPics = (function () {
       text: 'First-person view through the eyes of a man sitting at a small table. {A} on the left and {B} on the right sit across the table, lean on it towards the viewer and look straight at the camera, smiling. At the bottom edge of the frame only his own two hands are seen, resting around a cup; nothing else of him.' },
     { id: 't-bar', who: 'trio', name: '🍸 At the bar', aspect: '3:2', place: 'a bar counter in the evening, warm light, bottles on the shelves behind', box: { A: [130, 70, 980, 370], M: [80, 350, 980, 650], B: [140, 640, 980, 940] },
       text: 'Standing side by side at the counter: {A} on the left, {M} in the middle, {B} on the right, turned a little to one another, a glass in the hand of each. Waist-up view, all three faces visible.' },
+    { id: 't-line', who: 'trio', name: '🧍 Side by side', aspect: '1:1', pose: 'trio', place: 'a plain dark grey photo studio', box: { A: [60, 80, 980, 400], M: [40, 340, 980, 660], B: [60, 600, 980, 920] },
+      text: 'Standing close together, side by side, shoulder to shoulder, turned a little to the left: {A} on the left, {M} in the middle, {B} on the right, relaxed, the arms of the man around the women, nothing in front of the bodies. Full-length view, all three faces visible.' },
     { id: 't-sofa', who: 'trio', name: '🛋 A heap on the sofa', aspect: '3:2', place: 'a big soft sofa, warm evening light', box: { A: [230, 80, 980, 640], B: [180, 560, 980, 930], M: [60, 280, 980, 760] },
       text: 'A lazy friendly cuddle on a big sofa. {M} sits in the middle, leaning back, his legs in front of him, one arm around each of them. {A} leans on his chest from the left, her legs across his knees. {B} leans on his other side with her head on his shoulder and holds the hand of the first woman. All three faces visible.' },
     { id: 't-dance', who: 'trio', name: '💃 Dance, and she watches', aspect: '3:2', place: 'a small bar at night, warm light', box: { A: [100, 180, 980, 480], M: [60, 370, 980, 640], B: [160, 700, 980, 920] },
@@ -85,7 +87,18 @@ const GroupPics = (function () {
         'Every body is whole: the legs join the hips under the same chest, two arms and two legs each, every arm and leg clearly belongs to one body, hands with five fingers. Candid realistic photo, natural skin, every face sharp, no text, no watermark.';
       return box ? text + ' ' + JSON.stringify(order.map((k, i) => ({ id: 'obj_' + (i + 1), bbox: pr.box[k], desc: k === 'M' ? m : 'woman, ' + short(glance(o[k].c), 70) }))) : text;
     };
-    return { ok: true, nude: bare, male: bare && keys.includes('M'), solo: keys.length > 2, prompt: { klein: build(true), words: build(false) }, aspect: pr ? pr.aspect : OWN[who].aspect, people: keys, title: pr ? pr.name : '' };
+    // 0.26.19 (docs/GROUP-18-LAB.md sections 8, 9): a naked trio standing side by side is drawn on a neutral pose picture (three colour-coded mannequins made for this) plus one sheet of their faces:
+    // Qwen builds the picture on image 1, so the bodies, their sizes and the places of the sexes come from it, and each person's own anatomy is not mixed. Left to right: A, M, B
+    const posed = !!(pr && pr.pose && bare && keys.length === 3), sheet = ['A', 'M', 'B'];
+    const posedWords = () => {
+      const nm = k => (k === 'M' ? 'the man' : o[k].c.name), look = k => (k === 'M' ? mw.looks : glance(o[k].c));
+      return `Redraw image 1 as a real photograph of three real adult people standing close together, in exactly the same arrangement, camera angle and poses as the three mannequins. The pink mannequin is ${nm('A')} (left), the blue mannequin is the man (middle), the green mannequin is ${nm('B')} (right). ` +
+        'Full-length photo: the whole bodies of all three, from the head to the bare feet, are inside the frame, and each person has exactly the same size and position in the frame as her or his mannequin, with empty space around them. ' +
+        `Plain dark studio background. Nobody is colored; skin is natural. Image 2 is a reference sheet with three real adults, left to right: ${sheet.map(k => nm(k) + ' (' + short(look(k), 340) + ')').join('; ')}. ` +
+        "Keep each person's face, hair and body type from image 2, and never mix the people. Cat ears and a tail belong only to the person whose line names them. " +
+        'All three are completely naked, adults, photorealistic photo, natural skin, natural anatomically correct genitals for each person\'s own sex: the women have female anatomy only, the man has male anatomy only, no mixing.';
+    };
+    return { ok: true, nude: bare, male: bare && keys.includes('M'), solo: keys.length > 2, prompt: { klein: build(true), words: posed ? posedWords() : build(false) }, pose: posed ? pr.pose : '', sheet: posed ? sheet : null, aspect: pr ? pr.aspect : OWN[who].aspect, people: keys, title: pr ? pr.name : '' };
   }
   // «As in the chat»: one short call reads the scene of the last lines
   function sceneAsk(names, lines, lang, ex) {

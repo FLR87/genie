@@ -52,5 +52,9 @@ const assert = require('assert');
   await p.click('#bcam'); await p.click('[data-shot=group]'); await p.click('[data-gw=trio]');   // 0.25.7: the pose from a picture goes into «My words»
   { const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#gr-pose')]); await fc.setFiles({ name: 'pose.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }); }
   await p.waitForFunction(() => { const t = document.querySelector('#gr-scene'); return t && /window/.test(t.value); }, null, { timeout: 8000 }); const sc = await p.inputValue('#gr-scene'); assert(/Marisol/.test(sc) && /he stands behind/.test(sc) && !/\{/.test(sc), sc); assert(/Reading the pose|window/.test(chat) || true); await p.click('#x');
+  // 0.26.19: naked and side by side: image 1 is the pose picture, image 2 one sheet of the three faces, nothing else; no anatomy pass after it
+  await p.evaluate(() => { GenieUI.st.adult = true; GenieUI.setWear('nothing, completely naked', GenieUI.members()[0]); }); const n3 = sent.length; await p.click('#bcam'); await p.click('[data-shot=group]'); await p.click('[data-gw=trio]'); await p.selectOption('#gr-do', 'p:t-line'); await p.click('#ph-go'); await pic(11); await p.waitForTimeout(300);
+  const z = sent[n3]; assert(/Redraw image 1 as a real photograph/.test(z.pos.inputs.prompt) && z.pos.inputs.image1 && z.pos.inputs.image2 && !z.pos.inputs.image3, JSON.stringify(Object.keys(z.pos.inputs))); assert.strictEqual(sent.length, n3 + 1); assert(/mannequin, plastic/.test(z.neg.inputs.prompt));
+  await p.evaluate(() => { GenieUI.setWear('', GenieUI.members()[0]); GenieUI.st.adult = false; });
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.group ok');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -141,10 +141,10 @@
           }
           if (job.cancelled) return;
           p.step = 'Drawing… this can take a while.'; persist(m);
-          r = await PS().draw(p.prompt, refs || [ref], undefined, { nude: p.nude, male: p.male, solo: p.solo, aspect: p.aspect, group: !!p.group, onQueued: id => { p.comfyId = id; persist(m); } });
+          r = await PS().draw(p.prompt, refs || [ref], undefined, { nude: p.nude, male: p.male, solo: p.solo, aspect: p.aspect, group: !!p.group, posed: !!p.posed, onQueued: id => { p.comfyId = id; persist(m); } });
         }
         if (job.cancelled) return;
-        if (p.group && p.nude && p.solo && !(p.resume && p.comfyId)) {   // 0.26.13: three adults, 18+: each one's anatomy on its own, the rest of the picture untouched
+        if (p.group && p.nude && p.solo && !p.posed && !(p.resume && p.comfyId)) {   // 0.26.13: three adults, 18+: each one's anatomy on its own, the rest of the picture untouched
           p.step = 'Fixing the anatomy of each one…'; persist(m);
           try { const fx = await PS().anatomy(r.src, { women: true, man: !!p.male, onQueued: id => { p.comfyId = id; persist(m); } }); if (job.cancelled) return; if (fx && fx.src) r = Object.assign({}, r, { src: fx.src, fixed: true }); } catch (e) { if (job.cancelled) return; /* it stays as it was drawn */ }
         }

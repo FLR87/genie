@@ -1,5 +1,12 @@
 # HISTORY — Genie (newest first)
 
+## 0.26.19 — a naked trio side by side is drawn on a neutral pose picture (branch exp/group-18-fix, not on main)
+- New trio preset «🧍 Side by side» (`t-line`, 1:1, `pose: 'trio'`). Dressed (or without 18+ and ComfyUI) it is an ordinary Klein preset. Naked with 18+ on ComfyUI, `GroupPics.groupDraft` returns `pose: 'trio'`, `sheet: ['A','M','B']` and the lab prompt (docs/GROUP-18-LAB.md section 9): «Redraw image 1 as a real photograph … the same arrangement as the three mannequins … the whole bodies from the head to the bare feet inside the frame …».
+- `assets/pose-trio.jpg` (my own Blender mannequin trio, inlined by `build.js` as `POSES.trio`) is image 1; `ui-group.js` builds one 1536×512 sheet of the three face portraits (left to right: A, M, B) as image 2 (`faceSheet`). The first pass: Qwen + female LoRA 0.6 (`COMFY.poseBody`) + male LoRA 0.5, «mannequin, plastic, colored skin» in the negative, 1024×1024 (`posed` flag through `comfyImageGen` / `comfyWorkflow`).
+- A picture drawn this way (`p.posed`) gets no automatic anatomy pass (the second pass spoiled good pictures in the lab); «🔧 Fix the groin» stays on request.
+- Other presets, naked or not, are untouched. Lab: 4 of 4 clean with the framing sentence on two seeds of the old and of the new mannequin; not yet seen through the app on his PC.
+- Tests 206/206; `ui.group` ok (new: the naked preset sends the pose picture and the sheet), `ui.fix` ok.
+
 ## Lab note (no build change): own mannequin trio from Blender
 - `assets/pose-trio.png` (1024×1024, made in Blender 5.3 from primitives with the Skin modifier, so no licence question; the owner's `.blend` is `genie-pose-trio.blend` in his `genie-lab-out`): three stylized colour-coded figures, the man (blue) in the middle, Marisol (pink) left, Mia (green) right, the group turned ~25°, arms behind or at the sides, nothing in front of the bodies.
 - Used as image1 with a face collage as image2 (the `iso45` graph with the camera text changed to 25°), male LoRA 0.5. Without a framing sentence: seed 1 fine but too close, seed 2 had male parts on both women. With the sentence «Full-length photo: the whole bodies of all three, from the head to the bare feet, are inside the frame, and each person has exactly the same size and position in the frame as her or his mannequin, with empty space around them.» both seeds gave a clean full-length trio (`mq3F_A_s1`, `mq3F_A_s2`). Two seeds: a hypothesis. Next (0.26.19): the app builds the collage and sends pose + collage + this prompt as the first pass.
