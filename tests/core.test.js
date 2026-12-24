@@ -1036,7 +1036,7 @@ test('Marisol: a valid adult card in the limits, bold, with no trace of the geni
   assert(o.includes(C.BOLD_LINE) && /La Candela/.test(o) && !/genie|lamp\b/i.test(o) && !/\{name\}|\{user\}/.test(o));
   const j = C.opening(jin, 'Max'); assert(!/Marisol|Cartagena|salsa/i.test(j) && !j.includes(C.BOLD_LINE) && /genie/.test(j));
   for (const [, d] of m.outfits) assert(P.outfitDraft(m, d).ok, d);
-  assert.strictEqual(starterWardrobe(m).outfits.length, m.outfits.length); assert.deepStrictEqual(Object.keys(BUILTIN), ['jin', 'marisol', 'ruta', 'mia', 'kira', 'lara']); assert.strictEqual(starterWardrobe(jin).outfits.length, 5);   // 0.25.8
+  assert.strictEqual(starterWardrobe(m).outfits.length, m.outfits.length); assert.deepStrictEqual(Object.keys(BUILTIN), ['jin', 'marisol', 'ruta', 'mia', 'kira', 'lara', 'astra']); assert.strictEqual(starterWardrobe(jin).outfits.length, 5);   // 0.25.8
   const bad = Object.assign(marisolCharacter(), { greeting: { uk: 'a naked child' } }); assert(C.validateCharacter(bad).length);
 });
 test('Ruta: a valid adult card in the limits; knows what she is; says no; nothing personal of the owner in a public file', () => {
@@ -1554,4 +1554,16 @@ test('0.26.10: #In bed is full for both twins (own lead, own pleasure, a shape, 
   assert(/soft orders/.test(k.backstory) && !/eager and loud/.test(k.backstory) && /eager and loud/.test(l.backstory) && !/soft orders/.test(l.backstory));
   const old = T.kiraCharacter(); old.backstory = old.backstory.replace(/#In bed:[\s\S]*?(?=#Her sister:)/, "#In bed:\nOnce a scene is sexual (18+ on) she stays in it. Every reply does something new and physical in plain words. She never offers a stop word.\n");
   assert(T.migrateTwinText(old) && old.backstory === k.backstory && !T.migrateTwinText(old));
+});
+test('0.27.0: Astra has an independent card, greeting, prompt and drawable wardrobe', () => {
+  const { BUILTIN, starterWardrobe } = require('../src/characters.js'), P = require('../src/pictures.js');
+  const a = BUILTIN.astra(), opening = C.opening(a, 'Alex');
+  assert.deepStrictEqual(C.validateCharacter(a), []);
+  assert(a.id === 'astra' && a.age >= 18 && !C.isBold(a));
+  assert.strictEqual(a.greeting.uk, 'Emerge…');
+  assert(opening.includes('Unfold…') && opening.includes('last three turns') && !/\{name\}|\{user\}/.test(opening));
+  assert.strictEqual(starterWardrobe(a).outfits.length, 5);
+  for (const desc of [a.appearance, ...a.outfits.map(o => o[1])]) assert(C.checkText(desc).ok && P.outfitDraft(a, desc).ok, desc);
+  a.outfits.pop();
+  assert.strictEqual(BUILTIN.astra().outfits.length, 5);
 });

@@ -1,9 +1,9 @@
 # STATUS — Genie
 
-Build: **0.26.11** (default player photo in Together, twins Kira and Lara, built in, with default faces; pictures of two and three; `docs/GROUP.md` A1-A3 and B1 done). The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
+Build: **0.27.0** (Astra added as the seventh built-in, default player photo in Together, twins Kira and Lara, built in, with default faces; pictures of two and three; `docs/GROUP.md` A1-A3 and B1 done). The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
 
 ## What exists (short map)
-- **Chat** (`src/core.js`, `src/ui.js`): four built-in characters (Jin, Marisol, Ruta, Mia) and the owner's own, in slots,, modes Talk / Companion / Roleplay / Story, 18+ switch (off by default), providers OpenRouter / local (KoboldCpp, LM Studio, Ollama) / test stub, streaming, spend counter and limit, export / import (no keys), PWA.
+- **Chat** (`src/core.js`, `src/ui.js`): seven built-in characters (Jin, Marisol, Ruta, Mia, Kira, Lara, Astra) and custom slots, modes Talk / Companion / Roleplay / Story, 18+ switch (off by default), providers OpenRouter / local (KoboldCpp, LM Studio, Ollama) / test stub, streaming, spend counter and limit, export / import (no keys), PWA.
 - **Safety** is code (`checkText`, minor and hard bans, adults only), in every mode.
 - **Memory** (`src/memory.js`): facts, journals, summaries, recall, budget levels, 🧠 screen.
 - **Pictures** (`src/pictures.js`, `src/ui-pics.js`, `src/ui-photo.js`): face and looks, photo of the moment (reproduces the described positions), selfies (queued, with a chat placeholder), «show me» (close-up / demonstrating pose), show her a picture, one FIFO queue (🖼). Explicit only with 18+ AND ComfyUI / KoboldCpp.
