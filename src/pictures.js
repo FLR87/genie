@@ -491,13 +491,14 @@ const Pictures = (function () {
   // concept bleed onto every body (a woman's mound above a man's penis). Two edit passes of the finished picture, the women with the female LoRA alone and the man with the male LoRA alone,
   // and then only the small zone of each one's groin is pasted back, so every other pixel (faces, hands, hair) stays exactly as it was drawn. SAM 3.1 finds the people and the zones, all inside one ComfyUI graph
   const ZONE = {
-    strength: 0.9, strengthMan: 0.7, grow: 36, blur: 14, sigma: 7, edge: 8, person: 0.4, spot: 0.3,
+    strength: 0.9, strengthMan: 0.7, grow: 36, blur: 14, sigma: 7, blur2: 31, sigma2: 10, edge: 8, person: 0.4, spot: 0.3,
     // 0.26.14: breasts and nipples are cut out of every zone (SAM's «crotch» sometimes lands on them); where the new drawing differs from the old one near the groin spots (diffTh = the size of the difference, diffNear px around the spots) is added to the man's zone, so a member drawn far from the groin (a stray rod over a neighbour's hip) is replaced as well
     colorMethod: 'reinhard_lab', bmGrow: 12, diffTh: 0.08, diffNear: 240, diffErode: -4, diffBack: 28,
     ask: { women: 'woman:3', man: 'man:3', crotch: 'crotch:6', penis: 'penis:3', breast: 'breast:6', nipple: 'nipple:6' },
     sayWomen: 'Edit this photo. Change only the groin area of the women, keep everything else exactly the same: their faces, hair, cat ears and tails, the other people, the room, the pose. The women have natural female anatomy only, with a small neat patch of pubic hair, and no male parts. Photorealistic skin.',
-    sayMan: 'Edit this photo. Change only the groin of the man, keep everything else exactly the same: his face, the women, the room, the pose. The man has exactly one flaccid penis hanging straight down in front of his scrotum: one shaft and one head are visible, the scrotum below it, a small patch of pubic hair above its base. Remove any female-shaped mound, vulva or labia. Photorealistic skin.',
-    noWomen: 'penis, male genitals on a woman, scrotum, ', noMan: 'two penises, double penis, extra penis, duplicated genitals, vulva, labia, female genitals on a man, female pubic mound, ',
+    // 0.26.14 (owner's eye): the failed drawings look as if the camera were BELOW the man, the head turned 180° on its axis and the penis under the scrotum, so the prompt names the camera, the side facing it and the order of the parts
+    sayMan: 'Edit this photo. Change only the groin of the man, keep everything else exactly the same: his face, the women, the room, the pose. Draw his genitals exactly as the camera sees them: the camera is at about his waist height, never below him. One soft flaccid penis lies in front of the scrotum, on top of it, covering its upper part. It starts at the pubic hair and points down; its top side (the back of the shaft) faces the camera, and the glans at its end is a smooth rounded dome with only a tiny slit, no underside and no frenulum visible. The scrotum is partly hidden behind the penis. Normal natural proportions, photorealistic skin. Remove any female-shaped mound, vulva or labia.',
+    noWomen: 'penis, male genitals on a woman, scrotum, ', noMan: 'seen from below, underside of the penis, frenulum, penis rotated, glans turned backwards, penis below the scrotum, penis growing out of the scrotum, scrotum above the penis, two penises, double penis, extra penis, duplicated genitals, split glans, mouth-like cleft, vulva, labia, female genitals on a man, female pubic mound, ',
   };
   // width and height of a PNG data URL (ComfyUI saves PNG), or null
   function pngSize(src) {
@@ -547,7 +548,8 @@ const Pictures = (function () {
     const paste = (k, passId, zone) => {
       g['mi_' + k] = { class_type: 'MaskToImage', inputs: { mask: grow('zg_' + k, zone, ZONE.grow) } };
       g['bl_' + k] = { class_type: 'ImageBlur', inputs: { image: ['mi_' + k, 0], blur_radius: ZONE.blur, sigma: ZONE.sigma } };
-      g['mb_' + k] = { class_type: 'ImageToMask', inputs: { image: ['bl_' + k, 0], channel: 'red' } };
+      g['bl2_' + k] = { class_type: 'ImageBlur', inputs: { image: ['bl_' + k, 0], blur_radius: ZONE.blur2, sigma: ZONE.sigma2 } };   // a second, wider feather: no visible edge of a zone on smooth skin
+      g['mb_' + k] = { class_type: 'ImageToMask', inputs: { image: ['bl2_' + k, 0], channel: 'red' } };
       g['c_' + k] = { class_type: 'ImageCompositeMasked', inputs: { destination: out, source: passId, x: 0, y: 0, resize_source: false, mask: ['mb_' + k, 0] } };
       out = ['c_' + k, 0];
     };

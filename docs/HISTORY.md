@@ -1,5 +1,12 @@
 # HISTORY — Genie (newest first)
 
+## 0.26.15 — the man's member drawn «as the camera sees it» + a wider feather (branch exp/group-18-fix, not on main)
+- Owner's diagnosis of the failed drawings: the model draws the member as if viewed from BELOW, turned 180° around its axis (glans seen from the wrong side) and hanging under the scrotum. `ZONE.sayMan` now names the camera (waist height, never below), the order of the parts (the penis lies in front of the scrotum, on top of it, starting at the pubic hair) and the side that faces the camera (back of the shaft; glans a smooth dome, no underside, no frenulum). `ZONE.noMan` lists the opposite wording.
+- Lab (groin crop 256→1024, male LoRA 0.7): the old «hanging in front» wording put the member under the scrotum in 3 of 4 seeds; the new one in front of/on the scrotum in 4 of 4. On the side-by-side picture the app graph now gives a short member on top of the scrotum, normal proportions; the glans is still sometimes odd (a split-looking slit).
+- NOTE: with Lightning (cfg 1) the negative prompt is practically ignored, so every instruction that matters must be in the positive prompt.
+- A second, wider blur of the zone masks (`bl2_*`, radius 31, sigma 10 — ImageBlur sigma max is 10) to soften the seam on skin.
+- Open: a picture where the pose reference itself drew a brown rod (angled trio): the rod stays or the model extends it sideways (a «remove any rod» sentence made it draw a long member toward the neighbour's hip) — fix at the source (pose reference) or with a groin crop redraw at 4× pixel density; the faint ghost disc of the old cap on a neighbour's hip is still there on that picture.
+
 ## 0.26.14 — the anatomy pass at an angle: no zone on breasts, colours match, a stray member is replaced (branch exp/group-18-fix, not on main)
 - Found on a three-quarter (about 45°) trio rendered on the owner's PC from a mannequin pose turned by Qwen: at an angle the model draws the man's member far from the groin (a brown rod over a neighbour's hip, or a rounded mound with nothing) and the first anatomy pass left a ghost of the rod, repainted a woman's breast (SAM's «crotch» landed on it) and pasted a member whose pink was out of tune with the skin.
 - Breasts and nipples (SAM «breast:6», «nipple:6» on the drawn picture, grown 12 px) are subtracted from both zones (`bm`, `zb_W`, `zb_M`).
