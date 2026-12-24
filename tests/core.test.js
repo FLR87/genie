@@ -1570,7 +1570,7 @@ test('0.26.13: the anatomy pass of a group picture: one graph, each sex its own 
   assert.deepStrictEqual(loras('lora'), ['SEXGOD_2511.safetensors', 'penis_2511.safetensors']);   // each pass takes one body LoRA on top of Lightning, never both
   assert.strictEqual(g.l_F.inputs.lora_name, 'SEXGOD_2511.safetensors'); assert.strictEqual(g.l_M.inputs.lora_name, 'penis_2511.safetensors');
   assert(/women/.test(g.p_F.inputs.prompt) && !/penis hanging/.test(g.p_F.inputs.prompt) && /penis, male genitals on a woman/.test(g.n_F.inputs.prompt));
-  assert(/natural penis/.test(g.p_M.inputs.prompt) && /vulva, labia/.test(g.n_M.inputs.prompt));
+  assert(/exactly one flaccid penis/.test(g.p_M.inputs.prompt) && /two penises, double penis/.test(g.n_M.inputs.prompt) && /vulva, labia/.test(g.n_M.inputs.prompt)); assert.strictEqual(g.l_M.inputs.strength_model, 0.7); assert.strictEqual(g.l_F.inputs.strength_model, 0.9);   // owner's PC, standing trio: «natural penis» at 0.9 drew a scrotum alone; the visible-penis wording drew TWO penises in half the seeds at 0.85 to 1.2, one in all four at 0.7
   assert.strictEqual(g.ks_F.inputs.steps, 8); assert.strictEqual(g.ks_F.inputs.cfg, 1); assert.strictEqual(g.lat.inputs.width, 1248);
   // the picture is only touched where a mask says so: women first, then the man on top of that, the result is node «save»
   assert.deepStrictEqual(g.c_W.inputs.destination, ['img', 0]); assert.deepStrictEqual(g.c_M.inputs.destination, ['c_W', 0]); assert.deepStrictEqual(g.save.inputs.images, ['c_M', 0]);

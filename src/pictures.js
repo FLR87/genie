@@ -491,11 +491,11 @@ const Pictures = (function () {
   // concept bleed onto every body (a woman's mound above a man's penis). Two edit passes of the finished picture, the women with the female LoRA alone and the man with the male LoRA alone,
   // and then only the small zone of each one's groin is pasted back, so every other pixel (faces, hands, hair) stays exactly as it was drawn. SAM 3.1 finds the people and the zones, all inside one ComfyUI graph
   const ZONE = {
-    strength: 0.9, grow: 36, blur: 14, sigma: 7, edge: 8, person: 0.4, spot: 0.3,
+    strength: 0.9, strengthMan: 0.7, grow: 36, blur: 14, sigma: 7, edge: 8, person: 0.4, spot: 0.3,
     ask: { women: 'woman:3', man: 'man:3', crotch: 'crotch:6', penis: 'penis:3' },
     sayWomen: 'Edit this photo. Change only the groin area of the women, keep everything else exactly the same: their faces, hair, cat ears and tails, the other people, the room, the pose. The women have natural female anatomy only, with a small neat patch of pubic hair, and no male parts. Photorealistic skin.',
-    sayMan: 'Edit this photo. Change only the groin of the man, keep everything else exactly the same: his face, the women, the room, the pose. The man has normal male anatomy only: a natural penis hanging over a natural scrotum, with a small patch of pubic hair at the base. Remove the female-shaped hairy mound and any vulva or labia from his body. Photorealistic skin.',
-    noWomen: 'penis, male genitals on a woman, scrotum, ', noMan: 'vulva, labia, female genitals on a man, female pubic mound, ',
+    sayMan: 'Edit this photo. Change only the groin of the man, keep everything else exactly the same: his face, the women, the room, the pose. The man has exactly one flaccid penis hanging straight down in front of his scrotum: one shaft and one head are visible, the scrotum below it, a small patch of pubic hair above its base. Remove any female-shaped mound, vulva or labia. Photorealistic skin.',
+    noWomen: 'penis, male genitals on a woman, scrotum, ', noMan: 'two penises, double penis, extra penis, duplicated genitals, vulva, labia, female genitals on a man, female pubic mound, ',
   };
   // width and height of a PNG data URL (ComfyUI saves PNG), or null
   function pngSize(src) {
@@ -514,8 +514,8 @@ const Pictures = (function () {
     g.img = { class_type: 'LoadImage', inputs: { image: o.image } };
     g.clip = { class_type: 'CLIPLoader', inputs: { clip_name: d.clip, type: 'qwen_image', device: 'default' } };
     let base = ['unet', 0]; if (d.lora) { g.lora = { class_type: 'LoraLoaderModelOnly', inputs: { model: base, lora_name: d.lora, strength_model: 1 } }; base = ['lora', 0]; }
-    const pass = (tag, lora, say, bad) => {
-      g['l_' + tag] = { class_type: 'LoraLoaderModelOnly', inputs: { model: base, lora_name: lora, strength_model: ZONE.strength } };
+    const pass = (tag, lora, say, bad, power) => {
+      g['l_' + tag] = { class_type: 'LoraLoaderModelOnly', inputs: { model: base, lora_name: lora, strength_model: power } };
       g['sh_' + tag] = { class_type: 'ModelSamplingAuraFlow', inputs: { model: ['l_' + tag, 0], shift: d.v2511 ? 3.1 : 3 } };
       let model = ['sh_' + tag, 0]; if (d.cfgnorm) { g['no_' + tag] = { class_type: 'CFGNorm', inputs: { model, strength: 1 } }; model = ['no_' + tag, 0]; }
       const enc = t => ({ class_type: 'TextEncodeQwenImageEditPlus', inputs: { clip: ['clip', 0], prompt: t, vae: ['vae', 0], image1: ['img', 0] } });
@@ -529,8 +529,8 @@ const Pictures = (function () {
       g['ks_' + tag] = { class_type: 'KSampler', inputs: { model, positive: pos, negative: ng, latent_image: ['lat', 0], seed: sd, steps: d.lora ? 8 : d.v2511 ? 40 : 20, cfg: d.lora ? 1 : d.v2511 ? 3 : 2.5, sampler_name: 'euler', scheduler: 'simple', denoise: 1 } };
       g['dec_' + tag] = { class_type: 'VAEDecode', inputs: { samples: ['ks_' + tag, 0], vae: ['vae', 0] } };
     };
-    if (wantW) pass('F', o.fem, ZONE.sayWomen, ZONE.noWomen);
-    if (wantM) pass('M', o.male, ZONE.sayMan, ZONE.noMan);
+    if (wantW) pass('F', o.fem, ZONE.sayWomen, ZONE.noWomen, ZONE.strength);
+    if (wantM) pass('M', o.male, ZONE.sayMan, ZONE.noMan, ZONE.strengthMan);
     // SAM 3.1: the people and the groin spots, on the drawn picture and on each pass (the new anatomy may reach a little beyond the old)
     g.ck = { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: o.sam } };
     const word = (k, text) => { g['t_' + k] = { class_type: 'CLIPTextEncode', inputs: { clip: ['ck', 1], text } }; };
