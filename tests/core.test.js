@@ -1590,3 +1590,18 @@ test('Astra: upgrade only unchanged defaults once', () => {
   assert(!A.migrateAstraText(c, C.hash32));
   assert(!A.migrateAstraText({id:'mia'}, C.hash32));
 });
+test('0.27.6: a repeated sentence is cut from plain speech too, not only inside quotes and *actions*', () => {
+  const S = require('../src/shape.js');
+  const old = 'The kettle in this story has been boiling since the very first chapter. ', add = 'The spoon, on the other hand, has just walked in and wants a contract with a pension.';
+  assert.strictEqual(S.unrepeat(old + add, [old]), add);
+  assert.strictEqual(S.unrepeat('*laughs* ' + old + add, [old]), '*laughs* ' + add);
+  assert.strictEqual(S.unrepeat('"' + old + add + '"', ['"' + old + '"']), '"' + add + '"');
+  const fresh = 'First line, plain.\n\nSecond line with *a nod* in it.';
+  assert.strictEqual(S.unrepeat(fresh, [old]), fresh);
+});
+test('0.27.6: a word he brought up in his last ten messages is his topic, not a worn-out word', () => {
+  const card = require('../src/character-astra.js').astraCharacter(), st = { mode: 'companion', replyLang: 'uk' };
+  const talk = first => { const m = [C.newMsg('user', first)]; for (let i = 0; i < 7; i++) m.push(C.newMsg('assistant', 'Матриця номер ' + i + ' знову тут.'), C.newMsg('user', 'і далі ' + i)); return C.buildMessages(card, st, m).at(-1).content; };
+  assert(!/Worn out[^\n]*матриц/i.test(talk('Читав, як влаштована матриця')));
+  assert(/Worn out[^\n]*матриц/i.test(talk('Привіт')));
+});

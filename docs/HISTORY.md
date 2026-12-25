@@ -1,5 +1,11 @@
 # HISTORY — Genie (newest first)
 
+## 0.27.6 — Astra went in circles
+- Owner: Astra got stuck when he tried to tell her something. `Shape.unrepeat` looked for repeated sentences only inside "quotes" and *actions*; Astra speaks in plain dialogue, so nothing of hers was ever cut. It now checks plain speech too.
+- `Shape.stuck` told her to drop a word as worn out in the middle of his own story about it: only his very last message was spared. Now the words of his last ten messages are.
+- Seen, not changed: `Shape.heart` fires on a light story that names two of wife / money / work; `closeScene` fires on talk about a picture of a kiss; both switch off Astra's conversational tail. «Auto» length allows 70 words after a short message.
+- Tested on the code only, not on a live model.
+
 ## 0.26.11 — «Draw all missing» in the wardrobe
 - One button at the top of the slot list draws every slot that has no picture (Usual and, with 18+ and ComfyUI, Naked too): for slots queued while ComfyUI was off, or never drawn. One after another in the picture queue, with a counter; an error (e.g. ComfyUI off) stops it with the reason and loses nothing; the button counts what is left. Only slots with no picture: redrawing old poses stays a separate button.
 
