@@ -1717,3 +1717,12 @@ test('0.27.6: a word he brought up in his last ten messages is his topic, not a 
   assert(!/Worn out[^\n]*матриц/i.test(talk('Читав, як влаштована матриця')));
   assert(/Worn out[^\n]*матриц/i.test(talk('Привіт')));
 });
+test('0.28.1: the posed trio in two steps: no body LoRA in the first pass, the rest of its graph unchanged; off = as before', () => {
+  const dq = { kind: 'qwen', unet: 'q.gguf', clip: 'c', vae: 'v', lora: 'l8', male: 'male.safetensors', anatomy: ['SEXGOD_female.safetensors'], v2511: true, cfgnorm: true };
+  const o = { prompt: 'x', seed: 1, image: 'pose', images: ['sheet'], nude: true, anatomy: true, male: true, solo: true, group: true, posed: true, aspect: '1:1' };
+  const loras = g => Object.values(g).filter(n => n.class_type === 'LoraLoaderModelOnly').map(n => n.inputs.lora_name);
+  const one = P.comfyWorkflow(dq, o), two = P.comfyWorkflow(dq, Object.assign({ split: true }, o));
+  assert.strictEqual(loras(one).length, 3); assert.deepStrictEqual(loras(two), ['l8']);
+  assert(!/^nsfw/.test(two.pos.inputs.prompt)); assert.deepStrictEqual(two.lat, one.lat); assert(two.pos.inputs.image1 && two.pos.inputs.image2); assert.strictEqual(two.neg.inputs.prompt, one.neg.inputs.prompt);
+  assert.strictEqual(C.defaultSettings().poseSplit, 'yes');
+});

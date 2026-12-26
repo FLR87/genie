@@ -1,5 +1,11 @@
 # HISTORY — Genie (newest first)
 
+## 0.28.1 — «Side by side» in two steps (branch exp/group-18-fix, not on main)
+- Why: the dressed control series (no 18+ LoRA) kept ears and tail on Mia 10 of 10; the owner's first 3 naked pictures (0.28.0, both LoRAs over the whole frame) had mixed anatomy on the man 3 of 3 and ears on the wrong woman 2 of 3. Three pictures: a hint, not statistics.
+- Picture settings: «Side by side» of three, 18+ (`st.poseSplit`, default `yes`). Two steps: the first pass on the mannequin picture carries no body LoRA (`split` through `draw` / `comfyImageGen` / `comfyWorkflow`), then `comfyAnatomyPass` adds each LoRA inside its own person's zone. `no` = one step, exactly as before. Other presets are untouched.
+- When the second step cannot run, the caption says so, so that such a picture is not counted as a result.
+- NOT tried on a real picture yet. Known risks: the first step may give doll-like bodies, and the women's pass was never proven.
+
 ## 0.28.0 — main (0.27.6) merged into the group 18+ branch (branch exp/group-18-fix, not on main)
 - Only a merge: the trio code of 0.26.12-0.26.19 plus everything main got in 0.27.x. No change to the picture pipeline.
 - Lab note (docs/GROUP-18-LAB.md section 10): dressed control series, 10 seeds each: colour mannequin 9/10 clean, depth ControlNet instead of it 3/10; LoRA per mask by hooks fails on the GGUF model.
