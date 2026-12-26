@@ -105,3 +105,11 @@ Same trio, same pose, same 10 seeds (1-10), swimwear, **no 18+ LoRA at all** (Qw
 - Speed: 8.6 s per step (~72 s a picture) with Blender and Chrome closed; 100-180 s per step with them open (their ~1.5 GB of VRAM pushes the model over 12 GB).
 - Files on the owner's PC: `output/genie-lab/c28_base_s*`, `c28_depth_s*`; `input/genie-lab-out/c28_depth.png`, `c28_masks.png` (one flat colour per person), `c28_sheet.png`.
 - Next idea: first pass on the mannequin **without** the 18+ LoRAs, then the existing per-person masked pass (0.26.13) adds each LoRA only inside its own person.
+
+## 11. Two steps and the stance (2026-12-26/27, no picture pipeline change on by default)
+
+- **Two steps (0.28.1), counted by the owner: 0 of 5 clean. Dropped.** Ears and tail were right in 4 of 5 and the man whole in 4 of 5, better than one step (3 pictures: 1 and 0). But without a body LoRA the first pass does not undress people: they stay in swimwear, become dolls or stay plastic mannequins, and the second pass then pastes a patch onto that. «Completely naked» in the prompt did not change it.
+- So on Qwen 2511 Q4: with the body LoRAs the traits mix, without them there is nothing to work on. LoRA per mask would solve it, but it fails on the GGUF file (section 10).
+- **Stance (dressed tests).** The women bend one leg in front of the other. Words («legs straight, parallel») changed nothing, 0 of 3. Mannequins with legs apart as the reference changed nothing, 0 of 5: from the pose picture Qwen takes the colours, hardly the stance.
+- Mannequin + depth ControlNet of the same pose: strength 0.9 / end 0.5 holds the stance but plastic limbs come through (3 of 3). 0.45 / 0.3 gave 4 clean of 6 (the others: a blue rubber man; ears on Marisol). Old mannequin as the reference + new depth 0.45 / 0.3: no plastic, but the stance is lost and seed 3 leaked ears.
+- Not tried: a photo of three people in the right stance as the pose picture; another model (MOSS-Image: a box with its own caption per person, not GGUF).

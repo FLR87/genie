@@ -1724,5 +1724,5 @@ test('0.28.1: the posed trio in two steps: no body LoRA in the first pass, the r
   const one = P.comfyWorkflow(dq, o), two = P.comfyWorkflow(dq, Object.assign({ split: true }, o));
   assert.strictEqual(loras(one).length, 3); assert.deepStrictEqual(loras(two), ['l8']);
   assert(!/^nsfw/.test(two.pos.inputs.prompt)); assert.deepStrictEqual(two.lat, one.lat); assert(two.pos.inputs.image1 && two.pos.inputs.image2); assert.strictEqual(two.neg.inputs.prompt, one.neg.inputs.prompt);
-  assert.strictEqual(C.defaultSettings().poseSplit, 'yes');
+  assert.strictEqual(C.defaultSettings().poseSplit, 'no');
 });

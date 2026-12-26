@@ -143,7 +143,7 @@
             Object.assign(p, { prompt: d.prompt, caption: ask.caption, nude: d.nude, male: d.male, solo: d.solo });
           }
           if (job.cancelled) return;
-          p.split = !!(p.posed && p.nude && (U.st.poseSplit || 'yes') === 'yes');   // 0.28.1
+          p.split = !!(p.posed && p.nude && U.st.poseSplit === 'yes');   // 0.28.1
           p.step = 'Drawing… this can take a while.'; persist(m);
           r = await PS().draw(p.prompt, refs || [ref], undefined, { nude: p.nude, male: p.male, solo: p.solo, aspect: p.aspect, group: !!p.group, posed: !!p.posed, split: !!p.split, onQueued: id => { p.comfyId = id; persist(m); } });
         }

@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.28.2 — two steps are off by default (branch exp/group-18-fix, not on main)
+- The owner's 5 pictures of 0.28.1: 0 of 5 clean. The two-step way is dropped (`poseSplit` now `no`); the switch stays for the lab. Details: docs/GROUP-18-LAB.md section 11.
+
 ## 0.28.1 — «Side by side» in two steps (branch exp/group-18-fix, not on main)
 - Why: the dressed control series (no 18+ LoRA) kept ears and tail on Mia 10 of 10; the owner's first 3 naked pictures (0.28.0, both LoRAs over the whole frame) had mixed anatomy on the man 3 of 3 and ears on the wrong woman 2 of 3. Three pictures: a hint, not statistics.
 - Picture settings: «Side by side» of three, 18+ (`st.poseSplit`, default `yes`). Two steps: the first pass on the mannequin picture carries no body LoRA (`split` through `draw` / `comfyImageGen` / `comfyWorkflow`), then `comfyAnatomyPass` adds each LoRA inside its own person's zone. `no` = one step, exactly as before. Other presets are untouched.
