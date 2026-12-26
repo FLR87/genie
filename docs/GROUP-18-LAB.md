@@ -113,3 +113,12 @@ Same trio, same pose, same 10 seeds (1-10), swimwear, **no 18+ LoRA at all** (Qw
 - **Stance (dressed tests).** The women bend one leg in front of the other. Words («legs straight, parallel») changed nothing, 0 of 3. Mannequins with legs apart as the reference changed nothing, 0 of 5: from the pose picture Qwen takes the colours, hardly the stance.
 - Mannequin + depth ControlNet of the same pose: strength 0.9 / end 0.5 holds the stance but plastic limbs come through (3 of 3). 0.45 / 0.3 gave 4 clean of 6 (the others: a blue rubber man; ears on Marisol). Old mannequin as the reference + new depth 0.45 / 0.3: no plastic, but the stance is lost and seed 3 leaked ears.
 - Not tried: a photo of three people in the right stance as the pose picture; another model (MOSS-Image: a box with its own caption per person, not GGUF).
+
+## 12. The LoRAs of a pair on the trio (0.28.3, 2026-12-27): dropped
+
+- Idea: a pair with a man works with couple 1.0 + male 0.4 and no female LoRA, so the posed trio got the same (`poseSplit: 'pair'`).
+- The owner's verdict on his test pictures: mostly dressed, the man's anatomy there every time but upside down, patched or deformed. Much like the two-step run (section 11). **Dropped**, the switch stays off.
+- Read together with sections 10 and 11: without the female LoRA the women stay dressed; with it the traits mix. Third miss in a row on the same model, so no more LoRA mixes on Qwen 2511 Q4 for a naked trio.
+- Untested guess for the deformed anatomy: size. In a full-length trio at 1024 px the groin is only a few dozen pixels, in a pair it is much larger.
+- Next (not started): Qwen-Image 2.1 int8 (about 13 GB, up to 10 references, a ControlNet, not GGUF, research licence). First check there: does a LoRA inside a mask work (hooks)? If not, stop.
+- What does work today: the DRESSED trio on the mannequin picture, 9 of 10 clean (section 10), and pairs.
