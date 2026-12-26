@@ -2,6 +2,7 @@
 
 ## 0.28.0 — main (0.27.6) merged into the group 18+ branch (branch exp/group-18-fix, not on main)
 - Only a merge: the trio code of 0.26.12-0.26.19 plus everything main got in 0.27.x. No change to the picture pipeline.
+- Lab note (docs/GROUP-18-LAB.md section 10): dressed control series, 10 seeds each: colour mannequin 9/10 clean, depth ControlNet instead of it 3/10; LoRA per mask by hooks fails on the GGUF model.
 
 ## 0.27.6 — Astra went in circles
 - Owner: Astra got stuck when he tried to tell her something. `Shape.unrepeat` looked for repeated sentences only inside "quotes" and *actions*; Astra speaks in plain dialogue, so nothing of hers was ever cut. It now checks plain speech too.

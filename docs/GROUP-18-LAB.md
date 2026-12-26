@@ -86,3 +86,22 @@ The man's pass now runs on a crop of his groin lifted to 1024 px (`src/pictures-
 
 `assets/pose-trio.png`: a stylized trio built in Blender (Skin modifier + subdivision, glossy flat colours, 85 mm camera, group turned 25°). It replaces the mannequin the owner found, which has no clear licence and was cleaned by Qwen. Result with the male LoRA 0.5 at the first pass, two seeds each: no framing sentence → 1 clean (but too close) and 1 with male parts on both women; with the full-length framing sentence (see HISTORY) → 2 clean full-length trios. A stylized figure steers composition less than the old realistic mannequin, so the framing sentence is part of the recipe. Not yet in the app.
 
+
+## 10. Dressed control series: where does the leak come from? (2026-12-26, no build change)
+
+Same trio, same pose, same 10 seeds (1-10), swimwear, **no 18+ LoRA at all** (Qwen Image Edit 2511 Q4_K_M + Lightning 8 steps, 1024x1024). Counted by the author from contact sheets at ~340 px, not yet by an independent checker.
+
+| | base: colour mannequin as image 1 + face sheet | depth: `qwen_image_depth_diffsynth_controlnet` 0.9, end 0.5, face sheet only |
+|---|---|---|
+| three whole people, own faces, right order | 10/10 | 10/10 |
+| ears and tail only on Mia | **10/10** | **5/10** (ears on others in seeds 1, 2, 4, 8, 10) |
+| clothes as asked (man bare-chested) | 9/10 (seed 5: grey shirt from the face sheet) | 5/10 (shirt in 2, 3, 5, 8, 10) |
+| all of it | **9/10** | **3/10** (6, 7, 9) |
+
+- The colour mannequin is not the cause of the leak: without the 18+ LoRAs it is clean. The colours seem to tell the model who is who, which a grey depth map cannot. **Do not replace the mannequin with depth.** Depth together with the mannequin: not tried.
+- So the main suspect is the 18+ LoRAs acting on the whole frame (section 2, point 3). Still a hypothesis: this series only shows that everything else is clean.
+- The shirt comes from the collar visible in the man's face crop: crop the face sheet tighter.
+- LoRA per mask through hooks (`CreateHookLoraModelOnly` + `PairConditioningSetProperties` with a mask) does **not** work on the GGUF model: every block fails with «The size of tensor a must match the size of tensor b» (hook LoRAs patch the packed weights). It would need a non-GGUF model.
+- Speed: 8.6 s per step (~72 s a picture) with Blender and Chrome closed; 100-180 s per step with them open (their ~1.5 GB of VRAM pushes the model over 12 GB).
+- Files on the owner's PC: `output/genie-lab/c28_base_s*`, `c28_depth_s*`; `input/genie-lab-out/c28_depth.png`, `c28_masks.png` (one flat colour per person), `c28_sheet.png`.
+- Next idea: first pass on the mannequin **without** the 18+ LoRAs, then the existing per-person masked pass (0.26.13) adds each LoRA only inside its own person.
