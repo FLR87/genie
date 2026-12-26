@@ -67,7 +67,7 @@
       ${shot === 'close' ? `<label class="f">Seen from</label><div class="btns">${SIDES.map(([v, l]) => `<button data-sd="${v}" class="${side === v ? 'pri' : ''}">${l}</button>`).join('')}</div>` : shot === 'series' ? `<label class="f">How many shots</label><div class="btns">${[3, 4, 5, 6].map(n => `<button data-fr="${n}" class="${frames === n ? 'pri' : ''}">${n}</button>`).join('')}</div>` : ''}
       ${shot === 'moment' ? `<label class="f">Size</label><div class="btns">${[['1:1', 'Square'], ['2:3', 'Tall'], ['3:2', 'Wide']].map(([v, l]) => `<button data-as="${v}" class="${aspect === v ? 'pri' : ''}">${l}</button>`).join('')}</div>
       <label class="f">Who is in it</label><div class="btns"><button data-pr="0" class="${pair ? '' : 'pri'}">Solo</button><button data-pr="1" class="${pair ? 'pri' : ''}">The two of us</button></div>
-      ${pair ? `<p class="hint">Your look comes from Picture settings → Your appearance${st.userLooks ? '' : ' (empty: a plain default)'}.</p>` : ''}` : ''}
+      ${pair ? `<p class="hint">Your look comes from ${U.momentPlayer() === st ? 'Picture settings' : 'Your avatar'}.</p>` : ''}` : ''}
       ${shot === 'moment' || shot === 'close' ? onceField('ph-once', U.card(), onceNow) : ''}
       ${shot === 'group' ? '' : `<p class="hint">Now: <b>${esc(PS().wearNow() || U.card().appearance || '—')}</b>. Change it in the 👗 Wardrobe.${Pictures.explicitOk(st) ? ' 18+ is on: if she is undressed, the picture can be explicit.' : ''}</p>`}
       <p class="hint">${cost}${shot === 'group' ? '' : pair || st.provider === 'openrouter' ? '; the idea for the pose is one short chat call' : ''}.</p>
@@ -130,13 +130,16 @@
           const why = PS().check(true); if (why) throw new Error(why);
           let refs = null; if (p.group) { const g = await U.groupReady(p, job, t => { p.step = t; persist(m); }); if (!g || job.cancelled) return; refs = g.refs; }
           const ref = PS().refOf(c); if (!ref) throw new Error('Make her face first (Faces and looks).');
+          const defaultPair = !p.group && p.pair && U.momentPlayer().standard;
+          if (defaultPair) refs = [ref, PLAYER_REF];
           if (!p.prompt) {   // a photo of the moment: one short call for the pose, then the draft
             p.step = 'Thinking of the pose…'; persist(m);
             let ask = { pose: '', setting: '', caption: '' };
             try { const q = await llm().complete(Pictures.photoAsk(c, lines(), { pair: p.pair, explicit: p.ex, lang: Core.REPLY_LANG[s.replyLang] || '', when: new Date().toString().slice(0, 21) }), { maxTokens: 420, temperature: 0.7 });
               Core.addSpend(ls, q.cost, 'picture'); ask = Pictures.parsePhoto(q.text, p.ex) || ask; } catch (e) { /* defaults */ }
-            const d = Pictures.photoDraft(c, { aspect: p.aspect, pair: p.pair, explicit: p.ex, pose: ask.pose, setting: ask.setting, wear: p.once || PS().wearNow(c) || c.appearance, hour: new Date().getHours(), userSex: s.userSex, userLooks: s.userLooks });
+            const d = Pictures.photoDraft(c, { aspect: p.aspect, pair: p.pair, explicit: p.ex, pose: ask.pose, setting: ask.setting, wear: p.once || PS().wearNow(c) || c.appearance, hour: new Date().getHours(), userSex: U.momentPlayer().userSex, userLooks: U.momentPlayer().userLooks });
             if (!d.ok) throw new Error(d.why);
+            if (defaultPair) d.prompt += ' Image 1 identifies the woman. Image 2 identifies the man. Keep his shaved head, face and athletic build.';
             Object.assign(p, { prompt: d.prompt, caption: ask.caption, nude: d.nude, male: d.male, solo: d.solo });
           }
           if (job.cancelled) return;

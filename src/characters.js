@@ -7,6 +7,7 @@ const BUILTIN = {
   mia: typeof miaCharacter !== 'undefined' ? miaCharacter : _R('miaCharacter', './character-mia.js'),
   kira: typeof kiraCharacter !== 'undefined' ? kiraCharacter : _R('kiraCharacter', './character-twins.js'),
   lara: typeof laraCharacter !== 'undefined' ? laraCharacter : _R('laraCharacter', './character-twins.js'),
+  astra: typeof astraCharacter !== 'undefined' ? astraCharacter : _R('astraCharacter', './character-astra.js'),
 };
 // the wardrobe she starts with: descriptions only, drawn when he asks
 const starterWardrobe = c => ({ items: [], outfits: ((c && c.outfits) || []).map(([name, desc], i) => ({ id: 'start' + i, name, desc })) });

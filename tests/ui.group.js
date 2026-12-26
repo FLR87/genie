@@ -56,5 +56,21 @@ const assert = require('assert');
   await p.evaluate(() => { GenieUI.st.adult = true; GenieUI.setWear('nothing, completely naked', GenieUI.members()[0]); }); const n3 = sent.length; await p.click('#bcam'); await p.click('[data-shot=group]'); await p.click('[data-gw=trio]'); await p.selectOption('#gr-do', 'p:t-line'); await p.click('#ph-go'); await pic(11); await p.waitForTimeout(300);
   const z = sent[n3]; assert(/Redraw image 1 as a real photograph/.test(z.pos.inputs.prompt) && z.pos.inputs.image1 && z.pos.inputs.image2 && !z.pos.inputs.image3, JSON.stringify(Object.keys(z.pos.inputs))); assert.strictEqual(sent.length, n3 + 1); assert(/mannequin, plastic/.test(z.neg.inputs.prompt));
   await p.evaluate(() => { GenieUI.setWear('', GenieUI.members()[0]); GenieUI.st.adult = false; });
+  // The default survives deleting the active player. A stale id cannot revive old looks.
+  await p.click('#bcam'); await p.click('#gr-me');
+  const customId = await p.evaluate(() => GenieUI.st.meId);
+  await p.click('#me-default');
+  assert(/shaved head/.test(await p.inputValue('#me-looks')));
+  await p.click('[data-mu="' + customId + '"]');
+  assert(/buzz cut/.test(await p.inputValue('#me-looks')));
+  await p.click('[data-mr="' + customId + '"]');
+  await p.waitForFunction(() => GenieUI.st.meId === 'me-default');
+  assert.strictEqual(await p.locator('[data-mr="me-default"]').count(), 0);
+  assert(await p.evaluate(() => document.querySelector('#sheetbox img[data-big]').src === PLAYER_REF));
+  assert(await p.evaluate(() => {
+    Object.assign(GenieUI.st, { meId: 'deleted', userLooks: 'old looks', userWear: 'old clothes' });
+    const m = GenieUI.momentPlayer();
+    return m.standard && /shaved head/.test(m.userLooks) && /henley/.test(m.userWear);
+  }));
   assert.deepStrictEqual(errs, []); await b.close(); console.log('ui.group ok');
 })().catch(e => { console.error(e); process.exit(1); });

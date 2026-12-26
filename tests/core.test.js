@@ -1036,7 +1036,7 @@ test('Marisol: a valid adult card in the limits, bold, with no trace of the geni
   assert(o.includes(C.BOLD_LINE) && /La Candela/.test(o) && !/genie|lamp\b/i.test(o) && !/\{name\}|\{user\}/.test(o));
   const j = C.opening(jin, 'Max'); assert(!/Marisol|Cartagena|salsa/i.test(j) && !j.includes(C.BOLD_LINE) && /genie/.test(j));
   for (const [, d] of m.outfits) assert(P.outfitDraft(m, d).ok, d);
-  assert.strictEqual(starterWardrobe(m).outfits.length, m.outfits.length); assert.deepStrictEqual(Object.keys(BUILTIN), ['jin', 'marisol', 'ruta', 'mia', 'kira', 'lara']); assert.strictEqual(starterWardrobe(jin).outfits.length, 5);   // 0.25.8
+  assert.strictEqual(starterWardrobe(m).outfits.length, m.outfits.length); assert.deepStrictEqual(Object.keys(BUILTIN), ['jin', 'marisol', 'ruta', 'mia', 'kira', 'lara', 'astra']); assert.strictEqual(starterWardrobe(jin).outfits.length, 5);   // 0.25.8
   const bad = Object.assign(marisolCharacter(), { greeting: { uk: 'a naked child' } }); assert(C.validateCharacter(bad).length);
 });
 test('Ruta: a valid adult card in the limits; knows what she is; says no; nothing personal of the owner in a public file', () => {
@@ -1666,4 +1666,54 @@ test('0.26.19: «Side by side» naked is drawn on the neutral pose picture plus 
   assert(/mannequin, plastic, colored skin/.test(g.neg.inputs.prompt)); assert.deepStrictEqual([g.lat.inputs.width, g.lat.inputs.height], [1024, 1024]);
   const f = Object.values(g).find(n => n.class_type === 'LoraLoaderModelOnly' && /SEXGOD/.test(n.inputs.lora_name)); assert(f && f.inputs.strength_model === 0.6, JSON.stringify(f));
   const plain = P.comfyWorkflow(dq, { prompt: 'x', seed: 1, image: 'a', nude: true, anatomy: true, male: true, solo: true, group: true, aspect: '1:1' }); assert(!/mannequin/.test(plain.neg.inputs.prompt));
+});
+test('0.27.0: Astra has an independent card, greeting, prompt and drawable wardrobe', () => {
+  const { BUILTIN, starterWardrobe } = require('../src/characters.js'), P = require('../src/pictures.js');
+  const a = BUILTIN.astra(), opening = C.opening(a, 'Alex');
+  assert.deepStrictEqual(C.validateCharacter(a), []);
+  assert(a.id === 'astra' && a.age >= 18 && !C.isBold(a));
+  assert.strictEqual(a.greeting.uk, 'Emerge…');
+  assert(opening.includes('Unfold…') && opening.includes('last three turns') && !/\{name\}|\{user\}/.test(opening));
+  assert.strictEqual(starterWardrobe(a).outfits.length, 5);
+  for (const desc of [a.appearance, ...a.outfits.map(o => o[1])]) assert(C.checkText(desc).ok && P.outfitDraft(a, desc).ok, desc);
+  a.outfits.pop();
+  assert.strictEqual(BUILTIN.astra().outfits.length, 5);
+});
+test('Astra: detailed companion does not force a scene after a greeting', async () => {
+  const card = require('../src/character-astra.js').astraCharacter();
+  const st = { mode: 'companion', adult: true, length: 'detailed', replyLang: 'uk' };
+  const msgs = [C.newMsg('assistant', 'Emerge…'), C.newMsg('user', 'Unfold...')];
+  const tail = C.buildMessages(card, st, msgs, { impulse: 'unrelated event' }).at(-1).content;
+  assert(/Greeting complete/.test(tail) && !/Several rich paragraphs|unrelated event|heap of things/.test(tail));
+  assert(!/cinema|screenplay|subtitles/.test(C.opening(card, 'Alex')));
+  assert(C.buildMessages(card, {...st, mode: 'story'}, msgs).at(-1).content.includes('Several rich paragraphs'));
+  for (const [word, answer] of [['Emerge...', 'Unfold…'], ['unfold', 'Emerge…']]) {
+    const r = await C.generate({ card, st, msgs: [C.newMsg('user', word)] });
+    assert.strictEqual(r.text, answer);
+  }
+});
+test('Astra: upgrade only unchanged defaults once', () => {
+  const A = require('../src/character-astra.js');
+  const c = {id:'astra', tag:'a midnight reader with a wicked margin note', directive:'custom', keyMemories:'private'};
+  assert(A.migrateAstraText(c, C.hash32));
+  assert.strictEqual(c.tag, A.astraCharacter().tag);
+  assert.strictEqual(c.directive, 'custom');
+  assert.strictEqual(c.keyMemories, 'private');
+  assert(!A.migrateAstraText(c, C.hash32));
+  assert(!A.migrateAstraText({id:'mia'}, C.hash32));
+});
+test('0.27.6: a repeated sentence is cut from plain speech too, not only inside quotes and *actions*', () => {
+  const S = require('../src/shape.js');
+  const old = 'The kettle in this story has been boiling since the very first chapter. ', add = 'The spoon, on the other hand, has just walked in and wants a contract with a pension.';
+  assert.strictEqual(S.unrepeat(old + add, [old]), add);
+  assert.strictEqual(S.unrepeat('*laughs* ' + old + add, [old]), '*laughs* ' + add);
+  assert.strictEqual(S.unrepeat('"' + old + add + '"', ['"' + old + '"']), '"' + add + '"');
+  const fresh = 'First line, plain.\n\nSecond line with *a nod* in it.';
+  assert.strictEqual(S.unrepeat(fresh, [old]), fresh);
+});
+test('0.27.6: a word he brought up in his last ten messages is his topic, not a worn-out word', () => {
+  const card = require('../src/character-astra.js').astraCharacter(), st = { mode: 'companion', replyLang: 'uk' };
+  const talk = first => { const m = [C.newMsg('user', first)]; for (let i = 0; i < 7; i++) m.push(C.newMsg('assistant', 'Матриця номер ' + i + ' знову тут.'), C.newMsg('user', 'і далі ' + i)); return C.buildMessages(card, st, m).at(-1).content; };
+  assert(!/Worn out[^\n]*матриц/i.test(talk('Читав, як влаштована матриця')));
+  assert(/Worn out[^\n]*матриц/i.test(talk('Привіт')));
 });

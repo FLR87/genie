@@ -1,5 +1,14 @@
 # HISTORY — Genie (newest first)
 
+## 0.28.0 — main (0.27.6) merged into the group 18+ branch (branch exp/group-18-fix, not on main)
+- Only a merge: the trio code of 0.26.12-0.26.19 plus everything main got in 0.27.x. No change to the picture pipeline.
+
+## 0.27.6 — Astra went in circles
+- Owner: Astra got stuck when he tried to tell her something. `Shape.unrepeat` looked for repeated sentences only inside "quotes" and *actions*; Astra speaks in plain dialogue, so nothing of hers was ever cut. It now checks plain speech too.
+- `Shape.stuck` told her to drop a word as worn out in the middle of his own story about it: only his very last message was spared. Now the words of his last ten messages are.
+- Seen, not changed: `Shape.heart` fires on a light story that names two of wife / money / work; `closeScene` fires on talk about a picture of a kiss; both switch off Astra's conversational tail. «Auto» length allows 70 words after a short message.
+- Tested on the code only, not on a live model.
+
 ## 0.26.19 — a naked trio side by side is drawn on a neutral pose picture (branch exp/group-18-fix, not on main)
 - New trio preset «🧍 Side by side» (`t-line`, 1:1, `pose: 'trio'`). Dressed (or without 18+ and ComfyUI) it is an ordinary Klein preset. Naked with 18+ on ComfyUI, `GroupPics.groupDraft` returns `pose: 'trio'`, `sheet: ['A','M','B']` and the lab prompt (docs/GROUP-18-LAB.md section 9): «Redraw image 1 as a real photograph … the same arrangement as the three mannequins … the whole bodies from the head to the bare feet inside the frame …».
 - `assets/pose-trio.jpg` (my own Blender mannequin trio, inlined by `build.js` as `POSES.trio`) is image 1; `ui-group.js` builds one 1536×512 sheet of the three face portraits (left to right: A, M, B) as image 2 (`faceSheet`). The first pass: Qwen + female LoRA 0.6 (`COMFY.poseBody`) + male LoRA 0.5, «mannequin, plastic, colored skin» in the negative, 1024×1024 (`posed` flag through `comfyImageGen` / `comfyWorkflow`).

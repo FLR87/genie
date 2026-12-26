@@ -160,7 +160,7 @@ const Shape = (function () {
         src = null; return true;
       }).join('').trim();
     };
-    const out = String(text || '').split(/\n{2,}/).map(p => p.replace(/"([^"]+)"|\*([^*]+)\*/g, (m, q, a) => { const r = clean(q || a), c = m[0]; return r ? c + r + c : ''; }).replace(/[ \t]{2,}/g, ' ').trim()).filter(Boolean).join('\n\n');
+    const out = String(text || '').split(/\n{2,}/).map(p => p.replace(/"([^"]+)"|\*([^*]+)\*|[^"*]+/g, (m, q, a) => { if (!q && !a) { if (!/\p{L}/u.test(m)) return m; const r = clean(m); return r ? (/^\s/.test(m) ? ' ' : '') + r + (/\s$/.test(m) ? ' ' : '') : ' '; } const r = clean(q || a), c = m[0]; return r ? c + r + c : ''; }).replace(/[ \t]{2,}/g, ' ').trim()).filter(Boolean).join('\n\n');
     return hit && out.length >= String(text).length * 0.35 ? out : text;   // never leaves a stub
   }
   // 0.23.6: he talks about his own hard things (not an illness or a crisis: that is the calm mark): one clear phrase, or two lighter ones close together.
