@@ -2,6 +2,14 @@
 
 Read this, then `STATUS.md`, then only the sections of `docs/TZ.md` your task touches (`grep -n '^## ' docs/TZ.md`).
 
+## How to think while working (read before every task, apply every time)
+Rules for experiments, fixes and anything where "did it work?" is the question (from the owner, via Opus 5.6):
+1. **Agree first what "done" means.** Not "looks nice" but something you can count (e.g. «N of M seeds: no male parts on the women, no tail on the wrong woman, the man's anatomy intact»). Write the criterion down before the first run.
+2. **Change one thing at a time.** Otherwise you will not know what helped.
+3. **Two good runs prove nothing. Ten start to look like the truth.** Until then say "hypothesis", with the count (e.g. 2/2), never "fixed" / "works".
+4. **Patching the same spot a third time? Go back to the start.** The cause is probably earlier in the chain.
+5. **Let someone else check.** The author is always a bit in love with his own work, and so are models. Run the check as a separate step or agent that did not produce the result, and report a miss as plainly as a hit.
+
 ## What it is
 Genie is a one-page AI companion chat (like Kindroid, without any game): four built-in characters, **Jin** (warm, wise, a genie; the default), **Marisol** (hot-blooded, funny, acts first), **Ruta** (dry humour, a mind of her own) and **Mia** (a cheeky harbour bartender with cat ears and a telltale tail), plus any the owner makes (slots; one active at a time, each with her own chat, memory, wardrobe and pictures), memory, four modes (Talk / Companion / Roleplay / Story), an 18+ switch, and pictures (her avatar, faces, a photo of the moment, auto-selfies, showing her a picture). It runs in the phone browser from GitHub Pages (https://flr87.github.io/genie/). The AI is the owner's own: OpenRouter key, or a model on his PC (KoboldCpp / LM Studio / Ollama), or a free test stub. Pictures: OpenRouter, KoboldCpp or ComfyUI on his PC.
 
