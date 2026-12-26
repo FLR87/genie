@@ -1,5 +1,9 @@
 # HISTORY — Genie (newest first)
 
+## 0.28.3 — «Side by side» with the LoRAs of a pair, a test switch (branch exp/group-18-fix, not on main)
+- The owner's lead: pairs work, look at how they are made. A pair with a man uses the couple LoRA (trained on both bodies together) plus a little of the male one and NO female LoRA; the trio used female + male over the whole frame, and those fight over every body.
+- Picture settings → «Side by side» of three, 18+ → «One step with the LoRAs of a pair (test)» (`poseSplit: 'pair'`). Off by default, not tried on a real picture yet.
+
 ## 0.28.2 — two steps are off by default (branch exp/group-18-fix, not on main)
 - The owner's 5 pictures of 0.28.1: 0 of 5 clean. The two-step way is dropped (`poseSplit` now `no`); the switch stays for the lab. Details: docs/GROUP-18-LAB.md section 11.
 

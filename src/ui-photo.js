@@ -145,7 +145,7 @@
           if (job.cancelled) return;
           p.split = !!(p.posed && p.nude && U.st.poseSplit === 'yes');   // 0.28.1
           p.step = 'Drawing… this can take a while.'; persist(m);
-          r = await PS().draw(p.prompt, refs || [ref], undefined, { nude: p.nude, male: p.male, solo: p.solo, aspect: p.aspect, group: !!p.group, posed: !!p.posed, split: !!p.split, onQueued: id => { p.comfyId = id; persist(m); } });
+          r = await PS().draw(p.prompt, refs || [ref], undefined, { nude: p.nude, male: p.male, solo: p.solo, aspect: p.aspect, group: !!p.group, posed: !!p.posed, split: !!p.split, pairMix: !!(p.posed && p.nude && U.st.poseSplit === 'pair'), onQueued: id => { p.comfyId = id; persist(m); } });
         }
         if (job.cancelled) return;
         if (p.group && p.nude && p.solo && (!p.posed || p.split) && !(p.resume && p.comfyId)) {   // 0.26.13: three adults, 18+: each one's anatomy on its own, the rest of the picture untouched

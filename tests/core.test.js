@@ -1726,3 +1726,12 @@ test('0.28.1: the posed trio in two steps: no body LoRA in the first pass, the r
   assert(!/^nsfw/.test(two.pos.inputs.prompt)); assert.deepStrictEqual(two.lat, one.lat); assert(two.pos.inputs.image1 && two.pos.inputs.image2); assert.strictEqual(two.neg.inputs.prompt, one.neg.inputs.prompt);
   assert.strictEqual(C.defaultSettings().poseSplit, 'no');
 });
+test('0.28.3: the posed trio with the LoRAs of a pair: couple + male, no female one, the same strengths as a pair; without a couple LoRA as before', () => {
+  const dq = { kind: 'qwen', unet: 'q.gguf', clip: 'c', vae: 'v', lora: 'l8', male: 'male.safetensors', couple: 'couple_nsfw.safetensors', anatomy: ['SEXGOD_female.safetensors'], v2511: true, cfgnorm: true };
+  const trio = { prompt: 'x', seed: 1, image: 'pose', images: ['sheet'], nude: true, anatomy: true, male: true, solo: true, group: true, posed: true, aspect: '1:1' };
+  const loras = g => Object.values(g).filter(n => n.class_type === 'LoraLoaderModelOnly' && n.inputs.lora_name !== 'l8').map(n => [n.inputs.lora_name, n.inputs.strength_model]);
+  const pair = P.comfyWorkflow(dq, Object.assign({}, trio, { group: false, posed: false, solo: false }));
+  assert.deepStrictEqual(loras(P.comfyWorkflow(dq, Object.assign({ pairMix: true }, trio))), loras(pair)); assert(!loras(pair).some(x => /female/i.test(x[0]))); assert(loras(pair).some(x => /couple/.test(x[0])));
+  const plain = P.comfyWorkflow(dq, trio), none = Object.assign({}, dq, { couple: null });
+  assert(loras(plain).some(x => /female/i.test(x[0]))); assert.deepStrictEqual(P.comfyWorkflow(none, Object.assign({ pairMix: true }, trio)), P.comfyWorkflow(none, trio));
+});
