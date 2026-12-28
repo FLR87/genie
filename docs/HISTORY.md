@@ -1,5 +1,8 @@
 # HISTORY — Genie (newest first)
 
+## 0.28.1 — Two speeches in a row keep their quotes
+- `Shape.noAbsence` of 0.28.0 also removed the quotes between two neighbouring speeches («тут ти.Знаєш»). It now touches only the place of the cut.
+
 ## 0.28.0 — She keeps to his subject
 - Owner: all characters drift off the subject and throw out nonsense; fix it without touching their personalities. No card was changed.
 - Measured on the live default model (V4.1 Flash) with his saved cards and settings (Companion, Detailed), the same six messages for all seven, 42 replies: 217 words on average, 130-260 to «привіт, шо там» in the four read in full; kitchen blenders for Blender, invented tales, a whim repeated in three replies, «what really bothers you?».

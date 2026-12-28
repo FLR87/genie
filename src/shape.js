@@ -215,7 +215,7 @@ const Shape = (function () {
   const AWAY = /(?:загуби|засну|зник|пропа|давно|не писа|не заходи|повернув|скучи|сумува)/iu;
   function noAbsence(text, his) {
     if (AWAY.test(String(his || ''))) return text;
-    const out = String(text || '').replace(ABSENT, '').replace(/"\s*"|«\s*»/g, '').replace(/[ \t]+(?=["»](?:\s|$))/g, '').trim();
+    const out = String(text || '').replace(ABSENT, '\u0001').replace(/["«]\u0001["»]\s*/g, '').replace(/[ \t]*\u0001(?=["»])/g, '').replace(/\u0001/g, '').trim();
     return /\p{L}/u.test(out.replace(/\*[^*]*\*/g, '')) ? out : text;
   }
   const plain = t => String(t || '').replace(/[«»\[\]]/g, ' ').replace(/\s+/g, ' ').trim();

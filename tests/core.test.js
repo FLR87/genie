@@ -1624,6 +1624,8 @@ test('0.28.0: «I thought you got lost» is cut from a hello', () => {
   const S = require('../src/shape.js');
   assert.strictEqual(S.noAbsence('*Сідаю.* "Привіт-привіт. Я вже думала, ти заснув у тому кутку." *Усміхаюсь.*', 'привіт'), '*Сідаю.* "Привіт-привіт." *Усміхаюсь.*');
   assert.strictEqual(S.noAbsence('"Я вже думала, ти загубився."', 'привіт'), '"Я вже думала, ти загубився."');
+  for (const x of ['"І тут ти." "Знаєш що?"', '"Раз."\n\n"Два."', '*Сідаю.* "Так." *Мовчу.* "Ні."']) assert.strictEqual(S.noAbsence(x, 'привіт'), x);   // two speeches in a row stay as they are
+  assert.strictEqual(S.noAbsence('"Я вже думала, ти заснув." "Сідай."', 'привіт'), '"Сідай."'); assert.strictEqual(S.noAbsence('"О. Я вже думала, ти заснув. Сідай."', 'привіт'), '"О. Сідай."');
   const t = '"О. Я вже думала, ти загубився."'; assert.strictEqual(S.noAbsence(t, 'я десь пропав'), t); assert.strictEqual(S.noAbsence('"Я вже думала про крило."', 'x'), '"Я вже думала про крило."');
 });
 test('0.28.0: Latin look-alikes inside Cyrillic words are repaired, Latin words stay', () => {
