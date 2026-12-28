@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.27.6';
+const BUILD = '0.27.7';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -65,7 +65,7 @@ const REPLY_LANG = { auto: '', uk: 'Ukrainian', ru: 'Russian', en: 'English' };
 
 function defaultSettings() {
   return { provider: 'stub', model: CFG.defaultModel, sceneModel: '', localApp: 'kobold', localUrl: '', localModel: '', localThink: false,
-    adult: false, showPics: 'auto', picRes: 'high', seriesLower: 'yes', autoSelfie: 'off', outfitInitiative: 'sometimes', selfiesPerDay: 3, outfitPics: 'ask', userSex: 'man', userLooks: '', userWear: '', meId: '', comfyEngine: 'group', replyLang: 'auto', mode: 'talk', length: 'auto', writesFirst: true, dailyLimit: CFG.dailyLimit, userName: '', stream: true };
+    adult: false, showPics: 'auto', picRes: 'high', seriesLower: 'yes', autoSelfie: 'off', outfitInitiative: 'sometimes', selfiesPerDay: 3, outfitPics: 'ask', userSex: 'man', userLooks: '', userWear: '', meId: '', comfyEngine: 'group', replyLang: 'auto', mode: 'talk', length: 'auto', greetsOnOpen: 'off', dailyLimit: CFG.dailyLimit, userName: '', stream: true };
 }
 const fill = (text, c, userName) => String(text || '').replace(/\{name\}/g, c.name || 'Jin').replace(/\{user\}/g, userName || 'you');
 
@@ -356,7 +356,7 @@ function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
     const hisAll = st.his || said.filter(m => m.role === 'user' && !m.who).map(textOf);
     lines.push(...[ReplyShape.closed(hisAll), ReplyShape.told(hisAll), heart ? '' : ReplyShape.silly(hisAll), heart ? '' : ReplyShape.door(said.filter(m => m.role === 'assistant' && !m.pic).map(m => stripInner(textOf(m)))), ReplyShape.trade(said.filter(m => m.role === 'assistant' && !m.pic).map(m => stripInner(textOf(m)))), conversational ? '' : ReplyShape.SENSE].filter(Boolean));
     const wheel = ReplyShape.wheel(said.filter(m => m.role === 'user' && !m.who).map(textOf)); if (wheel && !heart) lines.push(wheel);
-    if (close) lines.push(PLACES); else if (last && last.role === 'assistant') lines.push(ReplyShape.GOON);
+    if (close) lines.push(PLACES); else if (last && last.role === 'assistant') { if (!st.opening) lines.push(ReplyShape.GOON); }
     else if (heart) lines.push(ReplyShape.lineHeart);
     else if (conversational && him && last === him) {
       lines.push('Reply to his actual meaning. Silently read through typos. If he changes topics, follow immediately. Treat your own earlier speculation as unconfirmed. No invented distress, time jumps, stage business or compulsory follow-up question.');
@@ -665,7 +665,7 @@ function deleteMsg(msgs, id) { const i = msgs.findIndex(m => m.id === id); if (i
 
 // One reply. mode: 'send' (history ends with his message), 'regen' (new version of her last reply), 'goon' (append to her last reply).
 // Returns { text, cost, cut, blocked, aborted }. The caller shows it and stores it. Safety is applied here, on his text and on hers.
-const OPEN_LINE = '(He has just opened the chat. Greet him with one short, warm line that fits the time of day and how long he was away.)';
+const OPEN_LINE = '(He has just opened the chat. Say one short, plain hello. Do not mention how long he was away or that he was silent, invent no events, start no scene.)';
 // Russian words / letters that never occur in Ukrainian (weaker models slip them into Ukrainian replies)
 const RU_LEAK = /[ыэёъ]|(?<![\p{L}])(?:ты|тебя|как|что|это|очень|меня|мне|сейчас|если|чтобы|только|всё|тоже|потому|когда|вдвоём|утро|сегодня|хорошо|ничего|почему|конечно|здесь|хочешь|можешь)(?![\p{L}])/iu;
 const russianLeak = t => RU_LEAK.test(String(t || ''));
@@ -694,6 +694,7 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   const sceneModel = st.adult && st.sceneModel && st.provider === 'openrouter' && closeScene(st, hist) ? st.sceneModel : undefined;   // only while an intimate scene is going on, judged by the whole chat
   const impulse = lastUser && mode !== 'open' ? impulseLine(card, st, hist) : '';   // from the whole chat, not from the trimmed window
   st = Object.assign({}, st, { asked: askedLength(hist), heart: heartOf(st, hist), his: hist.filter(m => m.role === 'user' && !m.who && !m.pic).map(textOf) });   // what he said about the length holds after old messages leave the window
+  if (mode === 'open') st.opening = true;   // a hello, not «go on with your last reply»
   if (prep) hist = prep.history;
   const messages = buildMessages(card, st, hist, { now, wear, wardrobe, mood, impulse, memText: prep && prep.memText, contextChars: prep && prep.contextChars, minHistory: prep && prep.minHistory, userLine: mode === 'open' ? OPEN_LINE : undefined, roomTail: room && room.tail });
   const lu = lastOf(hist, 'user'), shapeOpt = { keepStart: mode === 'goon', keepEnd: ReplyShape.keepEnd(lu && { calm: lu.calm, text: textOf(lu) }) };

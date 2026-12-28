@@ -1,5 +1,11 @@
 # HISTORY — Genie (newest first)
 
+## 0.27.7 — She stops counting his absence
+- Owner: she writes at the moment the app opens, about how long he has not written, and it is incoherent; it puts him off coming back.
+- Cause: `run('open')` fired after 6 h with no switch in Settings. The model was told to mention «how long he was away» without being given the number, and also got `Shape.GOON` («go on with your last reply»). `gapLine` put the number of hours or days into his next message.
+- Now: off by default for everyone (new key `greetsOnOpen`, the old `writesFirst` is ignored), with a switch in Settings. If on: a plain hello, no `GOON`. `gapLine` gives no number and forbids mentioning the absence.
+- Tested on the code only, not on a live model.
+
 ## 0.27.6 — Astra went in circles
 - Owner: Astra got stuck when he tried to tell her something. `Shape.unrepeat` looked for repeated sentences only inside "quotes" and *actions*; Astra speaks in plain dialogue, so nothing of hers was ever cut. It now checks plain speech too.
 - `Shape.stuck` told her to drop a word as worn out in the middle of his own story about it: only his very last message was spared. Now the words of his last ten messages are.
