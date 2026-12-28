@@ -85,7 +85,7 @@ function bondLine(mem, f, quiet) {
   f = f || (x => x);
   const out = [`# Between you and him\nHow close you are: ${BOND_STAGES[b.stage] || BOND_STAGES[0]}. Act exactly that close, no closer and no more distant; it changes slowly, only through what happens between you. Never mention the stage or call it a level.`];
   if (b.note) out.push(`How you see the two of you now: ${f(b.note)}`);
-  if (!quiet && b.threads && b.threads.length) out.push('Unfinished between you (bring up at most ONE, only when it truly fits, never every message; once it is settled, let it go):\n' + b.threads.map(x => '- ' + f(x)).join('\n'));
+  if (!quiet && b.threads && b.threads.length) out.push('Unfinished between you (only if he turns to it himself or the talk has run dry; at most ONE; once it is settled, let it go):\n' + b.threads.map(x => '- ' + f(x)).join('\n'));
   return out.join('\n');
 }
 function addFact(mem, text, pinned) {
@@ -206,7 +206,7 @@ function prepare({ card, st, mem, hist, ms, now, rememberNote, modelContext, ext
   if (!room) for (const r of (rooms || []).slice(0, 3)) { const t = roomSums(r.mem, Math.floor(budget * 0.06)), b = betweenLine(r); if (t.length || b) parts.push(`# Time together with him and ${r.others.join(' and ')} (the room «${r.name}»)\n` + t.map(x => '- ' + x).concat(b ? [b] : []).join('\n')); }
   const jr = triggeredJournals(mem, recentText, e.journalsMax);
   if (jr.length) parts.push('# Journal\n' + jr.map(j => f(j.text)).join('\n'));
-  const bl = bondLine(mem, f, _Core.heartOf(st, hist) || !!_Core.ReplyShape.closed(hist.filter(m => m.role === 'user' && !m.who).map(_Core.textOf)));   // while he opens up, or has closed a subject, her unfinished threads wait
+  const bl = bondLine(mem, f, _Core.heartOf(st, hist) || (hist.length && !_Core.lullOf(st, hist)) || !!_Core.ReplyShape.closed(hist.filter(m => m.role === 'user' && !m.who).map(_Core.textOf)));   // while he opens up, or has closed a subject, her unfinished threads wait
    if (bl) parts.push(bl);
   if (extra) parts.push(extra);   // the book she is reading with him (books.js), counted in the budget
   const winStartT = win.length ? win[0].t : Infinity;
@@ -282,7 +282,7 @@ async function summarize({ llm, card, st, mem, hist, e, nameOf, pov }) {
   const unsum = hist.filter(m => m.t > mem.sumT);
   if (unsum.length > e.sumTrigger) {
     const chunk = unsum.slice(0, e.sumChunk);
-    const r = await llm.complete([{ role: 'system', content: `Summarize this part of the conversation between ${who} and ${card.name} in 3-6 sentences, ${pov || `from ${card.name}'s point of view, third person`}. Keep names, promises, feelings, decisions and important events. Write in the language of the conversation. No meta commentary.` }, { role: 'user', content: tr(chunk) }], opt(300, 0.3));
+    const r = await llm.complete([{ role: 'system', content: `Summarize this part of the conversation between ${who} and ${card.name} in 3-6 sentences, ${pov || `from ${card.name}'s point of view, third person`}. Keep names, promises, feelings, decisions and important events. What ${who} did, likes or feels is taken only from ${who}'s own words, never from ${nameOf ? 'the others' : card.name}'s guesses. Write in the language of the conversation. No meta commentary.` }, { role: 'user', content: tr(chunk) }], opt(300, 0.3));
     cost += r.cost || 0;
     const text = String(r.text || '').trim();
     if (text && _Core.checkText(text).ok) { mem.summaries.push({ id: nid(mem), level: 1, text, from: chunk[0].t, to: chunk[chunk.length - 1].t, n: chunk.length }); mem.sumT = chunk[chunk.length - 1].t; changed = true; }
@@ -310,7 +310,7 @@ async function maintain({ llm, card, st, mem, hist, ms }) {
     mem.userSinceFacts = 0;
     const b = mem.bond, first = !b, ctx = first ? '\nNo relationship is recorded yet: choose the first stage from these saved summaries and facts, and the talk below.\n' + sortedSummaries(mem).slice(-4).map(x => '- ' + x.text).join('\n') + '\n' + mem.facts.slice(-15).map(x => '- ' + x.text).join('\n')
       : `\nRecorded now: stage "${BOND_STAGES[b.stage]}"; note: ${b.note || '(none)'}; unfinished: ${(b.threads || []).join(' / ') || '(none)'}.`;
-    const r = await llm.complete([{ role: 'system', content: `From this conversation extract up to 5 durable facts worth remembering for weeks: about ${who} (name, likes, history, plans), about ${card.name}, or about their shared moments. Also keep ${card.name}'s private view of the relationship between her and ${who}. Return ONLY a JSON object: {"facts": [short sentences], "bond": {"stage": one of "getting acquainted" | "at ease" | "trusting" | "close", "note": 1-2 sentences: how ${card.name} sees the two of them now, "threads": [at most ${BOND_THREADS} short unfinished things: promises, disagreements, topics she wants to return to; leave out those that are settled]}}. Only an event moves the stage, by one step at most: honesty, a kept promise, a quarrel, making up. Never use the number of messages or the time. If nothing happened, keep the stage. Write facts, note and threads in the language of the conversation; the stage name stays in English. Use [] for facts if nothing is new.${ctx}` }, { role: 'user', content: tr(hist.slice(-e.factEvery * 2)) }], opt(500, 0.2));
+    const r = await llm.complete([{ role: 'system', content: `From this conversation extract up to 5 durable facts worth remembering for weeks: about ${who} (name, likes, history, plans), about ${card.name}, or about their shared moments. Facts about ${who} come only from ${who}'s own lines: ${card.name}'s guesses, metaphors and invented stories are not facts about him. Also keep ${card.name}'s private view of the relationship between her and ${who}. Return ONLY a JSON object: {"facts": [short sentences], "bond": {"stage": one of "getting acquainted" | "at ease" | "trusting" | "close", "note": 1-2 sentences: how ${card.name} sees the two of them now, "threads": [at most ${BOND_THREADS} short unfinished things: promises, disagreements, topics she wants to return to; leave out those that are settled]}}. Only an event moves the stage, by one step at most: honesty, a kept promise, a quarrel, making up. Never use the number of messages or the time. If nothing happened, keep the stage. Write facts, note and threads in the language of the conversation; the stage name stays in English. Use [] for facts if nothing is new.${ctx}` }, { role: 'user', content: tr(hist.slice(-e.factEvery * 2)) }], opt(500, 0.2));
     cost += r.cost || 0;
     const ex = parseExtract(r.text);
     for (const x of ex.facts) if (addFact(mem, x, false)) changed = true;

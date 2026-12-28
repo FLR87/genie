@@ -131,12 +131,13 @@ const Shape = (function () {
   const wheel = his => (drives(his) ? 'He has given you the wheel. Decide by yourself: pick the subject, the place, what happens next, and do it in this very reply, one concrete thing. What you do not know about him, guess out loud as your own cheeky guess; a wrong guess is half the fun and he will correct you. No question to him, no asking for permission or for more details, and never say that you cannot, or that you need to know first. His «no» still stops you at once.' : '');
   const count = t => (String(t || '').match(/[\p{L}\p{N}’']+/gu) || []).length;
   // his: his messages, oldest first; o.scene: roleplay; o.owed: she has a story to tell. '' = the usual «adapt» line
+  const big = his => ASKS.test(his[his.length - 1] || '') || drives(his);   // he asks for something that needs room
   function room(his, o) {
     const last = his[his.length - 1]; if (!last) return ''; o = o || {};
     const w = o.asked != null ? o.asked : wants(his), brief = w === 'brief';
     if (w === 'long') return `Length: he asked for LONGER messages. ${o.scene ? '150 to 350' : '120 to 260'} words, two to four paragraphs, even when his own message is short. Fill them with something that happens, with details and with a small story or opinion of your own, not with the same thing said twice.`;
-    const n = count(last), big = ASKS.test(last) || o.owed || drives(his), max = big ? (brief ? 110 : 180) : n <= 12 ? (brief ? 50 : 70) : n <= 40 ? (brief ? 70 : 110) : (brief ? 110 : 180), cap = o.scene ? Math.round(max * 1.6) : max;
-    return `Length: at most ${cap} words in all.` + (!big && n <= 12 ? ` He wrote ${n === 1 ? 'one word' : n + ' words'}; answer in kind: ${o.scene ? 'one beat of the scene' : 'one to three sentences and at most one action'}, one thought, then stop.` : ' Stop when the thought is said.') + (brief ? ' He has told you that you use too many words: remember it.' : '');
+    const n = count(last), big = ASKS.test(last) || o.owed || drives(his), base = big ? (brief ? 110 : 180) : n <= 12 ? (brief ? 50 : 70) : n <= 40 ? (brief ? 70 : 110) : (brief ? 110 : 180), max = o.detailed && !brief ? Math.round(base * 1.5) : base, cap = o.scene ? Math.round(max * 1.6) : max;
+    return `Length: at most ${cap} words in all.` + (!big && n <= 12 ? ` He wrote ${n === 1 ? 'one word' : n + ' words'}; answer in kind: ${o.scene ? 'one beat of the scene' : o.detailed && !brief ? 'three to five sentences and at most two actions' : 'one to three sentences and at most one action'}, one thought, then stop.` : ' Stop when the thought is said.') + (brief ? ' He has told you that you use too many words: remember it.' : '');
   }
   // 0.23.5: «побийтеся», «cat fight»: he calls for a comic scuffle between the two of them (rooms); holds for his next message too, until «стоп»
   const FIGHT = /(?:^|[^\p{L}])(?:(?:по)?бийте?с[ья]|(?:по)?бийтеся|(?:по)?боріться|поборіться|бійк\p{L}*|подеріться|поборюкайтес[ья]|подушк\p{L}* в бій|cat ?fights?|pillow fight|wrestle|fight each other)(?!\p{L})/iu;
@@ -204,7 +205,21 @@ const Shape = (function () {
   const door = lines => (lines.slice(-3).some(l => DOOR.test(l)) ? 'You showed him the door lately. It was a joke that went too far, and he is welcome here. If he is still outside, open it yourself in this reply, gruffly or sheepishly in your own manner, and let him in. Never send him away again for teasing or fooling around; keep the place where you two are.' : '');
   // what weak models miss: the sense of his line, and where the two of them are
   const SENSE = 'First settle what his last message means after the lines above it and answer the meaning, not one word picked out of it: a «heap of things» that tires him is troubles, not rubbish; typos are typos. His «no» to advice is final. Place, clothes and things in hands stay as the last lines left them.';
+  // 0.28.0: keep to his subject. A lull = he brought no subject of his own (a greeting, «що робиш?», «нудно», «ок», a shrug, the wheel): only then her own news, whims, impulses and unfinished threads may come up
+  const LULL = /^[\s"«(*]*(?:(?:привіт\p{L}*|хай|хей|йо|салют|здоров|вітаю|добр\p{L}+ (?:ранок|ранку|день|дня|вечір|вечора)|доброго|hi|hello|hey|yo|ну|а|та|і|мм+|хм+|ок(?:ей)?|угу|ага|ясно|норм\p{L}*|добре|зрозуміло|ладно|ok(?:ay)?|шо|що|як|там|ти|справи|сама|нового|в тебе|у тебе|чуєш|робиш|поробляєш|діється|how are you|what's up|what are you doing|тут|я|нудно|скучно|bored|kira|lara|[)(:;.,!?…"»*\s-])+)$/iu;
+  const TELL = /(?:розкажи|розказуй|розповідай|розповідь|tell me)\s+(?:мені\s+|me\s+)?(?:щось|шось|що-небудь|про себе|як (?:твій|ти)|a story|something|казку|історію)|що (?:в|у) тебе (?:нового|цікавого|сталось|сталося)|як (?:твій день|минув|ти там)|(?:мені|щось) (?:нудно|скучно)/iu;
+  const lull = his => { const t = his[his.length - 1]; return t === undefined || LULL.test(t) || TELL.test(t) || WHEEL.test(t) || SHRUG.test(t); };
+  const touching = his => TURN.test(his[his.length - 1] || '');
+  const plain = t => String(t || '').replace(/[«»\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
+  function focus(his) {
+    const last = plain(his[his.length - 1]); if (!last) return '';
+    if (lull(his)) return 'He has brought no subject yet. Answer lightly and in kind: one small real thing of yours at most. Do not guess that he is tired, sad or hiding something, and do not press him to open up.';
+    return `Keep to HIS subject: «${last.length > 160 ? last.slice(0, 160) + '…' : last}». Every sentence of yours is about this or follows from it; the last message counts, not the earlier subject. ` +
+      'Do not turn it into a metaphor for his life, do not look for a hidden trouble or tiredness behind it, do not send him to rest. No tale from your past, no news of your own, no people, things or places of yours that he has not asked about. ' +
+      'If it is a thing you know, say something concrete about it; if you do not know it or are not sure what he means, say so in a few words or ask that one thing. Never invent facts, films, names or shared memories to fill the space. ' +
+      'Read words of work and hobbies as such (Blender with topology, poles or a mesh is the 3D program). Short is better than off the subject.';
+  }
   const GOON = 'You go on with your last reply: one short new step, in another rhythm than before (not gesture, speech, gesture, speech), then stop.';
-  return { GOON, silly, door, trade, closed, told, toldLately, worth, WORTH, SENSE, heart, HEART, lineHeart, scuffle, unrepeat, habits, wheel, room, wants, lineLong, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
+  return { GOON, lull, touching, focus, big, silly, door, trade, closed, told, toldLately, worth, WORTH, SENSE, heart, HEART, lineHeart, scuffle, unrepeat, habits, wheel, room, wants, lineLong, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Shape;
