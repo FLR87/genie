@@ -252,7 +252,7 @@ test('prepare: prompt never above budget at every level; opening identical whate
     const prep = M.prepare({ card: jin, st: stt, mem: mem1, hist, ms, now: 1e12 + 9e7 });
     const msgs = C.buildMessages(jin, stt, prep.history, { memText: prep.memText, contextChars: prep.contextChars, minHistory: prep.minHistory });
     const total = msgs.reduce((a, m) => a + m.content.length, 0);
-    assert(total <= M.budgetChars(ms, stt, 0) * 1.05 + 6800, level + ' ' + total);   // the «shape of this reply» line differs from run to run by about 30 characters; +300 in 0.23.7 for Shape.SENSE, +1400 in 0.28.0 for Shape.focus
+    assert(total <= M.budgetChars(ms, stt, 0) * 1.05 + 7400, level + ' ' + total);   // the «shape of this reply» line differs from run to run by about 30 characters; +300 in 0.23.7 for Shape.SENSE, +1400 in 0.28.0 for Shape.focus, up to +500 in 0.28.2 for Shape.rhythm (its size is drawn per message)
     if (!base) base = msgs[0].content; assert.strictEqual(msgs[0].content, base);
   }
 });
