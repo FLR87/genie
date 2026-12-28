@@ -1254,7 +1254,7 @@ test('0.23.1: the length comes from his message, and «too many words» is remem
   assert(max(['Привіт']) <= 70 && max(['Привіт', 'Так багато слів', 'ага']) < max(['ага'])); assert(/too many words/.test(S.room(['пиши коротше', 'ок', 'ясно'])) && !/too many words/.test(S.room(['пиши коротше', 'розказуй детальніше', 'ок'])));
   assert(!/too many words/.test(S.room(['коротше, я пішов спати']))); assert(max(['розкажи про море']) >= 150 && max(['ага'], { owed: true }) >= 150 && max(['ага'], { scene: true }) > max(['ага'])); assert(max([Array(60).fill('слово').join(' ')]) >= 150);
   const U = t => ({ id: 'u' + t, role: 'user', versions: [t], v: 0 }), tail = (o, m) => C.tailText(jin, st(o), m, Date.now(), '', '', '', '');
-  assert(/at most 70 words/.test(tail({ mode: 'companion', length: 'auto' }, [U('ага')]))); assert(!/words in all/.test(tail({ mode: 'story', length: 'auto' }, [U('ага')]))); assert(/at most 126 words/.test(tail({ mode: 'companion', length: 'detailed' }, [U('ага')])));   // 0.28.0: «Detailed» follows his message too
+  for (const length of ['auto', 'detailed']) assert(/Length of this reply: \d+ to \d+ words/.test(tail({ mode: 'companion', length }, [U('ага')]))); assert(!/Length of this reply/.test(tail({ mode: 'story', length: 'auto' }, [U('ага')])));   // 0.28.2: Shape.size
 });
 test('0.23.1: «this or that?», an untold story and «not X, but Y» are pointed out', () => {
   const S = require('../src/shape.js'), h = (...l) => S.habits(l).join(' ');
@@ -1268,7 +1268,7 @@ test('0.23.2: «you decide» gives her the wheel: no questions back, a guess is 
   for (const t of ['давай сама рулюй', 'Вгадуй', 'придумай щось, пофіг', 'на твій розсуд', 'сама вирішуй', 'не знаю', 'та пофіг', 'ну хз', 'як хочеш', 'you decide', 'surprise me']) assert(/given you the wheel/.test(S.wheel(['Привіт', t])), t);
   for (const t of ['Привіт', 'мені пофіг на той футбол, а от хокей люблю', 'я не знаю, куди подів ключі від машини', 'вгадав трьох із п’яти']) assert(!S.wheel([t]), t);
   assert(S.wheel(['рулюй сама', 'ага', 'гарно']) && !S.wheel(['рулюй сама', 'ні, стоп', 'ага']) && !S.wheel(['рулюй сама', 'ага', 'ага', 'ага', 'ага']) && !S.wheel(['не знаю', 'ага']));
-  const U = t => ({ id: 'u' + t, role: 'user', versions: [t], v: 0 }), m = C.tailText(jin, st({ mode: 'companion', length: 'auto' }), [U('рулюй сама')], Date.now(), '', '', '', ''); assert(/given you the wheel/.test(m) && /at most 180 words/.test(m));
+  const U = t => ({ id: 'u' + t, role: 'user', versions: [t], v: 0 }), m = C.tailText(jin, st({ mode: 'companion', length: 'auto' }), [U('рулюй сама')], Date.now(), '', '', '', ''); assert(/given you the wheel/.test(m) && /110 to 190 words|170 to 280 words/.test(m));
 });
 // ---- 0.23.4: «write longer» is heard, also in a room; actions in the first person; nothing done twice (the examples are invented) ----
 test('0.23.4: he asks for longer messages and gets them until he says «shorter»', () => {
@@ -1627,6 +1627,22 @@ test('0.28.0: «I thought you got lost» is cut from a hello', () => {
   for (const x of ['"І тут ти." "Знаєш що?"', '"Раз."\n\n"Два."', '*Сідаю.* "Так." *Мовчу.* "Ні."']) assert.strictEqual(S.noAbsence(x, 'привіт'), x);   // two speeches in a row stay as they are
   assert.strictEqual(S.noAbsence('"Я вже думала, ти заснув." "Сідай."', 'привіт'), '"Сідай."'); assert.strictEqual(S.noAbsence('"О. Я вже думала, ти заснув. Сідай."', 'привіт'), '"О. Сідай."');
   const t = '"О. Я вже думала, ти загубився."'; assert.strictEqual(S.noAbsence(t, 'я десь пропав'), t); assert.strictEqual(S.noAbsence('"Я вже думала про крило."', 'x'), '"Я вже думала про крило."');
+});
+test('0.28.2: the size of a reply varies, follows his message and her talkativeness', () => {
+  const S = require('../src/shape.js'), topic = ['полюси біля арки вилазять, і відблиск ламається, не розумію чому'], run = (talk, his) => { const n = { S: 0, M: 0, L: 0, XL: 0 }; for (let i = 0; i < 1000; i++) n[S.size(his, [], { talk, seed: i })]++; return n; };
+  const quiet = run(3, topic), loud = run(9, topic), hello = run(6, ['привіт']);
+  assert(loud.L > quiet.L * 1.5 && quiet.S > loud.S && quiet.L > 0 && quiet.M > 0); assert(!hello.L && hello.S && hello.M);
+  assert.strictEqual(S.size(['розкажи про море'], [], { talk: 8, seed: 1 }), 'XL');
+  const w = n => Array(n).fill('слово').join(' '); for (let i = 0; i < 300; i++) for (const n of [20, 70, 150]) assert.notStrictEqual(S.size(topic, [w(n), w(n)], { talk: 6, seed: i * 7 }), S.sizeOf(w(n)));
+  assert.strictEqual(C.talkOf({ id: 'kira', sliders: {} }), 3); assert.strictEqual(C.talkOf({ id: 'kira', sliders: { talk: 9 } }), 9); assert.strictEqual(C.talkOf({ id: 'cx' }), 5);
+  const U = t => C.newMsg('user', t); assert.strictEqual(C.sizeNow(jin, st({ mode: 'companion', length: 'short' }), [U('полюси вилазять')]), ''); assert.strictEqual(C.sizeNow(jin, st({ mode: 'companion' }), [U('пиши коротше'), U('полюси вилазять')]), '');
+});
+test('0.28.2: an intimate scene is long and stays in the scene', () => {
+  const S = require('../src/shape.js'), M = require('../src/memory.js'), U = t => C.newMsg('user', t), A = t => C.newMsg('assistant', t), h = [U('цілую тебе в шию'), A('*Обіймаю, губи на твоїх губах, пальці на стегнах.*'), U('ще')];
+  for (const mode of ['companion', 'roleplay']) for (const length of ['auto', 'detailed']) { const t = C.tailText(jin, st({ mode, length }), h, Date.now(), '', '', '', ''); assert(t.includes(C.CLOSE_LONG) && t.includes(C.CLOSE_LINE) && !/Length of this reply|Keep to HIS/.test(t)); }
+  assert(!C.tailText(jin, st({ mode: 'companion', length: 'short' }), h, Date.now(), '', '', '', '').includes(C.CLOSE_LONG));
+  assert(!C.tailText(jin, st({ mode: 'companion' }), h.concat([A('ок'), U('стоп')]), Date.now(), '', '', '', '').includes(C.CLOSE_LONG));
+  const mem = M.newMemory(); mem.bond = { stage: 3, note: 'ok', threads: ['goat story'] }; assert(!/goat story/.test(M.prepare({ card: jin, st: st({ mode: 'companion' }), mem, hist: h, ms: M.memDefaults() }).memText));
 });
 test('0.28.0: Latin look-alikes inside Cyrillic words are repaired, Latin words stay', () => {
   assert.strictEqual(C.cyrFix('Нiко i кава в Blender: нiчого, mi amor'), 'Ніко і кава в Blender: нічого, mi amor');

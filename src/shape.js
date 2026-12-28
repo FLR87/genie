@@ -67,11 +67,13 @@ const Shape = (function () {
     ['SA', 'answer him at once in the first words; then do something that changes the scene', '"…" *…*'],
   ];
   // a shape she has not used in her last two replies; the same message always gives the same one (a swipe too)
-  function next(replies, seed) {
-    const used = replies.slice(-2).map(sig), ok = SHAPES.filter(s => !used.includes(s[0])), list = ok.length ? ok : SHAPES;
+  const SHARP = 'one sharp line';
+  function next(replies, seed, size) {
+    const all = size === 'M' ? SHAPES.filter(s => !s[1].startsWith(SHARP)) : SHAPES;
+    const used = replies.slice(-2).map(sig), ok = all.filter(s => !used.includes(s[0])), list = ok.length ? ok : all;
     const s = list[Math.abs(seed) % list.length]; return s[1] + ' (skeleton: ' + s[2] + ')';
   }
-  const line = (replies, seed) => `Shape of this reply: ${next(replies, seed)}. Never open with eyes, a look, a blink or a pause; never close by assuring him you are near or listening: just stop.`;
+  const line = (replies, seed, size) => `Shape of this reply: ${size === 'L' ? 'two or three paragraphs, mostly speech, the thought unfolding from one to the next; one or two actions at most' : next(replies, seed, size)}. Never open with eyes, a look, a blink or a pause; never close by assuring him you are near or listening: just stop.`;
   // the same when he wants long messages: the short skeletons do not fit there
   const lineLong = 'Shape of this reply: several paragraphs, speech and actions mixed in another order than in the last replies. Never open with eyes, a look, a blink or a pause; never close by assuring him you are near or listening: just stop.';
   // what the talk is stuck on: demands for his words, and things named in almost every reply (lines: the last replies of everybody but him)
@@ -139,6 +141,28 @@ const Shape = (function () {
     const n = count(last), big = ASKS.test(last) || o.owed || drives(his), base = big ? (brief ? 110 : 180) : n <= 12 ? (brief ? 50 : 70) : n <= 40 ? (brief ? 70 : 110) : (brief ? 110 : 180), max = o.detailed && !brief ? Math.round(base * 1.8) : base, cap = o.scene ? Math.round(max * 1.6) : max;
     return `Length: at most ${cap} words in all.` + (!big && n <= 12 ? ` He wrote ${n === 1 ? 'one word' : n + ' words'}; answer in kind: ${o.scene ? 'one beat of the scene' : o.detailed && !brief ? 'three to six sentences and at most two actions' : 'one to three sentences and at most one action'}, one thought, then stop.` : ' Stop when the thought is said.') + (brief ? ' He has told you that you use too many words: remember it.' : '');
   }
+  // 0.28.2: how much she says is not one number: a line, a normal reply or a thought unfolded. Decided by his message, by how talkative she is (o.talk 0-10) and by chance
+  // (o.seed: the same message always gives the same size); never the same size three times in a row (hers: her last replies, oldest first)
+  const SIZES = { S: [8, 35], M: [50, 95], L: [110, 190], XL: [170, 280] };
+  const sizeOf = t => { const n = count(t); return n <= 42 ? 'S' : n <= 102 ? 'M' : 'L'; };
+  const OPINION = /[?？]|(?:^|[^\p{L}])(?:як думаєш|що думаєш|шо думаєш|твоя думка|чому|чого|навіщо|порадь|what do you think|why)(?!\p{L})/iu;
+  function size(his, hers, o) {
+    const last = his[his.length - 1] || '', n = count(last), talk = o.talk == null ? 5 : Number(o.talk);
+    if (big(his)) return talk + (o.detailed ? 2 : 0) >= 6 ? 'XL' : 'L';
+    let x = (o.seed % 1000) / 1000 + (talk - 5) * 0.06 + (o.detailed ? 0.15 : 0);
+    x += lull(his) ? -0.25 : (n >= 25 ? 0.4 : n >= 8 ? 0.15 : 0) + (OPINION.test(last) ? 0.12 : 0);
+    let s = x < 0.3 ? 'S' : x < 0.8 ? 'M' : 'L';
+    const two = hers.slice(-2).map(sizeOf);
+    if (two.length === 2 && two[0] === s && two[1] === s) s = s === 'M' ? (x < 0.55 ? 'S' : 'L') : 'M';
+    return s === 'L' && lull(his) ? 'M' : s;
+  }
+  const SAY = {
+    S: 'One quick line or two, said and done; no question needed.',
+    M: 'A normal reply: your reaction and one real thought with a reason or a detail.',
+    L: 'You have something to say here, so unfold it: what you think and why, a concrete detail or an example, where you would argue, what follows from it. All of it about the same thing, each sentence adding something new; no filler gestures, no list of questions.',
+  };
+  SAY.XL = SAY.L;
+  function rhythm(s, scene) { const [a, b] = SIZES[s], k = scene ? 1.3 : 1; return `Length of this reply: ${Math.round(a * k)} to ${Math.round(b * k)} words. ${SAY[s]}`; }
   // 0.23.5: «побийтеся», «cat fight»: he calls for a comic scuffle between the two of them (rooms); holds for his next message too, until «стоп»
   const FIGHT = /(?:^|[^\p{L}])(?:(?:по)?бийте?с[ья]|(?:по)?бийтеся|(?:по)?боріться|поборіться|бійк\p{L}*|подеріться|поборюкайтес[ья]|подушк\p{L}* в бій|cat ?fights?|pillow fight|wrestle|fight each other)(?!\p{L})/iu;
   const CALM = /(?:^|[^\p{L}])(?:стоп|стій|досить|годі|хватит|миріться|помиріться|не (?:треба|бийтес[ья]|бийтеся)|без бійк\p{L}*|stop|enough)(?!\p{L})/iu;
@@ -225,9 +249,9 @@ const Shape = (function () {
     return `Keep to HIS subject: «${last.length > 160 ? last.slice(0, 160) + '…' : last}». Every sentence of yours is about this or follows from it; the last message counts, not the earlier subject. ` +
       'Do not turn it into a metaphor for his life, do not look for a hidden trouble or tiredness behind it, do not send him to rest. No tale from your past, no news of your own, no people, things or places of yours that he has not asked about. ' +
       'If it is a thing you know, say something concrete about it; if you do not know it or are not sure what he means, say so in a few words or ask that one thing. Never invent facts, names or shared memories to fill the space; about a film, book or game say only what you are sure of, otherwise ask what he liked in it. When he changes the subject, go with him and do not tie the new one back to the old one. ' +
-      'Read words of work and hobbies as such (Blender with topology, poles or a mesh is the 3D program). Better short than off the subject.';
+      'Read words of work and hobbies as such (Blender with topology, poles or a mesh is the 3D program). When you have more to say, go deeper into the same thing, never sideways.';
   }
   const GOON = 'You go on with your last reply: one short new step, in another rhythm than before (not gesture, speech, gesture, speech), then stop.';
-  return { GOON, noAbsence, lull, touching, focus, big, silly, door, trade, closed, told, toldLately, worth, WORTH, SENSE, heart, HEART, lineHeart, scuffle, unrepeat, habits, wheel, room, wants, lineLong, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
+  return { GOON, size, sizeOf, rhythm, noAbsence, lull, touching, focus, big, silly, door, trade, closed, told, toldLately, worth, WORTH, SENSE, heart, HEART, lineHeart, scuffle, unrepeat, habits, wheel, room, wants, lineLong, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Shape;

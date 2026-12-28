@@ -423,7 +423,8 @@
   // ---------- character editor ----------
   const FIELDS = [['name', 'Name', 1], ['age', 'Age (18+)', 1], ['looks', 'Looks (body and face)', 3], ['appearance', 'Usual clothes', 3], ['backstory', 'Who she is', 8], ['keyMemories', 'Key memories (always in her mind)', 5],
     ['directive', 'Response style', 4], ['example', 'Example messages', 5], ['user', 'How she sees you', 3], ['whims', 'Her whims: one per line, one is on her mind each day (optional)', 5]];
-  const SLIDERS = [['warmth', 'Warmth'], ['playfulness', 'Playfulness'], ['sensuality', 'Sensuality'], ['initiative', 'Initiative'], ['depth', 'Depth'], ['will', 'Willfulness'], ['boldness', 'Boldness (7+: she acts first, physically)']];
+  const SLIDERS = [['warmth', 'Warmth'], ['playfulness', 'Playfulness'], ['sensuality', 'Sensuality'], ['initiative', 'Initiative'], ['depth', 'Depth'], ['will', 'Willfulness'], ['boldness', 'Boldness (7+: she acts first, physically)'], ['talk', 'Talkativeness (how long she speaks)']];
+  const slideOf = (c, k) => (k === 'talk' ? Core.talkOf(c) : (c.sliders || {})[k] ?? (k === 'will' ? 6 : 5));
   // ---------- several characters ----------
   async function switchCard(id) {
     if (busy || !cards.some(c => c.id === id) && !rooms.some(r => r.id === id)) return;
@@ -506,7 +507,7 @@
       <p class="hint">Write {name} and {user} instead of names: renaming her is one field. She is always an adult.</p>
       <details><summary>Paste a Kindroid card</summary><textarea id="c-paste" rows="5" placeholder="Backstory: …&#10;Key Memories: …&#10;Response Directive: …&#10;Example Message: …"></textarea><div class="btns"><button id="c-fill">Fill the fields</button></div></details>
       ${FIELDS.map(([k, l, r]) => `<label class="f">${l}</label>` + (r === 1 ? `<input id="c-${k}" value="${esc(c[k])}">` : `<textarea id="c-${k}" rows="${r}">${esc(c[k])}</textarea>`)).join('')}
-      <h3>Temperament</h3>${SLIDERS.map(([k, l]) => `<label class="f">${l}: <span id="v-${k}">${(c.sliders || {})[k] ?? (k === 'will' ? 6 : 5)}</span></label><input type="range" id="c-${k}" min="0" max="10" value="${(c.sliders || {})[k] ?? (k === 'will' ? 6 : 5)}">`).join('')}
+      <h3>Temperament</h3>${SLIDERS.map(([k, l]) => `<label class="f">${l}: <span id="v-${k}">${slideOf(c, k)}</span></label><input type="range" id="c-${k}" min="0" max="10" value="${slideOf(c, k)}">`).join('')}
       <div class="msgline" id="say"></div>
       <div class="btns"><button class="pri" id="c-save">Save</button>${BUILTIN[c.id] ? `<button id="c-reset">Reset to default ${esc(BUILTIN[c.id]().name)}</button>` : ''}</div>`);
     $('x').onclick = closeSheet;

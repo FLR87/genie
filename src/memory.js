@@ -206,7 +206,7 @@ function prepare({ card, st, mem, hist, ms, now, rememberNote, modelContext, ext
   if (!room) for (const r of (rooms || []).slice(0, 3)) { const t = roomSums(r.mem, Math.floor(budget * 0.06)), b = betweenLine(r); if (t.length || b) parts.push(`# Time together with him and ${r.others.join(' and ')} (the room «${r.name}»)\n` + t.map(x => '- ' + x).concat(b ? [b] : []).join('\n')); }
   const jr = triggeredJournals(mem, recentText, e.journalsMax);
   if (jr.length) parts.push('# Journal\n' + jr.map(j => f(j.text)).join('\n'));
-  const bl = bondLine(mem, f, _Core.heartOf(st, hist) || (hist.length && !_Core.lullOf(st, hist)) || !!_Core.ReplyShape.closed(hist.filter(m => m.role === 'user' && !m.who).map(_Core.textOf)));   // while he opens up, or has closed a subject, her unfinished threads wait
+  const bl = bondLine(mem, f, _Core.heartOf(st, hist) || _Core.closeScene(st, hist) || (hist.length && !_Core.lullOf(st, hist)) || !!_Core.ReplyShape.closed(hist.filter(m => m.role === 'user' && !m.who).map(_Core.textOf)));   // while he opens up, or has closed a subject, her unfinished threads wait
    if (bl) parts.push(bl);
   if (extra) parts.push(extra);   // the book she is reading with him (books.js), counted in the budget
   const winStartT = win.length ? win[0].t : Infinity;
