@@ -1,5 +1,10 @@
 # HISTORY — Genie (newest first)
 
+## 0.28.3 — Ruta's bolt and Mia's jar
+- Owner: how often does she bring them up, will it get on his nerves? Yes: the whim of the day was meant to come once but was offered in every lull, and stayed in her hands afterwards.
+- Live, the same 10 casual messages, 4 dates, any of her signature props: Mia 15 of 40 replies before, 10 after; Ruta 19 before, 8 after. On the day whose whim is the bolt: 8 of 10 before, 3 after; the jar 3 before, 1 after. The other five on one date: 9 of 50 before, 7 after (no real difference). One run per date.
+- The worn-word rule is off in an intimate scene, where it could ban the words the scene is made of.
+
 ## 0.28.2 — A living length, long intimate scenes, two bugs in the safety filter
 - Owner: 0.28 is too short now; they should be able to say more and less. In intimate scenes they should write a great deal and never leave the scene.
 - `Shape.size` / `rhythm`, the Talkativeness slider (a saved card without it uses `TALK`), `CLOSE_LONG`, 3000 reply tokens in a close scene, bond threads silent there.
