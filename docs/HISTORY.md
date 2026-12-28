@@ -1,5 +1,13 @@
 # HISTORY — Genie (newest first)
 
+## 0.28.0 — She keeps to his subject
+- Owner: all characters drift off the subject and throw out nonsense; fix it without touching their personalities. No card was changed.
+- Measured on the live default model (V4.1 Flash) with his saved cards and settings (Companion, Detailed), the same six messages for all seven, 42 replies: 217 words on average, 130-260 to «привіт, шо там» in the four read in full; kitchen blenders for Blender, invented tales, a whim repeated in three replies, «what really bothers you?».
+- Causes: «Detailed» demanded several rich paragraphs for any message; whims, impulses, threads and «tell the promised story now» came up whatever he was talking about; Companion told her to notice his mood; the banter rules asked for callbacks; her private thought was offered as a new subject; the memory extractor could file her inventions as facts about him.
+- Now: see STATUS «His subject first». Role-play keeps its impulses. Facts about him come only from his own lines. Latin look-alike letters inside Cyrillic words are repaired in code.
+- After, first draft: 41 words on average for the same talk. With the old rambling talk left in the window and a new subject: 63 words, almost all on the subject; some replies still tie the new subject to the old one. When he gives them room (42 + 28 replies) their own voices are there.
+- Dropped: turning off the frequency / presence penalties (no gain, 245 words). Not tested live: rooms, 18+ scenes, long real memories.
+
 ## 0.27.7 — She stops counting his absence
 - Owner: she writes at the moment the app opens, about how long he has not written, and it is incoherent; it puts him off coming back.
 - Cause: `run('open')` fired after 6 h with no switch in Settings. The model was told to mention «how long he was away» without being given the number, and also got `Shape.GOON` («go on with your last reply»). `gapLine` put the number of hours or days into his next message.

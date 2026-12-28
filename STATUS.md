@@ -1,6 +1,6 @@
 # STATUS — Genie
 
-Build: **0.27.7** (she no longer writes first by default nor counts his absence, the repeat cutter works on plain speech, the worn-word rule spares his own topics, Astra conversational voice and saved card upgrade, permanent default player and matching reference in pair shots, Sunday chapter, Premiere and Late screening refitted, six default wardrobe images for Astra, Astra added as the seventh built-in, default player photo in Together, twins Kira and Lara, built in, with default faces; pictures of two and three; `docs/GROUP.md` A1-A3 and B1 done). The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
+Build: **0.28.0** (she keeps to his subject: `Shape.focus` / `Shape.lull`; she no longer writes first by default nor counts his absence, the repeat cutter works on plain speech, the worn-word rule spares his own topics, Astra conversational voice and saved card upgrade, permanent default player and matching reference in pair shots, Sunday chapter, Premiere and Late screening refitted, six default wardrobe images for Astra, Astra added as the seventh built-in, default player photo in Together, twins Kira and Lara, built in, with default faces; pictures of two and three; `docs/GROUP.md` A1-A3 and B1 done). The spec (stages 0.1–0.5) is finished; everything since is the owner's play-driven additions. Per-version detail: `docs/HISTORY.md` (0.9.x) and `docs/STATUS-HISTORY.md` (0.1–0.9.7).
 
 ## What exists (short map)
 - **Chat** (`src/core.js`, `src/ui.js`): seven built-in characters (Jin, Marisol, Ruta, Mia, Kira, Lara, Astra) and custom slots, modes Talk / Companion / Roleplay / Story, 18+ switch (off by default), providers OpenRouter / local (KoboldCpp, LM Studio, Ollama) / test stub, streaming, spend counter and limit, export / import (no keys), PWA.
@@ -15,6 +15,7 @@ Build: **0.27.7** (she no longer writes first by default nor counts his absence,
 - **Relationship** (`docs/WILL.md` Part B): `mem.bond` (stage, note, ≤5 threads) updated in the same call as facts, one step per update, shown in the tail and on the 🧠 screen.
 - **Reply length** (`Shape.room`, 0.23.1): «auto» is a word limit counted from his message; «too many words» is remembered for the whole chat, and so is «write longer» (0.23.4: 120-260 words, also in a room). `Shape.habits` points out «this or that?» questions, a story promised and not told, and «not X, but Y».
 - **He opens up** (`Shape.heart`, 0.23.6): hard real-life talk holds for six messages; whims, impulses, threads and story debts wait, the tail says: stay with it.
+- **His subject first** (0.28.0): in Talk and Companion the last thing she reads is `Shape.focus` (his message quoted, no hidden troubles, no lore, no invented facts). Whims, impulses, unfinished threads and story debts come up only in a `Shape.lull` (greeting, «нудно», «шо робиш?», «ок»). «Detailed» follows the size of his message. Cards untouched.
 - **Focus** (0.23.7): `Shape.closed` («досить про це», 20 messages), `told` («ти вже казала»), `worth` (bitter words about himself are met, not joked away), `SENSE` (the meaning of his line, the scene kept whole).
 - **Comic scuffle** in a room (`Shape.scuffle`, `fightLine` in rooms.js): «побийтеся» is played as a game, until «стоп».
 - **Reply shape** (`src/shape.js`): a sentence already said lately is cut (`Shape.unrepeat`); stock openings (a look, a blink) and endings («я тут, я поряд») are cut in code, also from the history she sees; the tail asks for another shape each time.
@@ -31,7 +32,7 @@ Build: **0.27.7** (she no longer writes first by default nor counts his absence,
 - **Characters**: Jin, Marisol, Ruta, Mia (`src/character-*.js`, list `BUILTIN` in `src/characters.js`), slots page, optional `whims` (one a day on her mind), `greeting`, starter `outfits`, `tag`.
 - **Boldness** slider (7+; Marisol 9, Ruta 7, Mia 7): the bold rules line, freer swearing, «bold, physical, acts first», a Spanish exclamation allowed, impulses in the tail (Companion / Roleplay).
 - **Replies**: language follows the chat; Russian words in Ukrainian are rewritten.
-- Tests: `node tests/core.test.js` (204), `tests/ui.chat.js` (Playwright, 15 scenarios, mocks).
+- Tests: `node tests/core.test.js` (206), `tests/ui.chat.js` (Playwright, 15 scenarios, mocks).
 
 - **Intimate scenes** (`closeScene`): impulses are off, the tail tells her to stay in the moment.
 - **Default poses**: only `ARMS` / `stance` in `src/pictures.js`; looks carry `pv` (`POSE_V`), older ones are redrawn from the wardrobe.

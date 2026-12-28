@@ -281,7 +281,7 @@ const CLOSE_LINE = 'You two are in an intimate moment right now. Stay in it: no 
 const PLACES = 'Places and bodies: before you write, settle from the last lines where each of you is (who lies, sits, kneels or stands, on what, facing whom, what is already off) and go on exactly from there. To be somewhere else you must move there in words. Nobody is in two places, reaches across the room, or lies on a ceiling.';
 const HER_FORMS = ' You are a woman: always feminine forms about yourself (сама, рада, зробила), never masculine ones.';
 function impulseLine(c, st, msgs) {
-  if (closeScene(st, msgs) || heartOf(st, msgs) || !(lullOf(st, msgs) || ReplyShape.touching(hisLines(st, msgs)))) return '';
+  if (closeScene(st, msgs) || heartOf(st, msgs) || (st && st.mode !== 'roleplay' && !(lullOf(st, msgs) || ReplyShape.touching(hisLines(st, msgs))))) return '';
   const b = boldOf(c); if (b < 7 || !st || (st.mode !== 'companion' && st.mode !== 'roleplay')) return '';
   const users = (msgs || []).filter(m => m.role === 'user' && !m.pending); if (!users.length) return '';
   const sens = Number(((c && c.sliders) || {}).sensuality ?? 5), p = 0.25 + Math.min(3, b - 7) / 3 * 0.10;
@@ -390,8 +390,9 @@ function buildMessages(c, st, history, opt = {}) {
   while (h.length && h[0].role === 'assistant') h.shift();
   if (!h.length || h[h.length - 1].role === 'assistant') h.push({ role: 'user', content: opt.userLine || GOON_LINE });
   let tail = tailText(c, st, history, opt.now, opt.memText, opt.wear, opt.wardrobe, opt.mood, opt.impulse);
-  const his = hisLines(st, history), lastUser = lastOf(history.filter(m => !m.who), 'user');
-  const focus = st.mode !== 'story' && !st.opening && lastUser && !lastUser.pic && !lastUser.calm && history[history.length - 1] && history[history.length - 1].role === 'user' && !closeScene(st, history) && !heartOf(st, history) && !(astraChat(c, st) && astraGreeting(history)) ? ReplyShape.focus(his) : '';
+  // talk and companion only (a role-play scene moves by her own choices), and only when the line she answers is his own, not another character's
+  const lastMsg = history.filter(m => !m.pending).slice(-1)[0], his = hisLines(st, history);
+  const focus = (st.mode === 'talk' || st.mode === 'companion') && !st.opening && lastMsg && lastMsg.role === 'user' && !lastMsg.who && !lastMsg.pic && !lastMsg.calm && !closeScene(st, history) && !heartOf(st, history) && !(astraChat(c, st) && astraGreeting(history)) ? ReplyShape.focus(his) : '';
   if (focus) tail += '\n' + fill(focus, c, st.userName);   // the very last thing she reads
   if (opt.roomTail) { const i = tail.lastIndexOf('\nShape of this reply'), at = i < 0 ? tail.length : i; tail = tail.slice(0, at) + '\n' + opt.roomTail + tail.slice(at); }   // the shape stays the last thing she reads
   const last = h[h.length - 1];

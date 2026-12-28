@@ -252,7 +252,7 @@ test('prepare: prompt never above budget at every level; opening identical whate
     const prep = M.prepare({ card: jin, st: stt, mem: mem1, hist, ms, now: 1e12 + 9e7 });
     const msgs = C.buildMessages(jin, stt, prep.history, { memText: prep.memText, contextChars: prep.contextChars, minHistory: prep.minHistory });
     const total = msgs.reduce((a, m) => a + m.content.length, 0);
-    assert(total <= M.budgetChars(ms, stt, 0) * 1.05 + 5400, level + ' ' + total);   // the «shape of this reply» line differs from run to run by about 30 characters; +300 in 0.23.7 for Shape.SENSE
+    assert(total <= M.budgetChars(ms, stt, 0) * 1.05 + 6800, level + ' ' + total);   // the «shape of this reply» line differs from run to run by about 30 characters; +300 in 0.23.7 for Shape.SENSE, +1400 in 0.28.0 for Shape.focus
     if (!base) base = msgs[0].content; assert.strictEqual(msgs[0].content, base);
   }
 });
@@ -953,7 +953,7 @@ test('0.15.0 humour: jokes stop when he is unwell', () => {
 const { undoFire } = require('../src/character-jin.js');
 const { marisolCharacter } = require('../src/character-marisol.js'), { rutaCharacter } = require('../src/character-ruta.js'), { BUILTIN, starterWardrobe } = require('../src/characters.js');
 const bold = (b, extra) => Object.assign(JSON.parse(JSON.stringify(jin)), { sliders: Object.assign({}, jin.sliders, { boldness: b }) }, extra || {});
-const ulist = n => Array.from({ length: n }, (_, i) => { const m = C.newMsg('user', 'message ' + i); m.id = 'u' + i + 'x' + (i * 7919 % 97); return m; });
+const ulist = n => Array.from({ length: n }, (_, i) => { const m = C.newMsg('user', 'ок'); m.id = 'u' + i + 'x' + (i * 7919 % 97); return m; });
 test('boldness 0-6 or missing: the prompt is exactly the old one; 7+ changes only the rules line, the swear line and the temperament', () => {
   const base = C.opening(jin, 'Max'), tail0 = C.tailText(jin, st({ replyLang: 'uk' }), [], 0);
   for (const b of [0, 3, 5, 6]) assert.strictEqual(C.opening(bold(b), 'Max'), base);
@@ -1254,7 +1254,7 @@ test('0.23.1: the length comes from his message, and «too many words» is remem
   assert(max(['Привіт']) <= 70 && max(['Привіт', 'Так багато слів', 'ага']) < max(['ага'])); assert(/too many words/.test(S.room(['пиши коротше', 'ок', 'ясно'])) && !/too many words/.test(S.room(['пиши коротше', 'розказуй детальніше', 'ок'])));
   assert(!/too many words/.test(S.room(['коротше, я пішов спати']))); assert(max(['розкажи про море']) >= 150 && max(['ага'], { owed: true }) >= 150 && max(['ага'], { scene: true }) > max(['ага'])); assert(max([Array(60).fill('слово').join(' ')]) >= 150);
   const U = t => ({ id: 'u' + t, role: 'user', versions: [t], v: 0 }), tail = (o, m) => C.tailText(jin, st(o), m, Date.now(), '', '', '', '');
-  assert(/at most 70 words/.test(tail({ mode: 'companion', length: 'auto' }, [U('ага')]))); for (const o of [{ mode: 'story', length: 'auto' }, { mode: 'companion', length: 'detailed' }]) assert(!/words in all/.test(tail(o, [U('ага')])));
+  assert(/at most 70 words/.test(tail({ mode: 'companion', length: 'auto' }, [U('ага')]))); assert(!/words in all/.test(tail({ mode: 'story', length: 'auto' }, [U('ага')]))); assert(/at most 126 words/.test(tail({ mode: 'companion', length: 'detailed' }, [U('ага')])));   // 0.28.0: «Detailed» follows his message too
 });
 test('0.23.1: «this or that?», an untold story and «not X, but Y» are pointed out', () => {
   const S = require('../src/shape.js'), h = (...l) => S.habits(l).join(' ');
@@ -1607,4 +1607,19 @@ test('0.27.6: a word he brought up in his last ten messages is his topic, not a 
   const talk = first => { const m = [C.newMsg('user', first)]; for (let i = 0; i < 7; i++) m.push(C.newMsg('assistant', 'Матриця номер ' + i + ' знову тут.'), C.newMsg('user', 'і далі ' + i)); return C.buildMessages(card, st, m).at(-1).content; };
   assert(!/Worn out[^\n]*матриц/i.test(talk('Читав, як влаштована матриця')));
   assert(/Worn out[^\n]*матриц/i.test(talk('Привіт')));
+});
+test('0.28.0: she keeps to his subject; her own news only in a lull', () => {
+  const S = require('../src/shape.js'), M = require('../src/memory.js'), U = t => C.newMsg('user', t), s = st({ mode: 'companion' }), c = Object.assign({}, jin, { whims: 'a letter at the market' });
+  for (const t of ['привіт, шо там', 'ок', 'нудно', 'шо робиш?', 'розкажи щось про себе', 'не знаю']) assert(S.lull([t]), t);
+  for (const t of ['полюси вилазять', 'ладно, піду чай зроблю', 'ти бачила Рестлера?']) assert(!S.lull([t]), t);
+  const last = (o, m) => C.buildMessages(c, st(o), m, {}).at(-1).content;
+  const on = last({ mode: 'companion' }, [U('полюси біля арки вилазять')]), off = last({ mode: 'companion' }, [U('привіт')]);
+  assert(/Keep to HIS subject: «полюси біля арки вилазять»/.test(on) && !/On your mind today/.test(on)); assert(/brought no subject/.test(off) && /On your mind today/.test(off));
+  for (const mode of ['roleplay', 'story']) assert(!/Keep to HIS subject/.test(last({ mode }, [U('полюси біля арки вилазять')])));
+  assert(!/Keep to HIS subject/.test(last({ mode: 'companion' }, [U('полюси вилазять'), Object.assign(U('Mia: ага'), { who: 'mia' })])));
+  const mem = M.newMemory(); mem.bond = { stage: 1, note: 'ok', threads: ['goat story'] }; const p = t => M.prepare({ card: c, st: s, mem, hist: [U(t)], ms: M.memDefaults() }).memText;
+  assert(!/goat story/.test(p('полюси біля арки вилазять')) && /goat story/.test(p('привіт')));
+});
+test('0.28.0: Latin look-alikes inside Cyrillic words are repaired, Latin words stay', () => {
+  assert.strictEqual(C.cyrFix('Нiко i кава в Blender: нiчого, mi amor'), 'Ніко і кава в Blender: нічого, mi amor');
 });
