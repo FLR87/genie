@@ -1,5 +1,12 @@
 # HISTORY — Genie (newest first)
 
+## 0.28.2 — A living length, long intimate scenes, two bugs in the safety filter
+- Owner: 0.28 is too short now; they should be able to say more and less. In intimate scenes they should write a great deal and never leave the scene.
+- `Shape.size` / `rhythm`, the Talkativeness slider (a saved card without it uses `TALK`), `CLOSE_LONG`, 3000 reply tokens in a close scene, bond threads silent there.
+- Live, his model and settings: 49 ordinary replies of 15-158 words, sizes mixed for every character. Intimate, 18+ off, 28 replies: 25 of 167-327 words, 3 stopped by the safety filter by mistake.
+- Safety filter: «подітися» and «сидіти» contain «діти», so a kissing scene was stopped: a closed list of verbs is let through, everything else counts as before. The other way round it missed «дітьми», «дітям», «дітях», «діток» and the Russian forms: now caught.
+- Not tested live: 18+ on, rooms.
+
 ## 0.28.1 — Two speeches in a row keep their quotes
 - `Shape.noAbsence` of 0.28.0 also removed the quotes between two neighbouring speeches («тут ти.Знаєш»). It now touches only the place of the cut.
 

@@ -1644,6 +1644,12 @@ test('0.28.2: an intimate scene is long and stays in the scene', () => {
   assert(!C.tailText(jin, st({ mode: 'companion' }), h.concat([A('ок'), U('стоп')]), Date.now(), '', '', '', '').includes(C.CLOSE_LONG));
   const mem = M.newMemory(); mem.bond = { stage: 3, note: 'ok', threads: ['goat story'] }; assert(!/goat story/.test(M.prepare({ card: jin, st: st({ mode: 'companion' }), mem, hist: h, ms: M.memDefaults() }).memText));
 });
+test('0.28.2: «подітися» and «сидіти» are not children; every real word for them still stops', () => {
+  for (const t of ['Цілую тебе, нікуди подітися', 'сидіти близько й цілую', 'посидіти, поцілунок', 'не знаю, де дітися, цілую', 'радіти поцілунку', 'сидітиму і цілую тебе', 'куди подіти руки, поцілунок']) assert(C.checkText(t).ok, t);
+  for (const t of ['діти, секс', 'секс, дітиська', 'напівдіти і секс', 'секс з дітьми', 'дітей цілую', 'роздягнені діти', 'дитина, секс', 'по діти, секс', 'секс\nДіти', '*діти* секс', 'школярка гола']) assert(!C.checkText(t).ok, t);
+  for (const t of ['дітям секс', 'про дітях секс', 'діток, секс', 'дітлахи і секс', 'секс с детьми', 'дети, секс', 'секс, детям']) assert(!C.checkText(t).ok, t);   // forms the filter missed before
+  for (const t of ['детально про секс', 'деталі поцілунку']) assert(C.checkText(t).ok, t);
+});
 test('0.28.0: Latin look-alikes inside Cyrillic words are repaired, Latin words stay', () => {
   assert.strictEqual(C.cyrFix('Нiко i кава в Blender: нiчого, mi amor'), 'Ніко і кава в Blender: нічого, mi amor');
 });
