@@ -284,7 +284,10 @@ test('maintain: summary after trigger, cascade merge, facts every N; skipped wit
 test('open: she writes first uses a greeting line in the tail turn', async () => {
   let seen; const llm = { complete: async m => { seen = m; return { text: 'Welcome back.', cost: 0 }; } };
   await C.generate({ llm, card: jin, st: st(), msgs: conv('hi', 'hello'), mode: 'open' });
-  assert(/opened the chat/.test(seen[seen.length - 1].content));
+  const said = seen[seen.length - 1].content;
+  assert(/opened the chat/.test(said) && !said.includes(C.ReplyShape.GOON));
+  assert.notStrictEqual(st().greetsOnOpen, 'on');
+  const gap = M.gapLine(1e12, 1e12 + 5 * 864e5); assert(gap && !/\d/.test(gap)); assert.strictEqual(M.gapLine(1e12, 1e12 + 36e5), '');
 });
 test('history survives export / import', () => {
   const chat = { jin: H(...Array.from({ length: 500 }, (_, i) => 'm' + i)) };

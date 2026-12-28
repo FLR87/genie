@@ -177,8 +177,7 @@ const dateOf = t => new Date(t).toISOString().slice(0, 10);
 function gapLine(lastT, now) {
   const h = (now - lastT) / 36e5;
   if (!lastT || h < 3) return '';
-  const when = h < 24 ? `${Math.round(h)} hours` : `${Math.round(h / 24)} day(s)`;
-  return `It has been about ${when} since his previous message. If it fits, greet him in a way that suits the gap; no guilt-tripping.`;
+  return 'Some time has passed since your last talk; that scene is over unless he returns to it. Answer what he has just written. Never mention how long he was away, that he was silent, or that you waited, unless he brings it up.';
 }
 function firstUnsummarized(hist, mem) { const i = hist.findIndex(m => m.t > mem.sumT); return i < 0 ? hist.length : i; }
 

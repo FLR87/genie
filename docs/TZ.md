@@ -70,7 +70,7 @@ Goal (owner): she remembers very well and does not lose context; the owner tunes
 ## Chat
 - Bubbles, her name + small avatar on her messages; markdown-light: *italic actions*, **bold**, quotes.
 - Per message: ✎ edit (his and hers), ↻ regenerate her last reply (keeps the older versions, swipe ‹ › between them), ⏩ continue, 🗑 delete, 📋 copy.
-- «She writes first» (setting, default on): when the page opens and the last message is older than 6 h, she writes one opening line (counted in spend). No push notifications.
+- «She writes first» (setting `greetsOnOpen`, default off since 0.27.7): when the page opens and the last message is older than 6 h, she writes one opening line (counted in spend). No push notifications.
 - History lives in localStorage `genie.chat.<cardId>` (last 400 messages; older are only in summaries); pictures in IndexedDB.
 - **Export / import** to a file (`.genie` JSON: cards, memory, chat, optional pictures; never keys or settings with secrets); import merges or replaces (asks). A warning when the file holds 18+ pictures.
 

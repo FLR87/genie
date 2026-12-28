@@ -1,5 +1,11 @@
 # HISTORY — Genie (newest first)
 
+## 0.28.4 — She stops counting his absence (main 0.27.7, ported to exp/group-18-fix; pictures untouched)
+- Owner: she writes at the moment the app opens, about how long he has not written, and it is incoherent; it puts him off coming back.
+- Cause: `run('open')` fired after 6 h with no switch in Settings. The model was told to mention «how long he was away» without being given the number, and also got `Shape.GOON` («go on with your last reply»). `gapLine` put the number of hours or days into his next message.
+- Now: off by default for everyone (new key `greetsOnOpen`, the old `writesFirst` is ignored), with a switch in Settings. If on: a plain hello, no `GOON`. `gapLine` gives no number and forbids mentioning the absence.
+- Tested on the code only, not on a live model.
+
 ## 0.28.3 — «Side by side» with the LoRAs of a pair, a test switch (branch exp/group-18-fix, not on main)
 - The owner's lead: pairs work, look at how they are made. A pair with a man uses the couple LoRA (trained on both bodies together) plus a little of the male one and NO female LoRA; the trio used female + male over the whole frame, and those fight over every body.
 - Picture settings → «Side by side» of three, 18+ → «One step with the LoRAs of a pair (test)» (`poseSplit: 'pair'`). Off by default, not tried on a real picture yet.

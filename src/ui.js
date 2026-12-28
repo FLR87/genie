@@ -336,6 +336,7 @@
       <h3>Chat</h3>
       <label class="f">Your name</label><input id="s-user" value="${esc(st.userName)}" placeholder="how she calls you">
       <label class="f">Her reply language</label><select id="s-lang">${sel('auto', st.replyLang, 'Auto (the language you write in)')}${sel('uk', st.replyLang, 'Українська')}${sel('ru', st.replyLang, 'Русский')}${sel('en', st.replyLang, 'English')}</select>
+      <label class="f">When you come back after 6+ hours</label><select id="s-greets">${sel('off', st.greetsOnOpen || 'off', 'She waits for you to write')}${sel('on', st.greetsOnOpen || 'off', 'She writes one short line first')}</select>
       <label class="f">Her thoughts</label><select id="s-thoughts">${sel('off', st.thoughts || 'off', 'Hidden')}${sel('show', st.thoughts || 'off', 'Show a 💭 under her replies (her mood and private thought)')}</select>
       <label class="c"><input type="checkbox" id="s-adult" ${st.adult ? 'checked' : ''}><span>Adult content (18+). I confirm I am 18 or older.<br><span class="hint">Minors, bestiality, incest, non-consent and real people are always blocked, in every mode.</span></span></label>
       <div class="msgline" id="say"></div>
@@ -395,7 +396,7 @@
   function readForm() {
     const n = Object.assign({}, st, { provider: $('s-prov').value, model: ($('s-model').value || '').trim() || Core.CFG.defaultModel, sceneModel: ($('s-smodel').value || '').trim(),
       localApp: $('s-lapp').value, localUrl: $('s-url').value.trim(), localModel: $('s-lmodel').value.trim(), localThink: $('s-think').checked, stream: $('s-stream').checked,
-      dailyLimit: Math.max(0, Number($('s-limit').value) || 0), userName: $('s-user').value.trim().slice(0, 40), replyLang: $('s-lang').value, thoughts: $('s-thoughts').value, adult: $('s-adult').checked });
+      dailyLimit: Math.max(0, Number($('s-limit').value) || 0), userName: $('s-user').value.trim().slice(0, 40), replyLang: $('s-lang').value, greetsOnOpen: $('s-greets').value, thoughts: $('s-thoughts').value, adult: $('s-adult').checked });
     n.memory = readMem();
     return { st: n, key: $('s-key').value.trim(), tok: $('s-ltok').value.trim() };
   }
@@ -616,6 +617,6 @@
   (async () => {
     await loadChat(); renderAll(); if (window.GenieUI.resumePending) window.GenieUI.resumePending();
     const last = msgs[msgs.length - 1];   // she writes first, after a long pause
-    if (st.writesFirst !== false && last && Date.now() - last.t > 6 * 36e5) run('open');
+    if (st.greetsOnOpen === 'on' && last && Date.now() - last.t > 6 * 36e5) run('open');
   })();
 })();
