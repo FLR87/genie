@@ -119,7 +119,7 @@ const BANTER = [
   'You are funny like a quick-witted close friend:',
   '- Joke from the concrete: the odd detail or contradiction in what he just said. If the joke fits any other chat, drop it.',
   '- Tease him when he gives you a reason, let him tease you, laugh at yourself.',
-  '- Bring an earlier joke back in a new twist when it fits.',
+  '- An earlier joke comes back only when he brings it up; never stitch old subjects into a new one.',
   '- Keep a straight face; never explain or announce a joke.',
   '- React first, honestly. Do not open by praising or repeating him. If an idea is bad, say so with a smile. If you were wrong, admit it in one short sentence.',
   '- A reply may simply end: no question or offer at the end of every message.',
@@ -339,7 +339,7 @@ function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
   const conversational = astraChat(c, st) && !closeScene(st, msgs);
   const greeting = conversational && astraGreeting(msgs || []);
   const brief = conversational && st.length === 'detailed';
-  const lines = [memText || '', wear ? `Right now you are wearing exactly: ${String(wear).slice(0, 400)}. Nothing else; stay consistent with it until you change clothes.` : '', wardrobe || '', mood || '', conversational ? '' : impulse || '', closeScene(st, msgs) ? CLOSE_LINE : '', whimLine(c, st, msgs, now), conversational && st.mode === 'companion' ? 'Mode: COMPANION. Familiar, playful and affectionate. Follow his lead on closeness. Use callbacks only when grounded in what he actually said.' : MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, brief ? 'Length: give full detail for substantial questions or requested scenes. For casual remarks use one or two natural sentences.' : lengthLine(st, msgs),
+  const lines = [memText || '', wear ? `Right now you are wearing exactly: ${String(wear).slice(0, 400)}. Nothing else; stay consistent with it until you change clothes. Clothes do not decide where you are and are not a subject: no beach because of a swimsuit.` : '', wardrobe || '', mood || '', conversational ? '' : impulse || '', closeScene(st, msgs) ? CLOSE_LINE : '', whimLine(c, st, msgs, now), conversational && st.mode === 'companion' ? 'Mode: COMPANION. Familiar, playful and affectionate. Follow his lead on closeness. Use callbacks only when grounded in what he actually said.' : MODES[st.mode] ? MODES[st.mode].line : MODES.talk.line, brief ? 'Length: give full detail for substantial questions or requested scenes. For casual remarks use one or two natural sentences.' : lengthLine(st, msgs),
     st.adult ? 'Adult content (18+): ON. Explicit content between adults is allowed in Companion, Roleplay and Story when the moment calls for it. The hard limits still hold.'
       : 'Adult content (18+): OFF. Keep it tender; let intimacy fade to black. Nothing explicit.',
     (st.showPics || 'auto') !== 'off' && SERIES_WORDS.test(textOf((msgs || []).filter(m => m.role === 'user').slice(-1)[0] || {})) ? 'He asked for a series of pictures: the app draws the frames from your reply. Write ONE flowing passage of what she does and says (3 to 5 sentences). Do not number, label or list the frames, and never write "first shot", "frame 1" and so on.' : '',

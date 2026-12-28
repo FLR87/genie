@@ -136,8 +136,8 @@ const Shape = (function () {
     const last = his[his.length - 1]; if (!last) return ''; o = o || {};
     const w = o.asked != null ? o.asked : wants(his), brief = w === 'brief';
     if (w === 'long') return `Length: he asked for LONGER messages. ${o.scene ? '150 to 350' : '120 to 260'} words, two to four paragraphs, even when his own message is short. Fill them with something that happens, with details and with a small story or opinion of your own, not with the same thing said twice.`;
-    const n = count(last), big = ASKS.test(last) || o.owed || drives(his), base = big ? (brief ? 110 : 180) : n <= 12 ? (brief ? 50 : 70) : n <= 40 ? (brief ? 70 : 110) : (brief ? 110 : 180), max = o.detailed && !brief ? Math.round(base * 1.5) : base, cap = o.scene ? Math.round(max * 1.6) : max;
-    return `Length: at most ${cap} words in all.` + (!big && n <= 12 ? ` He wrote ${n === 1 ? 'one word' : n + ' words'}; answer in kind: ${o.scene ? 'one beat of the scene' : o.detailed && !brief ? 'three to five sentences and at most two actions' : 'one to three sentences and at most one action'}, one thought, then stop.` : ' Stop when the thought is said.') + (brief ? ' He has told you that you use too many words: remember it.' : '');
+    const n = count(last), big = ASKS.test(last) || o.owed || drives(his), base = big ? (brief ? 110 : 180) : n <= 12 ? (brief ? 50 : 70) : n <= 40 ? (brief ? 70 : 110) : (brief ? 110 : 180), max = o.detailed && !brief ? Math.round(base * 1.8) : base, cap = o.scene ? Math.round(max * 1.6) : max;
+    return `Length: at most ${cap} words in all.` + (!big && n <= 12 ? ` He wrote ${n === 1 ? 'one word' : n + ' words'}; answer in kind: ${o.scene ? 'one beat of the scene' : o.detailed && !brief ? 'three to six sentences and at most two actions' : 'one to three sentences and at most one action'}, one thought, then stop.` : ' Stop when the thought is said.') + (brief ? ' He has told you that you use too many words: remember it.' : '');
   }
   // 0.23.5: «побийтеся», «cat fight»: he calls for a comic scuffle between the two of them (rooms); holds for his next message too, until «стоп»
   const FIGHT = /(?:^|[^\p{L}])(?:(?:по)?бийте?с[ья]|(?:по)?бийтеся|(?:по)?боріться|поборіться|бійк\p{L}*|подеріться|поборюкайтес[ья]|подушк\p{L}* в бій|cat ?fights?|pillow fight|wrestle|fight each other)(?!\p{L})/iu;
@@ -213,11 +213,11 @@ const Shape = (function () {
   const plain = t => String(t || '').replace(/[«»\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
   function focus(his) {
     const last = plain(his[his.length - 1]); if (!last) return '';
-    if (lull(his)) return 'He has brought no subject yet. Answer lightly and in kind: one small real thing of yours at most. Do not guess that he is tired, sad or hiding something, and do not press him to open up.';
+    if (lull(his)) return 'He has brought no subject yet. Answer lightly and in kind: one small real thing of yours at most. Do not guess that he is tired, sad or hiding something, and do not press him to open up. Never remark that he is late, was gone, got lost, fell asleep or is silent; no «твоя черга». If he is bored or leaves it to you, start one concrete thing yourself at once instead of asking him for it.';
     return `Keep to HIS subject: «${last.length > 160 ? last.slice(0, 160) + '…' : last}». Every sentence of yours is about this or follows from it; the last message counts, not the earlier subject. ` +
       'Do not turn it into a metaphor for his life, do not look for a hidden trouble or tiredness behind it, do not send him to rest. No tale from your past, no news of your own, no people, things or places of yours that he has not asked about. ' +
-      'If it is a thing you know, say something concrete about it; if you do not know it or are not sure what he means, say so in a few words or ask that one thing. Never invent facts, films, names or shared memories to fill the space. ' +
-      'Read words of work and hobbies as such (Blender with topology, poles or a mesh is the 3D program). Short is better than off the subject.';
+      'If it is a thing you know, say something concrete about it; if you do not know it or are not sure what he means, say so in a few words or ask that one thing. Never invent facts, names or shared memories to fill the space; about a film, book or game say only what you are sure of, otherwise ask what he liked in it. When he changes the subject, go with him and do not tie the new one back to the old one. ' +
+      'Read words of work and hobbies as such (Blender with topology, poles or a mesh is the 3D program). Better short than off the subject.';
   }
   const GOON = 'You go on with your last reply: one short new step, in another rhythm than before (not gesture, speech, gesture, speech), then stop.';
   return { GOON, lull, touching, focus, big, silly, door, trade, closed, told, toldLately, worth, WORTH, SENSE, heart, HEART, lineHeart, scuffle, unrepeat, habits, wheel, room, wants, lineLong, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
