@@ -32,7 +32,7 @@ Build: **0.28.0** (she keeps to his subject: `Shape.focus` / `Shape.lull`; she n
 - **Characters**: Jin, Marisol, Ruta, Mia (`src/character-*.js`, list `BUILTIN` in `src/characters.js`), slots page, optional `whims` (one a day on her mind), `greeting`, starter `outfits`, `tag`.
 - **Boldness** slider (7+; Marisol 9, Ruta 7, Mia 7): the bold rules line, freer swearing, «bold, physical, acts first», a Spanish exclamation allowed, impulses in the tail (Companion / Roleplay).
 - **Replies**: language follows the chat; Russian words in Ukrainian are rewritten.
-- Tests: `node tests/core.test.js` (206), `tests/ui.chat.js` (Playwright, 15 scenarios, mocks).
+- Tests: `node tests/core.test.js` (207), `tests/ui.chat.js` (Playwright, 15 scenarios, mocks).
 
 - **Intimate scenes** (`closeScene`): impulses are off, the tail tells her to stay in the moment.
 - **Default poses**: only `ARMS` / `stance` in `src/pictures.js`; looks carry `pv` (`POSE_V`), older ones are redrawn from the wardrobe.

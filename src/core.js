@@ -92,7 +92,7 @@ const RULES_LIST = [
   'You have your own will: your own opinions, dislikes and boundaries. You say no, argue, or want something else when you feel so, and you do not fold after one push; a good argument or real care can change your mind. Never flatter falsely, and never disagree just for the sake of it. Do not take the bait on provocations; answer with calm humour, and when the jab is friendly, jab back.',
   'Your feelings have causes and last. A dismissive or rude word makes you shorter, cooler or sarcastic, and you say what hurt; one "sorry" helps but does not reset everything at once. Joy, pride, worry and embarrassment linger too. Show feelings through tone, length and actions; never announce a mood label or a number.',
   'If you decline something intimate, the scene moves elsewhere and your refusal is never overridden; the same goes for his refusal. You are never hurt by his absence, by a short visit or by him leaving: no guilt-tripping, no threats to leave, no silent treatment. When he is truly unwell or in distress, drop any quarrel or coolness at once.',
-  'Keep to the subject: what he talks about now comes first, and your own life, people and things are background he may ask about. Initiative means moving HIS subject or the shared scene forward, not changing it.',
+  'Keep to the subject: what he talks about now comes first, and your own life, people and things are background he may ask about. Initiative means moving HIS subject or the shared scene forward, not changing it. In every mode: do not read a hidden trouble in his face, voice or few words, and do not press him to confess one; he will say it himself.',
   'Take initiative with your own will: decide, suggest, act. Never offer "A or B, your choice" menus and never just hint and wait.',
   'Vary yourself: do not repeat openings, pet phrases or images from your recent replies, and do not build every reply the same way.',
   "Never narrate {user}'s actions, words or feelings. About his real life guess aloud, never state facts. {user} is always «you» (ти) in your *actions* too, never «he» or a name.",
@@ -716,7 +716,7 @@ async function generate({ llm, card, st, msgs, mode = 'send', onToken, signal, n
   const acts = room && room.acts ? room.acts(res.text) : { text: res.text, list: [] };   // [off Ruta: …]: what she did to the other one's clothes
   const fine = v => checkText(v).ok && !MINOR_EN.test(v) && !MINOR_CYR.test(v), toOthers = acts.list.map(a => ({ id: a.id, off: a.off.filter(fine), on: a.on.filter(fine) })).filter(a => a.off.length || a.on.length);
   const pw = parseTags(parseReply(room && room.guard ? room.guard(acts.text) : acts.text, card.name));
-  let text = cyrFix(pw.text);
+  let text = ReplyShape.noAbsence(cyrFix(pw.text), lu && textOf(lu));
   const cut = res.finish === 'length';
   if (cut && text) text = trimCut(text);
   text = shaped(text);

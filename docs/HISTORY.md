@@ -6,6 +6,7 @@
 - Causes: «Detailed» demanded several rich paragraphs for any message; whims, impulses, threads and «tell the promised story now» came up whatever he was talking about; Companion told her to notice his mood; the banter rules asked for callbacks; her private thought was offered as a new subject; the memory extractor could file her inventions as facts about him.
 - Now: see STATUS «His subject first». Role-play keeps its impulses. Facts about him come only from his own lines. Latin look-alike letters inside Cyrillic words are repaired in code.
 - After, first draft: 41 words on average for the same talk. With the old rambling talk left in the window and a new subject: 63 words, almost all on the subject; some replies still tie the new subject to the old one. When he gives them room (42 + 28 replies) their own voices are there.
+- Last touches, seen in the final run (49 replies): «I thought you got lost» on a hello is cut in code (`Shape.noAbsence`); a rule for every mode against reading hidden trouble in his face.
 - Dropped: turning off the frequency / presence penalties (no gain, 245 words). Not tested live: rooms, 18+ scenes, long real memories.
 
 ## 0.27.7 — She stops counting his absence

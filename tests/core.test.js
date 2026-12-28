@@ -1620,6 +1620,12 @@ test('0.28.0: she keeps to his subject; her own news only in a lull', () => {
   const mem = M.newMemory(); mem.bond = { stage: 1, note: 'ok', threads: ['goat story'] }; const p = t => M.prepare({ card: c, st: s, mem, hist: [U(t)], ms: M.memDefaults() }).memText;
   assert(!/goat story/.test(p('полюси біля арки вилазять')) && /goat story/.test(p('привіт')));
 });
+test('0.28.0: «I thought you got lost» is cut from a hello', () => {
+  const S = require('../src/shape.js');
+  assert.strictEqual(S.noAbsence('*Сідаю.* "Привіт-привіт. Я вже думала, ти заснув у тому кутку." *Усміхаюсь.*', 'привіт'), '*Сідаю.* "Привіт-привіт." *Усміхаюсь.*');
+  assert.strictEqual(S.noAbsence('"Я вже думала, ти загубився."', 'привіт'), '"Я вже думала, ти загубився."');
+  const t = '"О. Я вже думала, ти загубився."'; assert.strictEqual(S.noAbsence(t, 'я десь пропав'), t); assert.strictEqual(S.noAbsence('"Я вже думала про крило."', 'x'), '"Я вже думала про крило."');
+});
 test('0.28.0: Latin look-alikes inside Cyrillic words are repaired, Latin words stay', () => {
   assert.strictEqual(C.cyrFix('Нiко i кава в Blender: нiчого, mi amor'), 'Ніко і кава в Blender: нічого, mi amor');
 });

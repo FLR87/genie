@@ -210,6 +210,14 @@ const Shape = (function () {
   const TELL = /(?:розкажи|розказуй|розповідай|розповідь|tell me)\s+(?:мені\s+|me\s+)?(?:щось|шось|що-небудь|про себе|як (?:твій|ти)|a story|something|казку|історію)|що (?:в|у) тебе (?:нового|цікавого|сталось|сталося)|як (?:твій день|минув|ти там)|(?:мені|щось) (?:нудно|скучно)/iu;
   const lull = his => { const t = his[his.length - 1]; return t === undefined || LULL.test(t) || TELL.test(t) || WHEEL.test(t) || SHRUG.test(t); };
   const touching = his => TURN.test(his[his.length - 1] || '');
+  // «я вже думала, ти загубився / заснув / не прийдеш»: he hates being counted absent; the sentence goes unless he spoke of it himself or nothing would be left
+  const ABSENT = /(?<=^|[.!?…"“«*\n]\s*)(?:(?:а|о|ну|і),?\s+)?я\s+(?:вже|уже)\s+(?:було\s+)?(?:думала|вирішила|боялась|боялася),?\s+(?:що\s+)?ти\s+(?:\p{L}+\s+){0,4}?(?:загуби|засну|забу|зник|пропа|не (?:при|за|по))[^.!?…"“”»*\n]*[.!?…]*\s*/giu;
+  const AWAY = /(?:загуби|засну|зник|пропа|давно|не писа|не заходи|повернув|скучи|сумува)/iu;
+  function noAbsence(text, his) {
+    if (AWAY.test(String(his || ''))) return text;
+    const out = String(text || '').replace(ABSENT, '').replace(/"\s*"|«\s*»/g, '').replace(/[ \t]+(?=["»](?:\s|$))/g, '').trim();
+    return /\p{L}/u.test(out.replace(/\*[^*]*\*/g, '')) ? out : text;
+  }
   const plain = t => String(t || '').replace(/[«»\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
   function focus(his) {
     const last = plain(his[his.length - 1]); if (!last) return '';
@@ -220,6 +228,6 @@ const Shape = (function () {
       'Read words of work and hobbies as such (Blender with topology, poles or a mesh is the 3D program). Better short than off the subject.';
   }
   const GOON = 'You go on with your last reply: one short new step, in another rhythm than before (not gesture, speech, gesture, speech), then stop.';
-  return { GOON, lull, touching, focus, big, silly, door, trade, closed, told, toldLately, worth, WORTH, SENSE, heart, HEART, lineHeart, scuffle, unrepeat, habits, wheel, room, wants, lineLong, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
+  return { GOON, noAbsence, lull, touching, focus, big, silly, door, trade, closed, told, toldLately, worth, WORTH, SENSE, heart, HEART, lineHeart, scuffle, unrepeat, habits, wheel, room, wants, lineLong, PROMISE, stuck, thin, trim, isGaze, keepEnd, sig, next, line, SHAPES };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Shape;
