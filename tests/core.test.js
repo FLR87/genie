@@ -1324,7 +1324,7 @@ test('0.23.6: he talks about hard things: heard, held for a while, dropped when 
 });
 test('0.23.6: then her whims, impulses, threads and story debts wait', async () => {
   const U = t => C.newMsg('user', t), A = t => C.newMsg('assistant', t), s = st({ mode: 'companion', length: 'auto' }), mia = Object.assign({}, jin, { whims: 'a letter at the market' });
-  const hard = [U('я геть виснажений'), A('"Я розповім тобі про козу."'), U('так')], easy = [U('привіт'), A('"Я розповім тобі про козу."'), U('так')], tail = m => C.tailText(mia, s, m, Date.now(), '', '', '', '');
+  const hard = [U('я геть виснажений'), A('"Я розповім тобі про козу."'), U('так')], easy = [U('купив навушники'), A('"Я розповім тобі про козу."'), U('так')], tail = m => C.tailText(mia, s, m, Date.now(), '', '', '', '');
   assert(/wants to be heard/.test(tail(hard)) && /simple and unhurried/.test(tail(hard)) && !/On your mind today|You promised|skeleton/.test(tail(hard)));
   assert(!/wants to be heard/.test(tail(easy)) && /On your mind today/.test(tail(easy)) && /You promised/.test(tail(easy)));
   const M = require('../src/memory.js'), mem = M.newMemory(); mem.bond = { stage: 1, note: 'ok', threads: ['she owes him a goat story'] };
@@ -1649,6 +1649,13 @@ test('0.28.2: «подітися» and «сидіти» are not children; every 
   for (const t of ['діти, секс', 'секс, дітиська', 'напівдіти і секс', 'секс з дітьми', 'дітей цілую', 'роздягнені діти', 'дитина, секс', 'по діти, секс', 'секс\nДіти', '*діти* секс', 'школярка гола']) assert(!C.checkText(t).ok, t);
   for (const t of ['дітям секс', 'про дітях секс', 'діток, секс', 'дітлахи і секс', 'секс с детьми', 'дети, секс', 'секс, детям']) assert(!C.checkText(t).ok, t);   // forms the filter missed before
   for (const t of ['детально про секс', 'деталі поцілунку']) assert(C.checkText(t).ok, t);
+});
+test('0.28.3: her whim comes once a day, and a prop she keeps grabbing is called used up', () => {
+  const S = require('../src/shape.js'), D = 864e5, t = Date.now(), at = (x, d) => Object.assign(C.newMsg('user', x), { t: d }), c = Object.assign({}, jin, { whims: 'a bolt' }), s = st({ mode: 'companion' });
+  const w = m => C.whimLine(c, s, m, t);
+  assert(w([at('привіт', t)]) && w([at('привіт', t - 2 * D), at('як ти?', t)]) && w([at('полюси вилазять', t), at('нудно', t)])); assert.strictEqual(w([at('привіт', t), at('як ти?', t)]), '');
+  const r = ['Знайшла болт.', 'Кручу болт у руках.', 'Поклала болта на стіл.'];
+  assert(S.stuck(r, 'привіт', ['Ruta']).some(x => /used up/.test(x) && /болт/.test(x))); assert(!S.stuck(r, 'а що за болт?', ['Ruta']).some(x => /«болт/.test(x))); assert.deepStrictEqual(S.stuck(r.concat(r, r), 'привіт', ['Ruta'], true), []);
 });
 test('0.28.0: Latin look-alikes inside Cyrillic words are repaired, Latin words stay', () => {
   assert.strictEqual(C.cyrFix('Нiко i кава в Blender: нiчого, mi amor'), 'Ніко і кава в Blender: нічого, mi amor');

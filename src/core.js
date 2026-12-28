@@ -1,6 +1,6 @@
 /* Genie core: character, prompts, modes, safety, AI providers, spend, export. No DOM. Node-testable.
    Safety filter, providers and parsing are ported from SpaceDream src/companion.js (game parts dropped). */
-const BUILD = '0.28.2';
+const BUILD = '0.28.3';
 
 const CFG = {
   contextChars: 14000,   // history sent verbatim (0.2 replaces this with the memory budget)
@@ -306,6 +306,9 @@ function whimLine(c, st, msgs, now) {
   const list = String((c && c.whims) || '').split('\n').map(x => x.trim()).filter(Boolean); if (!list.length || !st || st.mode === 'story' || closeScene(st, msgs)) return '';
   const lu = lastOf(msgs || [], 'user'); if ((lu && lu.calm) || heartOf(st, msgs) || (lu && !lullOf(st, msgs))) return '';
   const d = now ? new Date(now) : new Date(), day = Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5);
+  // 0.28.3: once a day for real: only in the first lull of the day; it used to come back in every one («the bolt» in 8 replies of 11)
+  const dayOf = t => { const x = new Date(t); return Math.floor((x.getTime() - x.getTimezoneOffset() * 60000) / 864e5); };
+  if ((msgs || []).some(m => m !== lu && m.role === 'user' && !m.who && !m.pic && m.t && dayOf(m.t) === day && ReplyShape.lull([textOf(m)]))) return '';
   const k = list.length, round = Math.floor(day / k), order = list.map((x, i) => [hash32(c.id + round + ':' + i), x]).sort((a, b) => a[0] - b[0]);   // every whim once before any repeats
   return `On your mind today: ${order[day % k][1]}. It is yours, not his: bring it up yourself once when it fits, then let it go; never when he talks about something that matters to him.`;
 }
@@ -370,7 +373,7 @@ function tailText(c, st, msgs, now, memText, wear, wardrobe, mood, impulse) {
     const said = (msgs || []).filter(m => !m.pending), last = said[said.length - 1];
     // in a room the line before hers counts too (`who` on a user line = another character), so two do not answer in one mould
     const hers = said.filter(m => (m.role === 'assistant' || m.who) && !m.pic).slice(-8), him = said.filter(m => m.role === 'user' && !m.who).slice(-1)[0];
-    lines.push(...ReplyShape.stuck(hers.map(m => (m.role === 'assistant' ? textOf(m) : textOf(m).replace(/^[^:\n]{1,40}: /, ''))), said.filter(m => m.role === 'user' && !m.who && !m.pic).slice(-10).map(textOf).join(' '), [c.name, st.userName]));
+    lines.push(...ReplyShape.stuck(hers.map(m => (m.role === 'assistant' ? textOf(m) : textOf(m).replace(/^[^:\n]{1,40}: /, ''))), said.filter(m => m.role === 'user' && !m.who && !m.pic).slice(-10).map(textOf).join(' '), [c.name, st.userName], close));   // in an intimate scene «губи» and «долоня» are not worn-out words
     if (!close) lines.push(...ReplyShape.habits(said.filter(m => m.role === 'assistant' && !m.pic && !m.who).slice(-6).map(m => stripInner(textOf(m))), heart || !(lullOf(st, msgs) || ReplyShape.big(hisLines(st, msgs))) || ReplyShape.toldLately(said.filter(m => m.role === 'user' && !m.who).map(textOf))));
     if (heart) lines.push(ReplyShape.HEART);
     const hisAll = st.his || said.filter(m => m.role === 'user' && !m.who).map(textOf);

@@ -82,10 +82,19 @@ const Shape = (function () {
   const THREAT = /(?:^|[^\p{L}])(?:(?:по|за)?кусаю|вкушу|вкусити|зупинюсь|зупинюся)(?!\p{L})|якщо (?:ти|він|вона)(?!\p{L})[^.!?]{0,160}[—–,-]\s*(?:то\s+|і\s+)?я(?!\p{L})|if you [^.!?]{0,120}, I(?:'ll| will)/iu;
   const COMMON = new Set('тільк,зара,прос,можн,треб,знов,поті,тако,тепе,біль,сьог,спра,коли,нічо,щось,хтос,тебе,мене,тобі,собі,всьо,дуже,ніби,наче,навк,після,перш,друг,одна,один,одно,інша,інши,якщо,хоче,хочу,можу,може,скаж,кажу,каже,знаю,знаєш,знає,буду,буде,було,була,сказ,вона,вони,цьог,цього,того,тому,чому,поки,поруч,добр,гарн,ціли,весь,вечі,очей,очима,руки,рука,рукою,себе,свої,своє,тобою,мною,нами,обид,дивл,дивлюс,йому,його,неї,більше,менше,краще,через,перед,навіть,завжд,about,there,their,would,could,which,while,where,right,again,think,going,something'.split(',').map(w => w.slice(0, 4)));
   const stem = w => w.slice(0, Math.max(4, w.length - 3));
-  function stuck(lines, his, names) {
+  // 0.28.3: a thing she keeps grabbing (a bolt, a jar, a cup): in 2 of her last 3 replies, four letters are enough
+  const EVERY = new Set('того,щоб,бути,чому,ось,отак,навп,трох,лише,саме,який,яка,яке,якою,якщ,якби,кожн,нічо,близ,ближ,сиді,сідаю,сіда,став,клад,беру,дивл,відп,відс,підс,підт,прив,слух,дума,розк,пита,робл,робит,люди,люде,людин,день,дня,ніч,час,часу,вечо,вечі,раз,разу,слов,сло,річ,речі,двер,голо,паль,доло,плеч,лікт,колін,облич,губи,губ,очі,стіл,стол,стол,поря,пору,напр,усмі,смію,тихо,кажу,скаж,знач,прос,зовс,майж,тіль,одну,одні,дві,двоє,трет,пере,потр,треб,можеш,може,могл,було,була,були,буде,будеш,є,нема,немає,свої,своїх,твоє,твої,твоя,твою,моє,мої,моя,мою'.split(',').map(w => w.slice(0, 4)));
+  function props(lines, skip) {
+    const last = lines.slice(-3), seen = new Map(); if (last.length < 2) return [];
+    for (const l of last) for (const [s, w] of new Map((l.toLowerCase().match(/\p{L}{4,}/gu) || []).filter(w => w.length < 14).map(w => [w.slice(0, 4), w]))) { if (COMMON.has(s) || EVERY.has(s) || skip.has(s)) continue; const e = seen.get(s) || { n: 0 }; e.n++; e.w = w; seen.set(s, e); }
+    return [...seen.values()].filter(e => e.n >= 2).sort((a, b) => b.n - a.n).slice(0, 6).map(e => '«' + e.w + '»');
+  }
+  function stuck(lines, his, names, close) {
     const out = [], skip = new Set((String(his || '') + ' ' + (names || []).join(' ')).toLowerCase().split(/[^\p{L}]+/u).filter(w => w.length > 3).map(w => w.slice(0, 4)));
     if (lines.slice(-5).filter(l => DEMAND.test(l)).length >= 2) out.push('Lately he is being pressed for words again and again («say it», «one sentence», «your turn»). Drop that completely: a short message from him is a full answer. Carry the talk or the scene yourself.');
     if (lines.slice(-6).filter(l => THREAT.test(l)).length >= 3) out.push('Too many ultimatums and threats lately («if you…, I will…», «I will bite you», «I will stop»). None now: want something, do it, or enjoy it.');
+    if (close) return out;
+    const near = props(lines, skip); if (near.length) out.push('Already in your last replies: ' + near.join(', ') + '. If it is a thing of yours, a prop in your hands or your own news, it is used up: not a word about it now, and no other prop in its place. If it is his subject, go on freely.');
     const last = lines.slice(-8), seen = new Map();
     if (last.length >= 6) for (const l of last) for (const [s, w] of new Map((l.toLowerCase().match(/\p{L}{5,}/gu) || []).filter(w => w.length < 20).map(w => [stem(w), w]))) { if (COMMON.has(s.slice(0, 4)) || skip.has(s.slice(0, 4))) continue; const e = seen.get(s) || { n: 0, late: 0 }; e.n++; if (last.indexOf(l) >= last.length - 6) e.late++; e.w = w; seen.set(s, e); }
     const worn = [...seen.values()].filter(e => e.n >= 5 || e.late >= 4).sort((a, b) => b.n - a.n).slice(0, 5).map(e => '«' + e.w + '»');
